@@ -1,0 +1,27 @@
+{
+  "name": "Job Applications",
+  "stages": ["Wishlist", "Applied", "Screening", "Interview", "Final round", "Offer"],
+  "fields": [
+    { "name": "Company", "type": "text" },
+    { "name": "Role", "type": "text" },
+    { "name": "Job posting", "type": "link" },
+    { "name": "Location", "type": "text" },
+    { "name": "Work mode", "type": "single_choice", "choices": ["On-site", "Hybrid", "Remote"] },
+    { "name": "Salary", "type": "money" },
+    { "name": "Date applied", "type": "date" },
+    { "name": "Skills", "type": "multiple_choice", "choices": ["Frontend", "Backend", "Data", "Design", "DevOps"] },
+    { "name": "Description", "type": "long_text" },
+    { "name": "Rounds completed", "type": "number" }
+  ],
+  "outcomes": [
+    { "label": "Offer accepted", "kind": "positive" },
+    { "label": "Rejected", "kind": "negative" },
+    { "label": "No response", "kind": "negative" },
+    { "label": "Withdrawn", "kind": "neutral" },
+    { "label": "Offer declined", "kind": "neutral" }
+  ],
+  "default_tasks": [
+    { "title": "Research the company" },
+    { "title": "Follow up if no reply" }
+  ]
+}

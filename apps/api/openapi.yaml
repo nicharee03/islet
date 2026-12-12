@@ -176,8 +176,112 @@ paths:
               schema:
                 $ref: '#/components/schemas/Health'
           description: ''
+  /api/templates/:
+    get:
+      operationId: templates_list
+      description: The Templates a Tracker can be created from.
+      tags:
+      - templates
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Template'
+          description: ''
+  /api/trackers/:
+    get:
+      operationId: trackers_list
+      tags:
+      - trackers
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Tracker'
+          description: ''
+    post:
+      operationId: trackers_create
+      tags:
+      - trackers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrackerCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TrackerCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TrackerCreateRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackerDetail'
+          description: ''
+  /api/trackers/{id}/:
+    get:
+      operationId: trackers_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this tracker.
+        required: true
+      tags:
+      - trackers
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackerDetail'
+          description: ''
 components:
   schemas:
+    Field:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 50
+        type:
+          $ref: '#/components/schemas/TypeEnum'
+        choices:
+          type: array
+          items:
+            type: string
+        position:
+          type: integer
+          maximum: 32767
+          minimum: 0
+      required:
+      - choices
+      - id
+      - name
+      - position
+      - type
     Health:
       type: object
       properties:
@@ -188,6 +292,36 @@ components:
       required:
       - database
       - status
+    KindEnum:
+      enum:
+      - positive
+      - negative
+      - neutral
+      type: string
+      description: |-
+        * `positive` - Positive
+        * `negative` - Negative
+        * `neutral` - Neutral
+    Outcome:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        label:
+          type: string
+          maxLength: 50
+        kind:
+          $ref: '#/components/schemas/KindEnum'
+        position:
+          type: integer
+          maximum: 32767
+          minimum: 0
+      required:
+      - id
+      - kind
+      - label
+      - position
     PasswordResetConfirmRequest:
       type: object
       properties:
@@ -254,6 +388,23 @@ components:
       required:
       - email
       - password
+    Stage:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 50
+        position:
+          type: integer
+          maximum: 32767
+          minimum: 0
+      required:
+      - id
+      - name
+      - position
     StatusEnum:
       enum:
       - ok
@@ -262,6 +413,111 @@ components:
       description: |-
         * `ok` - ok
         * `error` - error
+    Template:
+      type: object
+      properties:
+        slug:
+          type: string
+        name:
+          type: string
+      required:
+      - name
+      - slug
+    Tracker:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 100
+        template:
+          type: string
+          description: Slug of the Template it was made from.
+          maxLength: 50
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - name
+      - template
+    TrackerCreateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        template:
+          type: string
+          minLength: 1
+      required:
+      - name
+      - template
+    TrackerDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 100
+        template:
+          type: string
+          description: Slug of the Template it was made from.
+          maxLength: 50
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        stages:
+          type: array
+          items:
+            $ref: '#/components/schemas/Stage'
+          readOnly: true
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/Field'
+          readOnly: true
+        outcomes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Outcome'
+          readOnly: true
+      required:
+      - created_at
+      - fields
+      - id
+      - name
+      - outcomes
+      - stages
+      - template
+    TypeEnum:
+      enum:
+      - text
+      - long_text
+      - number
+      - money
+      - date
+      - link
+      - single_choice
+      - multiple_choice
+      type: string
+      description: |-
+        * `text` - Text
+        * `long_text` - Long Text
+        * `number` - Number
+        * `money` - Money
+        * `date` - Date
+        * `link` - Link
+        * `single_choice` - Single Choice
+        * `multiple_choice` - Multiple Choice
     User:
       type: object
       properties:
