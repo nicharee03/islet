@@ -11,18 +11,6 @@ from tracking.services import create_tracker
 pytestmark = pytest.mark.django_db
 
 
-@pytest.fixture
-def ada() -> User:
-    return User.objects.create_user("ada@example.com", "a-strong-test-passphrase")
-
-
-@pytest.fixture
-def api(ada: User) -> APIClient:
-    client = APIClient()
-    client.force_login(ada)
-    return client
-
-
 def create(api: APIClient, **data: str) -> Any:
     body = {"name": "Job Search 2027", "template": "job-applications", **data}
     return api.post("/api/trackers/", body, format="json")
@@ -73,8 +61,7 @@ def test_a_user_can_have_several_trackers_listed_in_order(api: APIClient) -> Non
     assert names == ["First", "Second"]
 
 
-def test_users_only_see_their_own_trackers(api: APIClient) -> None:
-    grace = User.objects.create_user("grace@example.com", "a-strong-test-passphrase")
+def test_users_only_see_their_own_trackers(api: APIClient, grace: User) -> None:
     theirs = create_tracker(grace, "Grace's search", "job-applications")
     create(api, name="Mine")
 

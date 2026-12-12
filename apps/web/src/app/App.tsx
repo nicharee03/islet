@@ -10,6 +10,7 @@ import { SignInPage } from '../features/auth/SignInPage'
 import { SignUpPage } from '../features/auth/SignUpPage'
 import { HealthStatus } from '../features/health/HealthStatus'
 import { BoardPage } from '../features/trackers/BoardPage'
+import { ItemPage } from '../features/trackers/ItemPage'
 import { TrackersPage } from '../features/trackers/TrackersPage'
 import styles from './App.module.css'
 
@@ -21,6 +22,7 @@ export function App() {
           <Route element={<SignedInLayout />}>
             <Route index element={<TrackersPage />} />
             <Route path="trackers/:id" element={<BoardPage />} />
+            <Route path="items/:id" element={<ItemPage />} />
             <Route path="profile" element={<ProfilePage />} />
           </Route>
         </Route>

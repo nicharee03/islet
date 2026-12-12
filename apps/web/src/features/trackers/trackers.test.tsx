@@ -40,6 +40,7 @@ describe('Trackers', () => {
       'GET /api/templates/': templates,
       'POST /api/trackers/': { status: 201, body: tracker },
       'GET /api/trackers/7/': { status: 200, body: tracker },
+      'GET /api/items/': { status: 200, body: [] },
     })
     renderAt('/')
     const user = userEvent.setup()
