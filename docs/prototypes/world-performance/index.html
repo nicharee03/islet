@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>World performance prototype</title>
+<meta name="claude:search" content="A stress-test prototype for Islet's three.js World: five floating Islands of 4 to 8 islets with 150 objects each, Clusters, waterfalls, clouds and petals, with a built-in 20-second benchmark of panning, zooming and hovering that reports frame rate, slowest frames, hover delay and draw calls. Performance test, frame rate benchmark, WebGL stress test.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F7F1E6,#1B2230);--ink:light-dark(#2B2A26,#EEE8DC);--soft:light-dark(#5F594F,#B7B0A3);--pill:light-dark(#FFFBF3,#2A323D);--line:light-dark(#E3D9C6,#3A4452);--accent:#A4583D;--ok:#2F7D4F;--bad:#B3261E}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0}
+canvas{display:block}
+.box{position:fixed;background:var(--pill);border:1px solid var(--line);border-radius:14px;box-shadow:0 6px 20px rgba(30,20,10,.12)}
+#hud{top:12px;right:12px;padding:8px 12px;font:600 13px/1.4 ui-monospace,Consolas,monospace;text-align:right}
+#hud span{color:var(--soft);font-weight:500}
+h1{position:fixed;top:12px;left:16px;margin:0;font-size:20px}
+#panel{left:12px;bottom:12px;width:min(380px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow:auto;padding:14px}
+#panel p{margin:0 0 10px;color:var(--soft);font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+button,select{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--pill);color:var(--ink);font:600 14px system-ui,sans-serif;cursor:pointer}
+button.main{background:var(--accent);border-color:var(--accent);color:#fff}
+button:disabled{opacity:.6;cursor:wait}
+label{display:flex;align-items:center;gap:6px;font-size:14px;min-height:44px}
+input[type=checkbox]{width:20px;height:20px}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #4FA8A0;outline-offset:2px}
+table{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0 10px}
+td{padding:4px 0;border-bottom:1px solid var(--line)}
+td:last-child{text-align:right;font-weight:600}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+pre{margin:0;font-size:11px;white-space:pre-wrap;word-break:break-word;color:var(--soft)}
+.tag{position:fixed;left:0;top:0;background:var(--pill);border:1px solid var(--line);border-radius:10px;padding:3px 9px;font:600 12px system-ui,sans-serif;white-space:nowrap;pointer-events:none}
+.tag.isl{font-size:15px;padding:5px 12px}
+.tag.cl{background:var(--accent);color:#fff;border-color:var(--accent);border-radius:999px}
+#card{position:fixed;left:0;top:0;padding:8px 12px;font-size:13px;pointer-events:none;opacity:0}
+#card.on{opacity:1}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<h1>World performance prototype</h1>
+<div id="hud" class="box" aria-live="off">— fps<br><span>— ms · — calls</span></div>
+<div id="tags"></div>
+<div id="card" class="box"></div>
+<section id="panel" class="box" aria-label="Benchmark">
+<p>5 Islands, 4 to 8 islets each, 150 objects per Island, plus Clusters and animation. Close other apps, then run the benchmark: 8 s of panning, 7 s of zooming and 5 s of hovering.</p>
+<div class="row">
+<button class="main" id="run">Run benchmark (20 s)</button>
+<label><input type="checkbox" id="shadows" checked> Shadows</label>
+<select id="dpr" aria-label="Max pixel ratio"><option value="1">Pixel ratio 1</option><option value="1.5">Pixel ratio 1.5</option><option value="2" selected>Pixel ratio 2</option></select>
+</div>
+<div id="out" aria-live="polite"></div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+stage.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 500);
+const OFFSET = new THREE.Vector3(40, 32, 40);
+const controls = new THREE.OrbitControls(cam, renderer.domElement);
+Object.assign(controls, { enableDamping: true, screenSpacePanning: true, minPolarAngle: 0.6, maxPolarAngle: 1.3, minZoom: 0.5, maxZoom: 6 });
+
+scene.add(new THREE.HemisphereLight(0xfff6e6, 0x8a7a72, 0.65));
+const sun = new THREE.DirectionalLight(0xfff0d6, 0.75);
+sun.position.set(30, 60, 18);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 160 });
+sun.shadow.bias = -0.0006;
+scene.add(sun);
+
+// Materials: cel shading with 4 tones
+const ramp = new THREE.DataTexture(new Uint8Array([95, 95, 95, 255, 150, 150, 150, 255, 200, 200, 200, 255, 235, 235, 235, 255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter;
+const mats = {};
+const M = (c, o = {}) => mats[c + JSON.stringify(o)] ||= new THREE.MeshToonMaterial({ color: c, gradientMap: ramp, ...o });
+const glow = c => M(0x223636, { emissive: c, emissiveIntensity: 1 });
+const C = {
+  concrete: 0xE6DFCF, stone: 0x9C958E, rock: 0x9A8C86, rock2: 0x7E716E, grass: 0x98B85C, grass2: 0x7FA64C, moss: 0x6E9A45,
+  rust: 0xB0663E, canvas: 0xEBD9A8, wood: 0x8A5E3C, path: 0xDCD3C0, teal: 0x4FD1C5, amber: 0xFFC46B, pink: 0xF2A7B5, pink2: 0xE3889E,
+  water: 0x7ACFC7, white: 0xFFFFFF, cloud: 0xFFFDF8,
+};
+let seed = 21;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+// Parts: a geometry, a material and a transform. Static parts are merged; buildings are instanced.
+const v3 = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3();
+const mat4 = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1, sy = s) => new THREE.Matrix4().compose(v3.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), sc.set(s, sy, s));
+const P = (geo, mat, x, y, z, rx, ry, rz, s, sy) => ({ geo, mat, m: mat4(x, y, z, rx, ry, rz, s, sy) });
+const bake = (parts, outer, buckets) => {
+  for (const p of parts) {
+    const g = (p.geo.index ? p.geo.toNonIndexed() : p.geo.clone()).applyMatrix4(new THREE.Matrix4().multiplyMatrices(outer, p.m));
+    if (!buckets.has(p.mat)) buckets.set(p.mat, []);
+    buckets.get(p.mat).push(g);
+  }
+};
+const mergeGeos = (geos, uv) => {
+  let n = 0;
+  geos.forEach(g => (n += g.attributes.position.count));
+  const out = new THREE.BufferGeometry();
+  const names = uv ? ['position', 'normal', 'uv'] : ['position', 'normal'];
+  names.forEach(name => {
+    const size = name === 'uv' ? 2 : 3, arr = new Float32Array(n * size);
+    let o = 0;
+    geos.forEach(g => { arr.set(g.attributes[name].array, o); o += g.attributes[name].array.length; });
+    out.setAttribute(name, new THREE.BufferAttribute(arr, size));
+  });
+  geos.forEach(g => g.dispose());
+  out.computeBoundingSphere();
+  return out;
+};
+const addMerged = (buckets, parent) => {
+  for (const [mat, geos] of buckets) {
+    const m = new THREE.Mesh(mergeGeos(geos), mat);
+    m.castShadow = m.receiveShadow = true;
+    parent.add(m);
+  }
+};
+
+// Shared shapes
+const GEO = {
+  box: new THREE.BoxGeometry(1, 1, 1), cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 8), cone4: new THREE.ConeGeometry(0.5, 1, 4),
+  cone6: new THREE.ConeGeometry(0.5, 1, 6), ico: new THREE.IcosahedronGeometry(0.5, 0), cyl14: new THREE.CylinderGeometry(0.5, 0.5, 1, 14),
+  dish: new THREE.SphereGeometry(0.5, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2.4),
+};
+const box = (mat, x, y, z, w, h, d, rx = 0, ry = 0) => ({ geo: GEO.box, mat, m: new THREE.Matrix4().compose(v3.set(x, y, z), q.setFromEuler(e.set(rx, ry, 0)), sc.set(w, h, d)) });
+const cyl = (mat, x, y, z, r, h, g = GEO.cyl) => ({ geo: g, mat, m: new THREE.Matrix4().compose(v3.set(x, y, z), q.identity(), sc.set(r * 2, h, r * 2)) });
+const cone = (mat, x, y, z, r, h, g = GEO.cone4, ry = Math.PI / 4) => ({ geo: g, mat, m: new THREE.Matrix4().compose(v3.set(x, y, z), q.setFromEuler(e.set(0, ry, 0)), sc.set(r * 2, h, r * 2)) });
+const ball = (mat, x, y, z, r, sy = 1) => ({ geo: GEO.ico, mat, m: new THREE.Matrix4().compose(v3.set(x, y, z), q.identity(), sc.set(r * 2, r * 2 * sy, r * 2)) });
+
+// Item tiers (local parts, at full size; scaled when placed)
+const vine = (x, top, z, len) => [box(M(C.moss), x, top - len / 2, z, 0.08, len, 0.08), ...[0, 1, 2].map(k => ball(M(C.grass2), x, top - (len * (k + 0.5)) / 3, z, 0.12))];
+const KIT = {
+  tent: [cone(M(C.canvas), 0, 0.36, 0, 0.45, 0.72), cyl(M(C.wood), 0, 0.45, 0, 0.02, 0.9), box(M(C.pink), 0.06, 0.82, 0, 0.18, 0.12, 0.08)],
+  hut: [box(M(C.concrete), 0, 0.31, 0, 0.8, 0.62, 0.8), cone(M(C.rust), 0, 0.85, 0, 0.68, 0.46), box(M(0x5A3D2B), 0, 0.17, 0.41, 0.22, 0.34, 0.02), box(glow(C.amber), 0.41, 0.36, 0, 0.02, 0.18, 0.22)],
+  house: [box(M(C.concrete), 0, 0.65, 0, 1.1, 1.3, 1), box(M(C.stone), 0, 1.36, 0, 1.2, 0.12, 1.1), box(M(C.grass), 0.2, 1.5, 0.1, 0.55, 0.16, 0.55),
+    box(glow(C.teal), -0.25, 0.8, 0.51, 0.32, 0.55, 0.02), box(glow(C.amber), 0.56, 0.78, -0.1, 0.02, 0.4, 0.3), box(M(C.wood), 0.66, 0.5, 0.1, 0.22, 0.04, 0.5), ...vine(0.58, 1.3, 0.38, 0.8)],
+  tower: [box(M(C.concrete), 0, 1.7, 0, 1.5, 3.4, 1.5), box(glow(C.teal), -0.3, 1.9, 0.76, 0.4, 2.4, 0.02), box(glow(C.amber), 0.76, 2.4, 0, 0.02, 0.7, 0.8),
+    box(M(C.rust), 0.4, 0.9, 0.76, 0.45, 1.4, 0.02), box(M(C.stone), 0, 3.45, 0, 1.7, 0.12, 1.7), box(M(C.grass), -0.2, 3.6, 0.2, 1, 0.18, 1),
+    cyl(M(0x5C5F63), -0.45, 4.1, -0.45, 0.03, 1.3), { geo: GEO.dish, mat: M(0xD5D8DA, { side: THREE.DoubleSide }), m: mat4(0.35, 3.85, 0.35, -0.9, 0.7, 0, 0.68) },
+    box(M(0x2F4A63), 0.15, 3.75, -0.35, 1, 0.05, 0.7, -0.4), ...vine(0.78, 3.3, 0.5, 1.9), ...vine(-0.6, 3.3, 0.78, 1.3)],
+  crates: [box(M(C.canvas), -0.2, 0.15, 0.2, 0.32, 0.3, 0.32), box(M(C.canvas), 0.2, 0.15, 0.1, 0.32, 0.3, 0.32), box(M(C.canvas), 0, 0.47, 0.15, 0.32, 0.3, 0.32)],
+};
+const KIND_GEO = {};
+for (const k in KIT) {
+  const b = new Map();
+  bake(KIT[k], new THREE.Matrix4(), b);
+  KIND_GEO[k] = [...b].map(([mat, geos]) => ({ mat, geo: mergeGeos(geos) }));
+}
+const TIERS = ['tent', 'hut', 'house', 'tower'];
+const SCALE = { tent: 0.45, hut: 0.45, house: 0.4, tower: 0.32 };
+
+// Islet scenery
+const wob = (a, s) => 1 + 0.07 * Math.sin(a * 3 + s) + 0.05 * Math.sin(a * 5 + s * 2.3) + 0.03 * Math.sin(a * 9 + s * 0.7);
+const shape = (geo, s, rough) => {
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    if (!x && !z) continue;
+    const a = Math.atan2(x, z);
+    let k = wob(a, s);
+    if (rough) { const h = Math.sin(a * 41.3 + y * 17.1 + s) * 43758.5; k += (h - Math.floor(h) - 0.5) * rough; }
+    p.setXYZ(i, x * k, y, z * k);
+  }
+  geo.computeVertexNormals();
+  return geo;
+};
+const isletParts = (r, s) => {
+  const parts = [
+    { geo: shape(new THREE.CylinderGeometry(r, r * 0.97, 0.35, 28, 1), s), mat: M(C.grass), m: mat4(0, -0.175, 0) },
+    { geo: shape(new THREE.CylinderGeometry(r * 0.97, r * 0.55, 1.4, 14, 2), s, 0.12), mat: M(C.rock), m: mat4(0, -1.05, 0) },
+    { geo: shape(new THREE.ConeGeometry(r * 0.55, 1.9, 10, 2).rotateX(Math.PI), s, 0.18), mat: M(C.rock2), m: mat4(0, -2.7, 0) },
+  ];
+  for (let i = 0; i < 22; i++) {
+    const a = (i / 22) * Math.PI * 2 + rnd() * 0.2, rr = r * wob(a, s) * 0.99;
+    parts.push(ball(M(i % 3 ? C.grass2 : C.moss), Math.sin(a) * rr, -0.32, Math.cos(a) * rr, 0.16 + rnd() * 0.1, 1.4 + rnd()));
+  }
+  return parts;
+};
+const treeParts = (x, z, s = 1, pink = false) => {
+  const cols = pink ? [C.pink, C.pink2, 0xF7C6CF] : [C.grass, C.grass2, 0x9DBB62];
+  return [cyl(M(C.wood), x, 0.7 * s, z, 0.12 * s, 1.4 * s),
+    ...[[0, 1.65, 0, 0.75], [0.6, 1.45, 0.2, 0.55], [-0.5, 1.5, -0.15, 0.55], [0.1, 2.0, -0.3, 0.5]].map(([a, b, c, r]) => ball(M(cols[Math.floor(rnd() * 3)]), x + a * s, b * s, z + c * s, r * s, 0.65))];
+};
+// Each islet's theme follows its place in the Stage order
+const themeParts = (i, n) => {
+  const out = treeParts(-1.6, -0.9, 0.9);
+  if (i === 0) out.push(box(M(C.wood), -0.6, 0.6, -1.7, 0.08, 1.2, 0.08), box(M(C.wood), 0.3, 0.6, -1.7, 0.08, 1.2, 0.08), box(M(0xC79A6B), -0.15, 0.85, -1.7, 1.05, 0.7, 0.08), box(M(C.white), -0.3, 0.95, -1.64, 0.22, 0.2, 0.02), box(M(C.pink), 0.05, 0.8, -1.64, 0.22, 0.2, 0.02));
+  else if (i === n - 1) out.push(...[[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]].map(([x, z]) => box(M(C.wood), 0.4 + x, 0.6, -1.6 + z, 0.06, 1.2, 0.06)), cyl(M(0xC9764A), 0.4, 1.6, -1.6, 0.5, 0.8, GEO.cyl14), cone(M(0x9C5A3A), 0.4, 2.15, -1.6, 0.55, 0.3, GEO.cyl14, 0), ...treeParts(1.7, -0.6, 0.8, true));
+  else if (i === Math.floor(n / 2)) out.push(box(M(C.wood), 0.3, 0.06, -1.5, 1.7, 0.12, 1.4), ...[[-0.7, -0.6], [0.7, -0.6], [-0.7, 0.6], [0.7, 0.6]].map(([x, z]) => cyl(M(0x9C4E3C), 0.3 + x, 0.75, -1.5 + z, 0.05, 1.3)), cone(M(C.pink2), 0.3, 1.65, -1.5, 1.35, 0.6), cyl(M(C.water, { emissive: 0x0D3D3A, emissiveIntensity: 0.3 }), 1.75, 0.02, -1.0, 0.55, 0.06, GEO.cyl14));
+  else if (i === 1) out.push(...[[-0.65, -0.5], [0.65, -0.5], [-0.65, 0.5], [0.65, 0.5]].map(([x, z]) => cyl(M(C.wood), 0.4 + x, 0.65, -1.6 + z, 0.03, 1.3)), box(M(C.canvas), 0.4, 1.25, -1.6, 1.5, 0.04, 1.2, 0.18), box(M(C.wood), 0.4, 0.5, -1.6, 0.9, 0.06, 0.5), box(glow(0x8FD3E8), 0.4, 0.66, -1.68, 0.36, 0.24, 0.02, -0.2));
+  else out.push(...treeParts(1.4, -1.4, 0.7));
+  return out;
+};
+
+// Build the archipelago
+const islands = [];
+const hits = [];
+const itemsByMesh = new Map();
+const falls = [];
+const fallTex = (() => {
+  const c = document.createElement('canvas'); c.width = 32; c.height = 64;
+  const x = c.getContext('2d'); x.fillStyle = '#86d8d1'; x.fillRect(0, 0, 32, 64);
+  x.fillStyle = '#e4fbf8'; for (let i = 0; i < 9; i++) x.fillRect(rnd() * 30, rnd() * 64, 2, 10 + rnd() * 14);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+})();
+const fallMat = new THREE.MeshBasicMaterial({ map: fallTex, transparent: true, opacity: 0.9 });
+const STAGE_NAMES = ['Wishlist', 'Applied', 'Screening', 'Interview', 'Task', 'Final round', 'Offer', 'Accepted'];
+const across = new THREE.Vector3(1, 0, -1).normalize(), down = new THREE.Vector3(1, 0, 1).normalize();
+const SPACING = 6.6;
+let objectCount = 0;
+
+[4, 5, 6, 7, 8].forEach((n, k) => {
+  const isl = new THREE.Group();
+  isl.position.copy(down).multiplyScalar((k - 2) * 15).addScaledVector(across, (k % 2 ? 1 : -1) * 3);
+  isl.userData.base = isl.position.y;
+  scene.add(isl);
+  const statics = new Map(), fallGeos = [], instances = {}, zones = [];
+  const names = [...STAGE_NAMES.slice(0, n - 1), 'Offer'];
+  const visible = Array.from({ length: n }, (_, i) => Math.floor(150 / n) + (i < 150 % n ? 1 : 0));
+  for (let i = 0; i < n; i++) {
+    const r = 2.8 + rnd() * 0.3, s = rnd() * 10;
+    const at = across.clone().multiplyScalar((i - (n - 1) / 2) * SPACING).addScaledVector(down, (i % 2 ? -1 : 1) * 0.9);
+    const outer = new THREE.Matrix4().makeTranslation(at.x, 0, at.z);
+    bake(isletParts(r, s), outer, statics);
+    bake(themeParts(i, n), outer, statics);
+    if (i < n - 1) {
+      const next = across.clone().multiplyScalar((i + 1 - (n - 1) / 2) * SPACING).addScaledVector(down, ((i + 1) % 2 ? -1 : 1) * 0.9);
+      for (let st = 0; st < 3; st++) {
+        const p = at.clone().lerp(next, 0.4 + st * 0.1);
+        bake([cyl(M(C.path), 0, 0, 0, 0.3, 0.16, GEO.cone6)], new THREE.Matrix4().makeTranslation(p.x, -0.25, p.z), statics);
+      }
+    }
+    if (i === Math.floor(n / 2) || i === 0) {
+      const a = Math.atan2(-0.6, 1), rr = r * wob(a, s) + 0.05;
+      const g = new THREE.BoxGeometry(0.35, 5, 0.06).toNonIndexed();
+      g.applyMatrix4(mat4(at.x + Math.sin(a) * rr, -2.5, at.z + Math.cos(a) * rr, 0, a));
+      fallGeos.push(g);
+    }
+    // Items on a jittered grid, clear of the theme props at the back
+    const spots = [];
+    for (let gx = -r; gx <= r; gx += 0.5) for (let gz = -r; gz <= r; gz += 0.5) {
+      const x = gx + (rnd() - 0.5) * 0.15, z = gz + (rnd() - 0.5) * 0.15;
+      if (Math.hypot(x, z) < r - 0.45 && !(z < -0.8 && z > -2.4 && x > -2.4 && x < 2.2)) spots.push([x, z]);
+    }
+    spots.sort(() => rnd() - 0.5);
+    const kind = TIERS[Math.round((i / (n - 1)) * 3)];
+    const count = Math.min(visible[i], spots.length - 1);
+    instances[kind] ||= [];
+    for (let j = 0; j < count; j++) {
+      const [x, z] = spots[j];
+      instances[kind].push({ m: mat4(at.x + x, 0, at.z + z, 0, Math.floor(rnd() * 4) * (Math.PI / 2), 0, SCALE[kind]), stage: names[i], title: `${names[i]} Item ${j + 1}` });
+    }
+    objectCount += count;
+    const hidden = 5 + Math.floor(rnd() * 30);
+    const [cx, cz] = spots[count];
+    (instances.crates ||= []).push({ m: mat4(at.x + cx, 0, at.z + cz, 0, 0, 0, 1), stage: names[i], title: `${hidden} more Items`, cluster: hidden });
+    zones.push({ name: names[i], count: count + hidden, at: new THREE.Vector3(at.x, 2.4, at.z), cl: new THREE.Vector3(at.x + cx, 1, at.z + cz), hidden });
+  }
+  addMerged(statics, isl);
+  const fall = new THREE.Mesh(mergeGeos(fallGeos, true), fallMat);
+  isl.add(fall);
+  for (const kind in instances) {
+    const list = instances[kind];
+    KIND_GEO[kind].forEach(({ mat, geo }) => {
+      const im = new THREE.InstancedMesh(geo, mat, list.length);
+      list.forEach((it, j) => im.setMatrixAt(j, it.m));
+      im.castShadow = im.receiveShadow = true;
+      isl.add(im);
+      hits.push(im);
+      itemsByMesh.set(im, list);
+    });
+  }
+  // Petals by the last islet
+  const pc = 50, pp = new Float32Array(pc * 3), last = across.clone().multiplyScalar(((n - 1) / 2) * SPACING);
+  for (let i = 0; i < pc; i++) pp.set([last.x + (rnd() - 0.5) * 5, rnd() * 4, last.z + (rnd() - 0.5) * 5], i * 3);
+  const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pp, 3));
+  isl.add(new THREE.Points(pg, new THREE.PointsMaterial({ color: C.pink, size: 0.12 })));
+  islands.push({ g: isl, n, zones, petals: pp, petalGeo: pg, name: `Tracker ${k + 1}`, width: n * SPACING });
+});
+
+// Clouds: one merged mesh
+{
+  const b = new Map();
+  for (let i = 0; i < 26; i++) {
+    const x = (rnd() - 0.5) * 80, y = -8 - rnd() * 5, z = (rnd() - 0.5) * 80, s = 1 + rnd() * 1.5;
+    bake([[0, 0, 0, 1], [0.9, -0.1, 0.2, 0.75], [-0.85, -0.15, 0.1, 0.7], [0.3, 0.35, -0.3, 0.65]].map(([a, bb, c, r]) => ball(M(C.cloud), x + a * s, y + bb * s, z + c * s, r * s, 0.6)), new THREE.Matrix4(), b);
+  }
+  for (const [mat, geos] of b) scene.add(new THREE.Mesh(mergeGeos(geos), mat));
+}
+
+// Labels: Island names, Zone names, Cluster counts
+const tagsEl = document.getElementById('tags');
+const tags = [];
+const tag = (cls, text, at, obj) => {
+  const el = document.createElement('div'); el.className = 'tag ' + cls; el.textContent = text; tagsEl.append(el);
+  tags.push({ el, at, obj });
+};
+islands.forEach(isl => {
+  tag('isl', `${isl.name} · ${isl.n} Zones`, new THREE.Vector3(0, 5, 0).addScaledVector(across, (-isl.width / 2) + 1), isl.g);
+  isl.zones.forEach(z => { tag('', `${z.name} ${z.count}`, z.at, isl.g); tag('cl', `+${z.hidden}`, z.cl, isl.g); });
+});
+
+// Hover
+const card = document.getElementById('card');
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+const marker = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.05, 6, 20).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xA4583D }));
+marker.visible = false; scene.add(marker);
+let pendingHover = null;
+const hoverLat = [];
+const pick = (x, y) => {
+  const t0 = performance.now();
+  ptr.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
+  ray.setFromCamera(ptr, cam);
+  const hit = ray.intersectObjects(hits)[0];
+  if (!hit) { marker.visible = false; card.classList.remove('on'); }
+  else {
+    const it = itemsByMesh.get(hit.object)[hit.instanceId];
+    const p = new THREE.Vector3().setFromMatrixPosition(it.m);
+    hit.object.parent.localToWorld(p);
+    marker.position.copy(p).y += 0.05; marker.visible = true;
+    card.textContent = `${it.stage}: ${it.title}`;
+    card.style.transform = `translate(${Math.min(x + 16, innerWidth - 200)}px,${y + 16}px)`;
+    card.classList.add('on');
+  }
+  pendingHover = t0;
+};
+renderer.domElement.addEventListener('pointermove', ev => pick(ev.clientX, ev.clientY));
+renderer.domElement.addEventListener('pointerleave', () => { marker.visible = false; card.classList.remove('on'); });
+
+// Size and framing
+let dprCap = 2;
+const home = { target: new THREE.Vector3(), half: 10 };
+const size = () => {
+  renderer.setPixelRatio(Math.min(devicePixelRatio, dprCap));
+  renderer.setSize(innerWidth, innerHeight);
+  const a = innerWidth / innerHeight;
+  cam.position.copy(home.target).add(OFFSET); cam.lookAt(home.target); cam.updateMatrixWorld();
+  let mx = 0, my = 0;
+  const inv = cam.matrixWorldInverse, c0 = home.target.clone().applyMatrix4(inv);
+  islands.forEach(isl => [-1, 1].forEach(sgn => [5, -4].forEach(h => {
+    const p = isl.g.position.clone().addScaledVector(across, (sgn * isl.width) / 2).setY(h).applyMatrix4(inv).sub(c0);
+    mx = Math.max(mx, Math.abs(p.x)); my = Math.max(my, Math.abs(p.y));
+  })));
+  home.half = Math.max(my * 1.1, (mx * 1.05) / a);
+  Object.assign(cam, { left: -home.half * a, right: home.half * a, top: home.half, bottom: -home.half });
+  cam.updateProjectionMatrix();
+};
+const resetView = () => { controls.target.copy(home.target); cam.position.copy(home.target).add(OFFSET); cam.zoom = 1; cam.updateProjectionMatrix(); };
+addEventListener('resize', () => { size(); });
+size(); resetView();
+
+document.getElementById('shadows').addEventListener('change', ev => {
+  renderer.shadowMap.enabled = ev.target.checked;
+  Object.values(mats).forEach(m => (m.needsUpdate = true));
+});
+document.getElementById('dpr').addEventListener('change', ev => { dprCap = +ev.target.value; size(); });
+
+// Benchmark: scripted pan, zoom and hover; frame times from requestAnimationFrame
+const PHASES = [['Pan', 8000], ['Zoom', 7000], ['Hover', 5000]];
+let bench = null;
+const pct = (arr, p) => { const s = [...arr].sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor((p / 100) * s.length))] : 0; };
+const gpuName = () => {
+  const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
+  return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+};
+const runBtn = document.getElementById('run'), out = document.getElementById('out');
+runBtn.addEventListener('click', () => {
+  if (bench) return;
+  resetView();
+  controls.enabled = false;
+  runBtn.disabled = true;
+  hoverLat.length = 0;
+  out.textContent = 'Running… keep this tab in front.';
+  bench = { start: performance.now(), last: 0, frames: PHASES.map(() => []), calls: 0, tris: 0, samples: 0 };
+});
+const drive = (now) => {
+  const t = now - bench.start;
+  let acc = 0, idx = PHASES.findIndex(([, d]) => (acc += d) > t);
+  if (idx < 0) return finish();
+  const start = PHASES.slice(0, idx).reduce((s, [, d]) => s + d, 0), u = (t - start) / PHASES[idx][1];
+  const span = home.half * 0.9;
+  if (idx === 0) {
+    const off = across.clone().multiplyScalar(Math.sin(u * Math.PI * 2) * span).addScaledVector(down, Math.sin(u * Math.PI * 4) * span * 0.5);
+    controls.target.copy(home.target).add(off);
+    cam.position.copy(controls.target).add(OFFSET);
+  } else if (idx === 1) {
+    cam.zoom = 1 + 2.2 * (1 - Math.cos(u * Math.PI * 4)) / 2;
+    cam.updateProjectionMatrix();
+  } else {
+    if (cam.zoom !== 2) { cam.zoom = 2; cam.updateProjectionMatrix(); controls.target.copy(islands[2].g.position); cam.position.copy(controls.target).add(OFFSET); }
+    const im = hits[Math.floor(rnd() * hits.length)], list = itemsByMesh.get(im), it = list[Math.floor(rnd() * list.length)];
+    const p = new THREE.Vector3().setFromMatrixPosition(it.m); im.parent.localToWorld(p); p.project(cam);
+    // a real pointer event at a random moment, so the wait for the next frame counts
+    const x = ((p.x + 1) / 2) * innerWidth, y = ((1 - p.y) / 2) * innerHeight;
+    setTimeout(() => renderer.domElement.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, bubbles: true })), rnd() * 16);
+  }
+  if (bench.last) bench.frames[idx].push(now - bench.last);
+  bench.last = now;
+};
+const finish = () => {
+  const all = bench.frames.flat(), secs = all.reduce((a, b) => a + b, 0) / 1000;
+  const fps = all.length / secs, p95 = pct(all, 95), hov = pct(hoverLat, 95);
+  const r = {
+    date: new Date().toLocaleString(), gpu: gpuName(), browser: navigator.userAgent,
+    screen: `${innerWidth}×${innerHeight} CSS px, pixel ratio ${renderer.getPixelRatio()}`, shadows: renderer.shadowMap.enabled,
+    objects: objectCount, drawCalls: Math.round(bench.calls / bench.samples), triangles: Math.round(bench.tris / bench.samples),
+    avgFps: +fps.toFixed(1), p50ms: +pct(all, 50).toFixed(1), p95ms: +p95.toFixed(1), p99ms: +pct(all, 99).toFixed(1), maxMs: +Math.max(...all).toFixed(1),
+    phases: Object.fromEntries(PHASES.map(([name], i) => [name, { fps: +(bench.frames[i].length / (bench.frames[i].reduce((a, b) => a + b, 0) / 1000)).toFixed(1), p95ms: +pct(bench.frames[i], 95).toFixed(1) }])),
+    hoverP95ms: +hov.toFixed(1),
+  };
+  bench = null; controls.enabled = true; runBtn.disabled = false; resetView();
+  const mark = ok => `<span class="${ok ? 'ok' : 'bad'}">${ok ? 'pass' : 'fail'}</span>`;
+  out.innerHTML = `<table>
+<tr><td>Average fps (laptop target about 60, phone about 30)</td><td>${r.avgFps}</td></tr>
+<tr><td>Slowest frames, p95 (laptop target under 33 ms) ${mark(r.p95ms < 33)}</td><td>${r.p95ms} ms</td></tr>
+<tr><td>Hover, p95 (target under 100 ms) ${mark(r.hoverP95ms < 100)}</td><td>${r.hoverP95ms} ms</td></tr>
+<tr><td>Pan / Zoom / Hover fps</td><td>${r.phases.Pan.fps} / ${r.phases.Zoom.fps} / ${r.phases.Hover.fps}</td></tr>
+<tr><td>Draw calls · triangles</td><td>${r.drawCalls} · ${r.triangles.toLocaleString()}</td></tr>
+</table><div class="row"><button id="copy">Copy results</button></div><pre id="json"></pre>`;
+  const json = JSON.stringify(r, null, 2);
+  document.getElementById('json').textContent = json;
+  document.getElementById('copy').addEventListener('click', ev => {
+    navigator.clipboard.writeText(json).then(() => (ev.target.textContent = 'Copied'), () => (ev.target.textContent = 'Copy failed: select the text below'));
+  });
+  window.benchResult = r;
+};
+
+// Loop
+const hud = document.getElementById('hud');
+const v = new THREE.Vector3();
+let prev = performance.now(), hudAt = 0, hudFrames = 0, hudSum = 0;
+renderer.setAnimationLoop(() => {
+  const now = performance.now(), dt = (now - prev) / 1000, t = now / 1000;
+  prev = now;
+  if (bench) drive(now);
+  if (!calm) {
+    islands.forEach((isl, i) => {
+      isl.g.position.y = isl.g.userData.base + Math.sin(t * 0.6 + i * 1.3) * 0.15;
+      const pp = isl.petals;
+      for (let j = 1; j < pp.length; j += 3) { pp[j] -= dt * 0.35; if (pp[j] < -0.2) pp[j] = 3.8; }
+      isl.petalGeo.attributes.position.needsUpdate = true;
+    });
+    fallTex.offset.y += dt * 0.9;
+  }
+  if (!bench) controls.update();
+  renderer.render(scene, cam);
+  if (bench) { bench.calls += renderer.info.render.calls; bench.tris += renderer.info.render.triangles; bench.samples++; }
+  for (const tg of tags) {
+    v.copy(tg.at); tg.obj.localToWorld(v); v.project(cam);
+    const off = Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1;
+    tg.el.style.display = off ? 'none' : '';
+    if (!off) tg.el.style.transform = `translate(${((v.x + 1) / 2) * innerWidth}px,${((1 - v.y) / 2) * innerHeight}px) translate(-50%,-100%)`;
+  }
+  if (pendingHover !== null) { hoverLat.push(performance.now() - pendingHover); pendingHover = null; }
+  hudFrames++; hudSum += dt;
+  if (now - hudAt > 500) {
+    hud.innerHTML = `${(hudFrames / hudSum).toFixed(0)} fps<br><span>${((hudSum / hudFrames) * 1000).toFixed(1)} ms · ${renderer.info.render.calls} calls</span>`;
+    hudAt = now; hudFrames = 0; hudSum = 0;
+  }
+});
+}
+</script>
+</body>
+</html>
