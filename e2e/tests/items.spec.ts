@@ -15,7 +15,7 @@ test('add an Item with Field values, see it on the Board, and add a Note', async
   await expect(
     page.getByRole('heading', { name: 'Acme – Backend engineer' }),
   ).toBeVisible()
-  await page.getByLabel('Company').fill('Acme')
+  await page.getByLabel('Company', { exact: true }).fill('Acme')
   await page.getByLabel('Amount').fill('85000')
   await page.getByLabel('Currency').fill('GBP')
   await page.getByLabel('Work mode').selectOption('Remote')
@@ -23,7 +23,7 @@ test('add an Item with Field values, see it on the Board, and add a Note', async
   await expect(page.getByText('Saved.')).toBeVisible()
 
   await page.reload()
-  await expect(page.getByLabel('Company')).toHaveValue('Acme')
+  await expect(page.getByLabel('Company', { exact: true })).toHaveValue('Acme')
   await expect(page.getByLabel('Amount')).toHaveValue('85000')
 
   await page.getByRole('link', { name: 'Job Search 2027' }).click()
