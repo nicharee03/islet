@@ -1,0 +1,29 @@
+name: Board readiness
+
+on:
+  issues:
+    types: [opened, closed, reopened]
+  # Adding or removing a "blocked by" link fires no event, so also run daily.
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: board-readiness
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Update Readiness and Waiting on
+        run: node .github/scripts/board-readiness.js
+        env:
+          # GITHUB_TOKEN can't edit a user-owned project: this is a classic PAT with the project scope.
+          GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+          PROJECT_NUMBER: 1
