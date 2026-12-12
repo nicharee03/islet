@@ -227,6 +227,7 @@ class UpcomingTaskSerializer(serializers.ModelSerializer[Task]):
         ]
 
     # Upcoming only holds dated Tasks, so neither is ever None there.
+    @extend_schema_field(serializers.DateField())
     def get_day(self, task: Task) -> date | None:
         return due_day(task, self.context["tz"])
 

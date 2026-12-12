@@ -1368,7 +1368,6 @@ components:
         day:
           type: string
           format: date
-          nullable: true
           readOnly: true
         urgency:
           allOf:
