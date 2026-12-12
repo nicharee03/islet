@@ -33,6 +33,7 @@ services:
     build: ./apps/web
     environment:
       API_PROXY_TARGET: http://api:8000
+      WATCH_POLLING: "true"
     ports:
       - "5173:5173"
     volumes:
