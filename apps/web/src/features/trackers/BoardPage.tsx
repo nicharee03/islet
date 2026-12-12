@@ -103,6 +103,7 @@ export function BoardPage() {
     <section>
       <div className={form.links}>
         <h2>{tracker.name}</h2>
+        <Link to={`/trackers/${tracker.id}/table`}>Table</Link>
         <button type="button" onClick={() => setArchived(true)}>
           Archive Tracker
         </button>
