@@ -6,7 +6,17 @@ from django.db.models import QuerySet
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from tracking.models import Field, Item, Note, Outcome, Stage, StageChange, Task, Tracker
+from tracking.models import (
+    Field,
+    FieldType,
+    Item,
+    Note,
+    Outcome,
+    Stage,
+    StageChange,
+    Task,
+    Tracker,
+)
 from tracking.services import (
     Urgency,
     clean_values,
@@ -174,6 +184,25 @@ class StageChangeSerializer(serializers.ModelSerializer[StageChange]):
 
 class StageWriteSerializer(serializers.Serializer[None]):
     name = serializers.CharField(max_length=50)
+
+
+class FieldCreateSerializer(serializers.Serializer[None]):
+    name = serializers.CharField(max_length=50)
+    type = serializers.ChoiceField(choices=FieldType.choices)
+    choices = serializers.ListField(
+        child=serializers.CharField(max_length=50), required=False, default=list, max_length=50
+    )
+
+
+class FieldRenameSerializer(serializers.Serializer[None]):
+    name = serializers.CharField(max_length=50)
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        if {"type", "choices"} & self.initial_data.keys():
+            raise serializers.ValidationError(
+                {"type": ["A Field's type and choices can't change. Delete it and add a new one."]}
+            )
+        return attrs
 
 
 class StageReorderSerializer(serializers.Serializer[None]):
