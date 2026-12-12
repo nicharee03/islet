@@ -15,3 +15,7 @@ body {
   color: var(--color-text);
   background: var(--color-bg);
 }
+
+a {
+  color: var(--color-accent);
+}

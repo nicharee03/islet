@@ -1,12 +1,12 @@
-export type Health = { status: 'ok' | 'error'; database: string }
+import { api, type Schemas } from '../../shared/api/client'
+
+export type Health = Schemas['Health']
 
 /** Fetches API and database health. Any network or HTTP failure is reported as an error status. */
-export async function fetchHealth(
-  fetchFn: typeof fetch = fetch,
-): Promise<Health> {
+export async function fetchHealth(): Promise<Health> {
   try {
-    const response = await fetchFn('/api/health/')
-    const body: unknown = await response.json()
+    const { data, error } = await api.GET('/api/health/')
+    const body: unknown = data ?? error
     if (isHealth(body)) return body
   } catch {
     // fall through: the API is unreachable or returned something that isn't JSON
