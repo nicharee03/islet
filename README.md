@@ -99,6 +99,8 @@ npm ci && npx playwright install chromium
 npx playwright test
 ```
 
+Templates, such as Job Applications, are data files in `apps/api/tracking/template_files/`. A new Tracker copies its Template, so editing a file only affects Trackers created afterwards. Every file is validated by the test suite.
+
 After changing an API endpoint, regenerate both the schema and the TypeScript types and commit them. CI fails if either is out of date.
 
 ## Testing strategy
