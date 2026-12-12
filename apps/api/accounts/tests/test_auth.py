@@ -44,11 +44,14 @@ def test_sign_up_rejects_invalid_input(
     assert not User.objects.exists()
 
 
-def test_sign_up_rejects_an_existing_email_in_any_case(api: APIClient, user: User) -> None:
-    response = sign_up(api, email="ADA@example.com")
+@pytest.mark.parametrize("email", ["ada@example.com", "ADA@example.com"])
+def test_sign_up_rejects_an_existing_email_in_any_case(
+    api: APIClient, user: User, email: str
+) -> None:
+    response = sign_up(api, email=email)
 
     assert response.status_code == 400  # type: ignore[attr-defined]
-    assert "email" in response.json()  # type: ignore[attr-defined]
+    assert response.json() == {"email": ["An account with this email already exists."]}  # type: ignore[attr-defined]
 
 
 def test_sign_in_ignores_email_case(api: APIClient, user: User) -> None:
