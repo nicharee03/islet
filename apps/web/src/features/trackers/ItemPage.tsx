@@ -149,7 +149,7 @@ export function ItemPage() {
         {saved && <p role="status">Saved.</p>}
       </form>
       <Tasks item={item.id} />
-      <StageHistory item={item.id} stages={tracker.stages} version={moves} />
+      <StageHistory item={item.id} version={moves} />
       <Notes item={item.id} />
     </section>
   )
