@@ -9,6 +9,7 @@ import { readValues } from './readValues'
 import { moveItem } from './moveItem'
 import { Notes } from './Notes'
 import { StageHistory } from './StageHistory'
+import { Tasks } from '../tasks/Tasks'
 
 type Loaded = { item: Schemas['Item']; tracker: Schemas['TrackerDetail'] }
 
@@ -138,6 +139,7 @@ export function ItemPage() {
         </div>
         {saved && <p role="status">Saved.</p>}
       </form>
+      <Tasks item={item.id} />
       <StageHistory item={item.id} stages={tracker.stages} version={moves} />
       <Notes item={item.id} />
     </section>

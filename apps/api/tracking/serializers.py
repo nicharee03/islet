@@ -1,11 +1,21 @@
+from datetime import date
 from typing import Any
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import QuerySet
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from tracking.models import Field, Item, Note, Outcome, Stage, StageChange, Tracker
-from tracking.services import clean_values, create_item, template_slugs
+from tracking.models import Field, Item, Note, Outcome, Stage, StageChange, Task, Tracker
+from tracking.services import (
+    Urgency,
+    clean_values,
+    create_item,
+    due_day,
+    set_task_completed,
+    template_slugs,
+    urgency,
+)
 
 
 class TemplateSerializer(serializers.Serializer[None]):
@@ -145,3 +155,82 @@ class StageChangeSerializer(serializers.ModelSerializer[StageChange]):
     class Meta:
         model = StageChange
         fields = ["id", "from_stage", "to_stage", "at"]
+
+
+class TaskSerializer(serializers.ModelSerializer[Task]):
+    """A Task. Give `due_at` (a moment) or `due_date` (a calendar date), not both.
+
+    A `due_at` without an offset is read in the user's time zone, and is shown in it.
+    """
+
+    item = _OwnItemField()
+    completed = serializers.BooleanField(required=False, write_only=True)
+
+    class Meta:
+        model = Task
+        fields = [
+            "id",
+            "item",
+            "title",
+            "due_at",
+            "due_date",
+            "completed",
+            "completed_at",
+            "created_at",
+        ]
+        read_only_fields = ["completed_at"]
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        due_at = attrs.get("due_at", getattr(self.instance, "due_at", None))
+        due_date = attrs.get("due_date", getattr(self.instance, "due_date", None))
+        if due_at is not None and due_date is not None:
+            raise serializers.ValidationError("A Task is due at a time or on a date, not both.")
+        return attrs
+
+    def create(self, validated_data: dict[str, Any]) -> Task:
+        completed = validated_data.pop("completed", False)
+        task = super().create(validated_data)
+        return set_task_completed(task, completed) if completed else task
+
+    def update(self, instance: Task, validated_data: dict[str, Any]) -> Task:
+        completed = validated_data.pop("completed", None)
+        task = super().update(instance, validated_data)
+        return task if completed is None else set_task_completed(task, completed)
+
+
+class TaskUpdateSerializer(TaskSerializer):
+    item = serializers.PrimaryKeyRelatedField(read_only=True)  # type: ignore[assignment,var-annotated]
+
+
+class UpcomingTaskSerializer(serializers.ModelSerializer[Task]):
+    """An open, dated Task in Upcoming, with the day it falls on in the user's time zone."""
+
+    item_title = serializers.CharField(source="item.title")
+    tracker = serializers.IntegerField(source="item.tracker_id")
+    tracker_name = serializers.CharField(source="item.tracker.name")
+    day = serializers.SerializerMethodField()
+    urgency = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Task
+        fields = [
+            "id",
+            "item",
+            "item_title",
+            "tracker",
+            "tracker_name",
+            "title",
+            "due_at",
+            "due_date",
+            "day",
+            "urgency",
+        ]
+
+    # Upcoming only holds dated Tasks, so neither is ever None there.
+    @extend_schema_field(serializers.DateField())
+    def get_day(self, task: Task) -> date | None:
+        return due_day(task, self.context["tz"])
+
+    @extend_schema_field(serializers.ChoiceField(choices=[u.value for u in Urgency]))
+    def get_urgency(self, task: Task) -> Urgency | None:
+        return urgency(task, self.context["now"], self.context["tz"])

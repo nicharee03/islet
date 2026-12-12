@@ -217,6 +217,59 @@ export interface paths {
         patch: operations["notes_partial_update"];
         trace?: never;
     };
+    "/api/tasks/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["tasks_list"];
+        put?: never;
+        post: operations["tasks_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["tasks_retrieve"];
+        put?: never;
+        post?: never;
+        delete: operations["tasks_destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["tasks_partial_update"];
+        trace?: never;
+    };
+    "/api/tasks/upcoming/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Open, dated Tasks across all Trackers that aren't archived, soonest first.
+         *
+         *     Each has the day it falls on and how urgent it is, in the user's time zone.
+         */
+        get: operations["tasks_upcoming_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/templates/": {
         parameters: {
             query?: never;
@@ -408,6 +461,19 @@ export interface components {
         PatchedNoteUpdateRequest: {
             text?: string;
         };
+        /**
+         * @description A Task. Give `due_at` (a moment) or `due_date` (a calendar date), not both.
+         *
+         *     A `due_at` without an offset is read in the user's time zone, and is shown in it.
+         */
+        PatchedTaskUpdateRequest: {
+            title?: string;
+            /** Format: date-time */
+            due_at?: string | null;
+            /** Format: date */
+            due_date?: string | null;
+            completed?: boolean;
+        };
         PatchedUserRequest: {
             time_zone?: string;
         };
@@ -440,6 +506,56 @@ export interface components {
          * @enum {string}
          */
         StatusEnum: "ok" | "error";
+        /**
+         * @description A Task. Give `due_at` (a moment) or `due_date` (a calendar date), not both.
+         *
+         *     A `due_at` without an offset is read in the user's time zone, and is shown in it.
+         */
+        Task: {
+            readonly id: number;
+            item: number;
+            title: string;
+            /** Format: date-time */
+            due_at?: string | null;
+            /** Format: date */
+            due_date?: string | null;
+            /** Format: date-time */
+            readonly completed_at: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        /**
+         * @description A Task. Give `due_at` (a moment) or `due_date` (a calendar date), not both.
+         *
+         *     A `due_at` without an offset is read in the user's time zone, and is shown in it.
+         */
+        TaskRequest: {
+            item: number;
+            title: string;
+            /** Format: date-time */
+            due_at?: string | null;
+            /** Format: date */
+            due_date?: string | null;
+            completed?: boolean;
+        };
+        /**
+         * @description A Task. Give `due_at` (a moment) or `due_date` (a calendar date), not both.
+         *
+         *     A `due_at` without an offset is read in the user's time zone, and is shown in it.
+         */
+        TaskUpdate: {
+            readonly id: number;
+            readonly item: number;
+            title: string;
+            /** Format: date-time */
+            due_at?: string | null;
+            /** Format: date */
+            due_date?: string | null;
+            /** Format: date-time */
+            readonly completed_at: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
         Template: {
             slug: string;
             name: string;
@@ -483,6 +599,29 @@ export interface components {
          * @enum {string}
          */
         TypeEnum: "text" | "long_text" | "number" | "money" | "date" | "link" | "single_choice" | "multiple_choice";
+        /** @description An open, dated Task in Upcoming, with the day it falls on in the user's time zone. */
+        UpcomingTask: {
+            readonly id: number;
+            item: number;
+            item_title: string;
+            tracker: number;
+            tracker_name: string;
+            title: string;
+            /** Format: date-time */
+            due_at?: string | null;
+            /** Format: date */
+            due_date?: string | null;
+            /** Format: date */
+            readonly day: string;
+            readonly urgency: components["schemas"]["UrgencyEnum"];
+        };
+        /**
+         * @description * `overdue` - overdue
+         *     * `due_soon` - due_soon
+         *     * `later` - later
+         * @enum {string}
+         */
+        UrgencyEnum: "overdue" | "due_soon" | "later";
         User: {
             /** Format: email */
             readonly email: string;
@@ -966,6 +1105,143 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NoteUpdate"];
+                };
+            };
+        };
+    };
+    tasks_list: {
+        parameters: {
+            query?: {
+                /** @description Only the Tasks on the Item with this ID. */
+                item?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"][];
+                };
+            };
+        };
+    };
+    tasks_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["TaskRequest"];
+                "multipart/form-data": components["schemas"]["TaskRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+        };
+    };
+    tasks_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this task. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+        };
+    };
+    tasks_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this task. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    tasks_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this task. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedTaskUpdateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedTaskUpdateRequest"];
+                "multipart/form-data": components["schemas"]["PatchedTaskUpdateRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskUpdate"];
+                };
+            };
+        };
+    };
+    tasks_upcoming_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpcomingTask"][];
                 };
             };
         };

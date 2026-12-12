@@ -1,7 +1,9 @@
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import QuerySet
+from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action, api_view
@@ -10,7 +12,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.serializers import BaseSerializer
 
-from tracking.models import Item, Note, Tracker
+from tracking.models import Item, Note, Task, Tracker
 from tracking.serializers import (
     ItemMoveSerializer,
     ItemSerializer,
@@ -18,10 +20,13 @@ from tracking.serializers import (
     NoteSerializer,
     NoteUpdateSerializer,
     StageChangeSerializer,
+    TaskSerializer,
+    TaskUpdateSerializer,
     TemplateSerializer,
     TrackerCreateSerializer,
     TrackerDetailSerializer,
     TrackerSerializer,
+    UpcomingTaskSerializer,
 )
 from tracking.services import (
     archive_tracker,
@@ -30,6 +35,7 @@ from tracking.services import (
     move_item,
     restore_tracker,
     template_slugs,
+    upcoming_tasks,
 )
 
 
@@ -153,3 +159,29 @@ class NoteViewSet(viewsets.ModelViewSet[Note]):
 
     def get_serializer_class(self) -> type[BaseSerializer[Note]]:
         return NoteUpdateSerializer if self.action == "partial_update" else NoteSerializer
+
+
+@extend_schema_view(list=extend_schema(parameters=[_id_param("item", "Tasks on the Item")]))
+class TaskViewSet(viewsets.ModelViewSet[Task]):
+    http_method_names = ["get", "post", "patch", "delete"]
+
+    def get_queryset(self) -> QuerySet[Task]:
+        tasks = Task.objects.filter(
+            item__tracker__user=self.request.user.pk, item__tracker__archived_at=None
+        ).select_related("item__tracker")
+        return _filter_by_id(tasks, self.request, "item")
+
+    def get_serializer_class(self) -> type[BaseSerializer[Task]]:
+        return TaskUpdateSerializer if self.action == "partial_update" else TaskSerializer
+
+    @extend_schema(responses=UpcomingTaskSerializer(many=True))
+    @action(detail=False, methods=["get"])
+    def upcoming(self, request: Request) -> Response:
+        """Open, dated Tasks across all Trackers that aren't archived, soonest first.
+
+        Each has the day it falls on and how urgent it is, in the user's time zone.
+        """
+        tz = ZoneInfo(request.user.time_zone)  # type: ignore[union-attr]
+        tasks = upcoming_tasks(request.user, tz)  # type: ignore[arg-type]
+        context = {"tz": tz, "now": timezone.now()}
+        return Response(UpcomingTaskSerializer(tasks, many=True, context=context).data)
