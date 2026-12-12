@@ -48,6 +48,14 @@ _Avoid_: Todo, action, event, deadline (as a separate concept)
 A timestamped free-text entry on an Item.
 _Avoid_: Comment, log, journal
 
+**Email import**:
+Bringing information from a user's email into their Trackers, started by the user. Islet only reads the email and never changes it. An Email import produces Suggestions, never changes.
+_Avoid_: Sync, email sync, integration
+
+**Suggestion**:
+A change Islet proposes from an email, such as a new Item, a Stage change, closing an Item with an Outcome, or a Task. Nothing changes until the user accepts it, possibly after editing it. A rejected Suggestion is gone.
+_Avoid_: Proposal, draft, pending change, recommendation
+
 ## World
 
 **World**:
