@@ -5,6 +5,7 @@ import form from '../../shared/forms/Form.module.css'
 import { Field, FormErrors } from '../../shared/forms/FormParts'
 import { text, useSubmit } from '../../shared/forms/useSubmit'
 import styles from './BoardPage.module.css'
+import { moveItem } from './moveItem'
 
 type Loaded = { tracker: Schemas['TrackerDetail']; items: Schemas['Item'][] }
 
@@ -14,6 +15,7 @@ export function BoardPage() {
   const navigate = useNavigate()
   const [loaded, setLoaded] = useState<Loaded | 'missing' | null>(null)
   const [restored, setRestored] = useState(0) // reloads the Board after a restore
+  const [moveFailed, setMoveFailed] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -57,6 +59,23 @@ export function BoardPage() {
     else setRestored(restored + 1) // its Items were hidden while it was archived
   }
 
+  async function move(item: Schemas['Item'], stage: number) {
+    if (typeof loaded !== 'object' || loaded === null) return
+    const before = loaded
+    const place = (to: number) => ({
+      ...before,
+      items: before.items.map((i) =>
+        i.id === item.id ? { ...i, stage: to } : i,
+      ),
+    })
+    setMoveFailed(null)
+    setLoaded(place(stage)) // moves at once, and moves back if the API refuses
+    if (!(await moveItem(item.id, stage))) {
+      setLoaded(before)
+      setMoveFailed(`${item.title} couldn't be moved. Please try again.`)
+    }
+  }
+
   if (loaded === null) return <p role="status">Loading Board…</p>
   if (loaded === 'missing')
     return <p role="alert">This Tracker doesn&apos;t exist.</p>
@@ -85,6 +104,11 @@ export function BoardPage() {
           Archive Tracker
         </button>
       </div>
+      {moveFailed && (
+        <p role="alert" className={form.errors}>
+          {moveFailed}
+        </p>
+      )}
       <ol className={styles.board} aria-label="Stages">
         {tracker.stages.map((stage) => {
           const here = items.filter((item) => item.stage === stage.id)
@@ -98,6 +122,18 @@ export function BoardPage() {
                   {here.map((item) => (
                     <li key={item.id} className={styles.item}>
                       <Link to={`/items/${item.id}`}>{item.title}</Link>
+                      <select
+                        aria-label={`Move ${item.title}`}
+                        className={styles.move}
+                        value={item.stage}
+                        onChange={(e) => move(item, Number(e.target.value))}
+                      >
+                        {tracker.stages.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.name}
+                          </option>
+                        ))}
+                      </select>
                     </li>
                   ))}
                 </ul>

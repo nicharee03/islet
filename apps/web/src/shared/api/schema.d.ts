@@ -151,6 +151,40 @@ export interface paths {
         patch: operations["items_partial_update"];
         trace?: never;
     };
+    "/api/items/{id}/move/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Moves the Item to another Stage of its Tracker, recording a Stage change. */
+        post: operations["items_move_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/items/{id}/stage-changes/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The Item's Stage history, oldest first. */
+        get: operations["items_stage_changes_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notes/": {
         parameters: {
             query?: never;
@@ -294,6 +328,9 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        ItemMoveRequest: {
+            stage: number;
+        };
         /** @description An Item. When creating one, its Stage is optional: it starts in the first by default. */
         ItemRequest: {
             tracker: number;
@@ -389,6 +426,13 @@ export interface components {
             readonly id: number;
             name: string;
             position: number;
+        };
+        StageChange: {
+            readonly id: number;
+            from_stage?: number | null;
+            to_stage: number;
+            /** Format: date-time */
+            at: string;
         };
         /**
          * @description * `ok` - ok
@@ -754,6 +798,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemUpdate"];
+                };
+            };
+        };
+    };
+    items_move_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this item. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemMoveRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ItemMoveRequest"];
+                "multipart/form-data": components["schemas"]["ItemMoveRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Item"];
+                };
+            };
+        };
+    };
+    items_stage_changes_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this item. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageChange"][];
                 };
             };
         };
