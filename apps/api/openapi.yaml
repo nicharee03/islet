@@ -527,6 +527,62 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/stages/{id}/:
+    patch:
+      operationId: stages_partial_update
+      description: Renames a Stage.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this stage.
+        required: true
+      tags:
+      - stages
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedStageWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedStageWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedStageWriteRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Stage'
+          description: ''
+    delete:
+      operationId: stages_destroy
+      description: Deletes (hides) a Stage. If it holds Items, `move_to` says where
+        they go.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this stage.
+        required: true
+      - in: query
+        name: move_to
+        schema:
+          type: integer
+        description: The Stage its Items move to.
+      tags:
+      - stages
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/tasks/:
     get:
       operationId: tasks_list
@@ -805,6 +861,76 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TrackerDetail'
+          description: ''
+  /api/trackers/{id}/stages/:
+    post:
+      operationId: trackers_stages_create
+      description: Adds a Stage at the end of the Tracker's Stages.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this tracker.
+        required: true
+      tags:
+      - trackers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StageWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StageWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StageWriteRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Stage'
+          description: ''
+  /api/trackers/{id}/stages/reorder/:
+    post:
+      operationId: trackers_stages_reorder_create
+      description: Puts the Tracker's Stages in the order given by their IDs.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this tracker.
+        required: true
+      tags:
+      - trackers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StageReorderRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StageReorderRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StageReorderRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Stage'
           description: ''
 components:
   schemas:
@@ -1107,6 +1233,13 @@ components:
           type: string
           minLength: 1
           maxLength: 10000
+    PatchedStageWriteRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 50
     PatchedTaskUpdateRequest:
       type: object
       description: |-
@@ -1195,15 +1328,40 @@ components:
         from_stage:
           type: integer
           nullable: true
+        from_stage_name:
+          type: string
+          nullable: true
         to_stage:
           type: integer
+        to_stage_name:
+          type: string
         at:
           type: string
           format: date-time
       required:
       - at
+      - from_stage_name
       - id
       - to_stage
+      - to_stage_name
+    StageReorderRequest:
+      type: object
+      properties:
+        stages:
+          type: array
+          items:
+            type: integer
+      required:
+      - stages
+    StageWriteRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 50
+      required:
+      - name
     StatusEnum:
       enum:
       - ok

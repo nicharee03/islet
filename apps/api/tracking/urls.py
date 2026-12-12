@@ -8,6 +8,7 @@ router.register("trackers", views.TrackerViewSet, basename="tracker")
 router.register("items", views.ItemViewSet, basename="item")
 router.register("notes", views.NoteViewSet, basename="note")
 router.register("tasks", views.TaskViewSet, basename="task")
+router.register("stages", views.StageViewSet, basename="stage")
 
 urlpatterns = [
     path("templates/", views.templates, name="templates"),

@@ -46,20 +46,45 @@ class Tracker(models.Model):
         return self.name
 
 
+class VisibleStageManager(models.Manager["Stage"]):
+    def get_queryset(self) -> models.QuerySet["Stage"]:
+        return super().get_queryset().filter(hidden_at=None)
+
+
 class Stage(models.Model):
+    """A step in a Tracker's workflow. A deleted Stage is hidden, so Stage history keeps it."""
+
     tracker = models.ForeignKey(Tracker, on_delete=models.CASCADE, related_name="stages")
     name = models.CharField(max_length=50)
     position = models.PositiveSmallIntegerField()
+    hidden_at = models.DateTimeField(null=True, blank=True)
+
+    # The default manager, also behind `tracker.stages`, leaves hidden Stages out.
+    # Following a foreign key, such as StageChange.from_stage, still finds them.
+    objects: VisibleStageManager = VisibleStageManager()
+    all_objects: models.Manager["Stage"] = models.Manager()
 
     class Meta:
         ordering = ["position"]
         constraints = [
-            models.UniqueConstraint(fields=["tracker", "position"], name="stage_position_unique"),
-            models.UniqueConstraint(fields=["tracker", "name"], name="stage_name_unique"),
+            models.UniqueConstraint(
+                fields=["tracker", "position"],
+                condition=models.Q(hidden_at=None),
+                name="stage_position_unique",
+            ),
+            models.UniqueConstraint(
+                fields=["tracker", "name"],
+                condition=models.Q(hidden_at=None),
+                name="stage_name_unique",
+            ),
         ]
 
     def __str__(self) -> str:
         return self.name
+
+    @property
+    def user_id(self) -> int:
+        return self.tracker.user_id
 
 
 class Field(models.Model):

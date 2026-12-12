@@ -163,9 +163,21 @@ class ItemMoveSerializer(serializers.Serializer[None]):
 
 
 class StageChangeSerializer(serializers.ModelSerializer[StageChange]):
+    # Names too, so history still reads well after a Stage is deleted and hidden.
+    from_stage_name = serializers.CharField(source="from_stage.name", allow_null=True)
+    to_stage_name = serializers.CharField(source="to_stage.name")
+
     class Meta:
         model = StageChange
-        fields = ["id", "from_stage", "to_stage", "at"]
+        fields = ["id", "from_stage", "from_stage_name", "to_stage", "to_stage_name", "at"]
+
+
+class StageWriteSerializer(serializers.Serializer[None]):
+    name = serializers.CharField(max_length=50)
+
+
+class StageReorderSerializer(serializers.Serializer[None]):
+    stages = serializers.ListField(child=serializers.IntegerField(), allow_empty=False)
 
 
 class TaskSerializer(serializers.ModelSerializer[Task]):

@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -12,7 +13,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.serializers import BaseSerializer
 
-from tracking.models import Item, Note, Task, Tracker
+from tracking.models import Item, Note, Stage, Task, Tracker
 from tracking.serializers import (
     ItemCloseSerializer,
     ItemMoveSerializer,
@@ -21,6 +22,9 @@ from tracking.serializers import (
     NoteSerializer,
     NoteUpdateSerializer,
     StageChangeSerializer,
+    StageReorderSerializer,
+    StageSerializer,
+    StageWriteSerializer,
     TaskSerializer,
     TaskUpdateSerializer,
     TemplateSerializer,
@@ -30,12 +34,16 @@ from tracking.serializers import (
     UpcomingTaskSerializer,
 )
 from tracking.services import (
+    add_stage,
     archive_tracker,
     close_item,
     create_tracker,
+    delete_stage,
     load_template,
     move_item,
+    rename_stage,
     reopen_item,
+    reorder_stages,
     restore_tracker,
     template_slugs,
     upcoming_tasks,
@@ -101,6 +109,40 @@ class TrackerViewSet(
     @action(detail=True, methods=["post"])
     def restore(self, request: Request, pk: str) -> Response:
         return Response(TrackerDetailSerializer(restore_tracker(self.get_object())).data)
+
+    @extend_schema(request=StageWriteSerializer, responses={201: StageSerializer})
+    @action(detail=True, methods=["post"])
+    def stages(self, request: Request, pk: str) -> Response:
+        """Adds a Stage at the end of the Tracker's Stages."""
+        tracker = self._active_tracker()
+        serializer = StageWriteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        stage = _domain(lambda: add_stage(tracker, serializer.validated_data["name"]))
+        return Response(StageSerializer(stage).data, status=status.HTTP_201_CREATED)
+
+    @extend_schema(request=StageReorderSerializer, responses=StageSerializer(many=True))
+    @action(detail=True, methods=["post"], url_path="stages/reorder")
+    def reorder_stages(self, request: Request, pk: str) -> Response:
+        """Puts the Tracker's Stages in the order given by their IDs."""
+        tracker = self._active_tracker()
+        serializer = StageReorderSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        stages = _domain(lambda: reorder_stages(tracker, serializer.validated_data["stages"]))
+        return Response(StageSerializer(stages, many=True).data)
+
+    def _active_tracker(self) -> Tracker:
+        tracker = self.get_object()
+        if tracker.archived_at is not None:
+            raise ValidationError({"detail": ["Restore this Tracker to change it."]})
+        return tracker
+
+
+def _domain[T](run: Callable[[], T]) -> T:
+    """Runs a service, turning its domain errors into a 400 response."""
+    try:
+        return run()
+    except DjangoValidationError as e:
+        raise ValidationError(e.message_dict) from e
 
 
 def _id_param(name: str, about: str) -> OpenApiParameter:
@@ -219,3 +261,41 @@ class TaskViewSet(viewsets.ModelViewSet[Task]):
         tasks = upcoming_tasks(request.user, tz)  # type: ignore[arg-type]
         context = {"tz": tz, "now": timezone.now()}
         return Response(UpcomingTaskSerializer(tasks, many=True, context=context).data)
+
+
+@extend_schema_view(
+    destroy=extend_schema(
+        description="Deletes (hides) a Stage. If it holds Items, `move_to` says where they go.",
+        parameters=[OpenApiParameter("move_to", int, description="The Stage its Items move to.")],
+    )
+)
+class StageViewSet(
+    mixins.UpdateModelMixin, mixins.DestroyModelMixin, viewsets.GenericViewSet[Stage]
+):
+    http_method_names = ["patch", "delete"]
+    serializer_class = StageSerializer
+
+    def get_queryset(self) -> QuerySet[Stage]:
+        return Stage.objects.filter(
+            tracker__user=self.request.user.pk, tracker__archived_at=None
+        ).select_related("tracker")
+
+    @extend_schema(request=StageWriteSerializer, responses=StageSerializer)
+    def partial_update(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        """Renames a Stage."""
+        stage = self.get_object()
+        serializer = StageWriteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        stage = _domain(lambda: rename_stage(stage, serializer.validated_data["name"]))
+        return Response(StageSerializer(stage).data)
+
+    def destroy(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        stage = self.get_object()
+        raw = request.query_params.get("move_to")
+        if raw is not None and not raw.isdigit():
+            raise ValidationError({"move_to": ["Must be an ID."]})
+        move_to = Stage.objects.filter(pk=int(raw), tracker=stage.tracker).first() if raw else None
+        if raw and move_to is None:
+            raise ValidationError({"move_to": ["Choose another Stage of this Tracker."]})
+        _domain(lambda: delete_stage(stage, move_to))
+        return Response(status=status.HTTP_204_NO_CONTENT)
