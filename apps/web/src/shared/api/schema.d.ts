@@ -718,6 +718,7 @@ export interface components {
             readonly created_at: string;
             /** Format: date-time */
             archived_at?: string | null;
+            readonly milestones: number;
         };
         TrackerCreateRequest: {
             name: string;
@@ -732,6 +733,7 @@ export interface components {
             readonly created_at: string;
             /** Format: date-time */
             archived_at?: string | null;
+            readonly milestones: number;
             readonly stages: components["schemas"]["Stage"][];
             readonly fields: components["schemas"]["Field"][];
             readonly outcomes: components["schemas"]["Outcome"][];

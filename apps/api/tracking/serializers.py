@@ -6,6 +6,7 @@ from django.db.models import QuerySet
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from progression import services as milestones
 from tracking.models import (
     Field,
     FieldType,
@@ -54,12 +55,19 @@ class OutcomeSerializer(serializers.ModelSerializer[Outcome]):
 
 
 class TrackerSerializer(serializers.ModelSerializer[Tracker]):
+    milestones = serializers.SerializerMethodField()
+
     class Meta:
         model = Tracker
-        fields = ["id", "name", "template", "created_at", "archived_at"]
+        fields = ["id", "name", "template", "created_at", "archived_at", "milestones"]
+
+    def get_milestones(self, tracker: Tracker) -> int:
+        # shortcut: one count query per Tracker, fine for a handful; batch it if lists grow.
+        return milestones.count_for_tracker(tracker.pk)
 
 
 class TrackerDetailSerializer(serializers.ModelSerializer[Tracker]):
+    milestones = serializers.SerializerMethodField()
     stages = StageSerializer(many=True, read_only=True)
     fields = FieldSerializer(many=True, read_only=True)  # type: ignore[assignment]
     outcomes = OutcomeSerializer(many=True, read_only=True)
@@ -72,10 +80,14 @@ class TrackerDetailSerializer(serializers.ModelSerializer[Tracker]):
             "template",
             "created_at",
             "archived_at",
+            "milestones",
             "stages",
             "fields",
             "outcomes",
         ]
+
+    def get_milestones(self, tracker: Tracker) -> int:
+        return milestones.count_for_tracker(tracker.pk)
 
 
 class TrackerCreateSerializer(serializers.Serializer[None]):
