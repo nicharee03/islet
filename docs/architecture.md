@@ -27,7 +27,7 @@ Directories are created only when an implementation issue needs them. The tree b
 │           ├── app/         App shell: root component, routing, providers
 │           ├── features/    One folder per feature (see below)
 │           └── shared/      Feature-independent UI, infrastructure and styles
-├── e2e/                     Playwright cross-app journeys            (planned, #9)
+├── e2e/                     Playwright cross-app journeys
 ├── docs/
 │   ├── architecture.md      This document
 │   └── adr/                 Architecture decision records
@@ -89,7 +89,7 @@ A feature uses `shared/` freely. If two features need the same code, it moves to
 
 - Component files and their CSS Modules use PascalCase (`HealthStatus.tsx`, `HealthStatus.module.css`). Other modules use camelCase. Tests sit next to the code they test (`*.test.ts(x)`).
 - All styling uses the design tokens in `shared/styles/tokens.css`, never raw colours or sizes, so themes can be added later.
-- **API types come from the OpenAPI schema.** drf-spectacular generates the schema from the backend, and TypeScript types are generated from it. CI fails if the generated types are out of date. Request and response types are never written by hand. (This is introduced in #9; the health check in #8 predates it.)
+- **API types come from the OpenAPI schema.** drf-spectacular generates the schema from the backend, and TypeScript types are generated from it. CI fails if the generated types are out of date. Request and response types are never written by hand. Regenerate them with `manage.py spectacular` (to `apps/api/openapi.yaml`) and `npm run api:types`, and call the API through the typed client in `shared/api/client.ts`.
 
 ## World
 

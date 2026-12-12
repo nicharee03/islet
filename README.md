@@ -12,7 +12,8 @@ A gamified productivity and tracking app that shows real-life progress as a worl
 | -------- | ---------------------------------------------------------------------- |
 | Backend  | Python 3.13, Django, Django REST Framework, PostgreSQL, uv             |
 | Frontend | React, TypeScript, Vite                                                |
-| Quality  | Ruff, mypy + django-stubs, pytest-django + pytest-cov, ESLint, Prettier, Vitest |
+| Quality  | Ruff, mypy + django-stubs, pytest-django + pytest-cov, ESLint, Prettier, Vitest + React Testing Library, Playwright |
+| API      | drf-spectacular (OpenAPI + Swagger UI), openapi-typescript             |
 | Tooling  | Docker Compose, GitHub Actions                                         |
 
 ## Project structure
@@ -22,6 +23,7 @@ A full-stack monorepo with a modular monolith backend. See [`docs/architecture.m
 ```
 apps/api/    Django + DRF backend (uv)
 apps/web/    React + TypeScript frontend (Vite)
+e2e/         Playwright end-to-end journeys (both apps)
 docs/        Architecture and ADRs
 compose.yaml Local development environment
 ```
@@ -36,6 +38,10 @@ docker compose up --build
 
 - App: http://localhost:5173. The Vite dev server proxies `/api` to Django, so the browser only ever talks to one origin.
 - API: http://localhost:8000/api/health/
+- API docs (Swagger UI, development only without a staff sign-in): http://localhost:5173/api/docs/
+- Emails, such as password reset links, are printed to the API's console: `docker compose logs api`.
+
+#9 replaced Django's built-in user model with `accounts.User`. A database created before that can't be migrated: delete it with `docker compose down -v`.
 
 Without Docker, you need PostgreSQL running locally with the database, user and password all set to `islet`:
 
@@ -63,6 +69,9 @@ Settings come from environment variables:
 | `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Comma-separated                           |
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | `islet` |                    |
 | `POSTGRES_HOST`, `POSTGRES_PORT` | `localhost`, `5432` |                             |
+| `DJANGO_EMAIL_BACKEND` | console backend       | Production sets SMTP (#10)                |
+| `DJANGO_DEFAULT_FROM_EMAIL` | `Islet <noreply@localhost>` |                     |
+| `DJANGO_AUTH_THROTTLE_RATE` | `20/min`         | Per-IP limit on sign-in, sign-up and password reset |
 
 ## Quality checks
 
@@ -75,13 +84,22 @@ export DJANGO_DEBUG=true
 uv run ruff check . && uv run ruff format --check .
 uv run mypy .
 uv run pytest            # with coverage
+uv run python manage.py spectacular --validate --fail-on-warn --file openapi.yaml
 
 # web
 cd apps/web
 npm run lint && npm run format:check
+npm run api:types        # regenerate src/shared/api/schema.d.ts from ../api/openapi.yaml
 npm run typecheck
 npm run test:coverage
+
+# end-to-end (needs Docker: starts the stack with Docker Compose, or reuses a running one)
+cd e2e
+npm ci && npx playwright install chromium
+npx playwright test
 ```
+
+After changing an API endpoint, regenerate both the schema and the TypeScript types and commit them. CI fails if either is out of date.
 
 ## Testing strategy
 
@@ -89,5 +107,5 @@ Testing is risk-based: test risky logic close to where it lives, test behaviour 
 
 - **API integration tests** (pytest-django against PostgreSQL): the main way backend behaviour is tested.
 - **Backend unit tests**: only for complex domain logic that would be clumsy to test through the API.
-- **Vitest** (+ React Testing Library from #9): for meaningful interface behaviour, not markup.
-- **Playwright** (from #9): for critical user journeys only.
+- **Vitest** + React Testing Library: for meaningful interface behaviour, not markup.
+- **Playwright** (`e2e/`): for critical user journeys only, against the full stack in Docker Compose.

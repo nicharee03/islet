@@ -50,6 +50,10 @@ jobs:
         run: uv run python manage.py check
       - name: Missing migrations check
         run: uv run python manage.py makemigrations --check --dry-run
+      - name: OpenAPI schema is valid, warning-free and committed
+        run: |
+          uv run python manage.py spectacular --validate --fail-on-warn --file openapi.yaml
+          git diff --exit-code openapi.yaml
       - name: Test with coverage
         run: uv run pytest
       - uses: actions/upload-artifact@v5
@@ -74,6 +78,10 @@ jobs:
         run: npm run lint
       - name: Format check
         run: npm run format:check
+      - name: Generated API types are up to date
+        run: |
+          npm run api:types
+          git diff --exit-code src/shared/api/schema.d.ts
       - name: Type check
         run: npm run typecheck
       - name: Test with coverage
@@ -84,3 +92,29 @@ jobs:
         with:
           name: web-coverage
           path: apps/web/coverage/lcov.info
+
+  e2e:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: e2e
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: apps/web/.nvmrc
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: End-to-end tests against Docker Compose
+        run: npx playwright test
+      - name: Docker Compose logs
+        if: failure()
+        working-directory: .
+        run: docker compose logs
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with:
+          name: playwright-traces
+          path: e2e/test-results

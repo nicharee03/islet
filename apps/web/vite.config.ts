@@ -7,11 +7,18 @@ export default defineConfig({
   server: {
     host: true,
     // The browser only talks to the Vite origin, so API calls stay same-origin (ADR-0003).
+    // The Host header is kept so Django sees the browser's origin, as it will in production:
+    // its host check, CSRF origin check and reset-link URLs all depend on it.
     proxy: {
-      '/api': process.env.API_PROXY_TARGET ?? 'http://localhost:8000',
+      '/api': {
+        target: process.env.API_PROXY_TARGET ?? 'http://localhost:8000',
+        changeOrigin: false,
+      },
     },
   },
   test: {
+    environment: 'jsdom',
+    setupFiles: ['src/test/setup.ts'],
     coverage: {
       provider: 'v8',
       include: ['src/**'],
