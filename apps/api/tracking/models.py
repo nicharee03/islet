@@ -91,3 +91,42 @@ class Outcome(models.Model):
 
     def __str__(self) -> str:
         return self.label
+
+
+class Item(models.Model):
+    """One tracked thing inside a Tracker. Field values are keyed by Field ID (ADR-0004)."""
+
+    tracker = models.ForeignKey(Tracker, on_delete=models.CASCADE, related_name="items")
+    stage = models.ForeignKey(Stage, on_delete=models.PROTECT, related_name="items")
+    title = models.CharField(max_length=200)
+    values = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+
+    def __str__(self) -> str:
+        return self.title
+
+    @property
+    def user_id(self) -> int:
+        # For IsSignedInOwner: an Item belongs to its Tracker's user.
+        return self.tracker.user_id
+
+
+class Note(models.Model):
+    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="notes")
+    text = models.TextField(max_length=10_000)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+
+    def __str__(self) -> str:
+        return self.text[:50]
+
+    @property
+    def user_id(self) -> int:
+        return self.item.tracker.user_id

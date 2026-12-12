@@ -176,6 +176,236 @@ paths:
               schema:
                 $ref: '#/components/schemas/Health'
           description: ''
+  /api/items/:
+    get:
+      operationId: items_list
+      parameters:
+      - in: query
+        name: tracker
+        schema:
+          type: integer
+        description: Only the Items of the Tracker with this ID.
+      tags:
+      - items
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Item'
+          description: ''
+    post:
+      operationId: items_create
+      tags:
+      - items
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ItemRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ItemRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+          description: ''
+  /api/items/{id}/:
+    get:
+      operationId: items_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this item.
+        required: true
+      tags:
+      - items
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+          description: ''
+    patch:
+      operationId: items_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this item.
+        required: true
+      tags:
+      - items
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedItemUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedItemUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedItemUpdateRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemUpdate'
+          description: ''
+    delete:
+      operationId: items_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this item.
+        required: true
+      tags:
+      - items
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/notes/:
+    get:
+      operationId: notes_list
+      parameters:
+      - in: query
+        name: item
+        schema:
+          type: integer
+        description: Only the Notes on the Item with this ID.
+      tags:
+      - notes
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Note'
+          description: ''
+    post:
+      operationId: notes_create
+      tags:
+      - notes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NoteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NoteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NoteRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Note'
+          description: ''
+  /api/notes/{id}/:
+    get:
+      operationId: notes_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this note.
+        required: true
+      tags:
+      - notes
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Note'
+          description: ''
+    patch:
+      operationId: notes_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this note.
+        required: true
+      tags:
+      - notes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedNoteUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedNoteUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedNoteUpdateRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NoteUpdate'
+          description: ''
+    delete:
+      operationId: notes_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this note.
+        required: true
+      tags:
+      - notes
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/templates/:
     get:
       operationId: templates_list
@@ -292,6 +522,92 @@ components:
       required:
       - database
       - status
+    Item:
+      type: object
+      description: 'An Item. When creating one, its Stage is optional: it starts in
+        the first by default.'
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        tracker:
+          type: integer
+        stage:
+          type: integer
+        title:
+          type: string
+          maxLength: 200
+        values:
+          type: object
+          additionalProperties: {}
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - title
+      - tracker
+      - updated_at
+    ItemRequest:
+      type: object
+      description: 'An Item. When creating one, its Stage is optional: it starts in
+        the first by default.'
+      properties:
+        tracker:
+          type: integer
+        stage:
+          type: integer
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        values:
+          type: object
+          additionalProperties: {}
+      required:
+      - title
+      - tracker
+    ItemUpdate:
+      type: object
+      description: Editing an Item's title and values. Moving it between Stages is
+        a separate action.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        tracker:
+          type: integer
+          readOnly: true
+        stage:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          maxLength: 200
+        values:
+          type: object
+          additionalProperties: {}
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - stage
+      - title
+      - tracker
+      - updated_at
     KindEnum:
       enum:
       - positive
@@ -302,6 +618,69 @@ components:
         * `positive` - Positive
         * `negative` - Negative
         * `neutral` - Neutral
+    Note:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        item:
+          type: integer
+        text:
+          type: string
+          maxLength: 10000
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - item
+      - text
+      - updated_at
+    NoteRequest:
+      type: object
+      properties:
+        item:
+          type: integer
+        text:
+          type: string
+          minLength: 1
+          maxLength: 10000
+      required:
+      - item
+      - text
+    NoteUpdate:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        item:
+          type: integer
+          readOnly: true
+        text:
+          type: string
+          maxLength: 10000
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - item
+      - text
+      - updated_at
     Outcome:
       type: object
       properties:
@@ -348,6 +727,25 @@ components:
           minLength: 1
       required:
       - email
+    PatchedItemUpdateRequest:
+      type: object
+      description: Editing an Item's title and values. Moving it between Stages is
+        a separate action.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        values:
+          type: object
+          additionalProperties: {}
+    PatchedNoteUpdateRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 10000
     PatchedUserRequest:
       type: object
       properties:

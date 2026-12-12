@@ -1,7 +1,11 @@
+from typing import Any
+
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db.models import QuerySet
 from rest_framework import serializers
 
-from tracking.models import Field, Outcome, Stage, Tracker
-from tracking.services import template_slugs
+from tracking.models import Field, Item, Note, Outcome, Stage, Tracker
+from tracking.services import clean_values, create_item, template_slugs
 
 
 class TemplateSerializer(serializers.Serializer[None]):
@@ -53,3 +57,70 @@ class TrackerCreateSerializer(serializers.Serializer[None]):
         if value not in template_slugs():
             raise serializers.ValidationError(f"There is no Template called {value!r}.")
         return value
+
+
+class _OwnTrackerField(serializers.PrimaryKeyRelatedField):  # type: ignore[type-arg]
+    def get_queryset(self) -> QuerySet[Tracker]:
+        return Tracker.objects.filter(user=self.context["request"].user.pk)
+
+
+class _OwnItemField(serializers.PrimaryKeyRelatedField):  # type: ignore[type-arg]
+    def get_queryset(self) -> QuerySet[Item]:
+        return Item.objects.filter(tracker__user=self.context["request"].user.pk)
+
+
+def _domain_errors(e: DjangoValidationError, key: str | None = None) -> serializers.ValidationError:
+    return serializers.ValidationError({key: e.message_dict} if key else e.message_dict)
+
+
+class ItemSerializer(serializers.ModelSerializer[Item]):
+    """An Item. When creating one, its Stage is optional: it starts in the first by default."""
+
+    tracker = _OwnTrackerField()
+    stage = serializers.PrimaryKeyRelatedField(queryset=Stage.objects.all(), required=False)
+    values = serializers.DictField(child=serializers.JSONField(), required=False)
+
+    class Meta:
+        model = Item
+        fields = ["id", "tracker", "stage", "title", "values", "created_at", "updated_at"]
+
+    def create(self, validated_data: dict[str, Any]) -> Item:
+        tracker = validated_data["tracker"]
+        try:
+            return create_item(
+                tracker,
+                validated_data["title"],
+                validated_data.get("values", {}),
+                validated_data.get("stage"),
+            )
+        except DjangoValidationError as e:
+            raise _domain_errors(e, None if "stage" in e.message_dict else "values") from e
+
+
+class ItemUpdateSerializer(ItemSerializer):
+    """Editing an Item's title and values. Moving it between Stages is a separate action."""
+
+    tracker = serializers.PrimaryKeyRelatedField(read_only=True)  # type: ignore[assignment,var-annotated]
+    stage = serializers.PrimaryKeyRelatedField(read_only=True)
+
+    def update(self, instance: Item, validated_data: dict[str, Any]) -> Item:
+        if "values" in validated_data:
+            try:
+                validated_data["values"] = clean_values(
+                    instance.tracker.fields.all(), validated_data["values"]
+                )
+            except DjangoValidationError as e:
+                raise _domain_errors(e, "values") from e
+        return super().update(instance, validated_data)
+
+
+class NoteSerializer(serializers.ModelSerializer[Note]):
+    item = _OwnItemField()
+
+    class Meta:
+        model = Note
+        fields = ["id", "item", "text", "created_at", "updated_at"]
+
+
+class NoteUpdateSerializer(NoteSerializer):
+    item = serializers.PrimaryKeyRelatedField(read_only=True)  # type: ignore[assignment,var-annotated]
