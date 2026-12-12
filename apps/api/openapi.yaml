@@ -1739,11 +1739,17 @@ components:
         milestones:
           type: integer
           readOnly: true
+        stages:
+          type: array
+          items:
+            $ref: '#/components/schemas/Stage'
+          readOnly: true
       required:
       - created_at
       - id
       - milestones
       - name
+      - stages
       - template
     TrackerCreateRequest:
       type: object
