@@ -212,3 +212,15 @@ def test_a_note_cannot_be_moved_to_another_item(api: APIClient, tracker: Tracker
 
     note.refresh_from_db()
     assert note.item == item
+
+
+def test_null_clears_a_value(api: APIClient, tracker: Tracker) -> None:
+    company, role = field_id(tracker, "Company"), field_id(tracker, "Role")
+    item = create_item(tracker, "Acme", {company: "Acme", role: "Backend"})
+
+    response = api.patch(
+        f"/api/items/{item.pk}/", {"values": {company: "Acme", role: None}}, format="json"
+    )
+
+    assert response.status_code == 200
+    assert response.json()["values"] == {company: "Acme"}

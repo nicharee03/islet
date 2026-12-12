@@ -78,7 +78,7 @@ class ItemSerializer(serializers.ModelSerializer[Item]):
 
     tracker = _OwnTrackerField()
     stage = serializers.PrimaryKeyRelatedField(queryset=Stage.objects.all(), required=False)
-    values = serializers.DictField(child=serializers.JSONField(), required=False)
+    values = serializers.DictField(child=serializers.JSONField(allow_null=True), required=False)
 
     class Meta:
         model = Item

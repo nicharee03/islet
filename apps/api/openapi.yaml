@@ -539,7 +539,8 @@ components:
           maxLength: 200
         values:
           type: object
-          additionalProperties: {}
+          additionalProperties:
+            nullable: true
         created_at:
           type: string
           format: date-time
@@ -569,7 +570,8 @@ components:
           maxLength: 200
         values:
           type: object
-          additionalProperties: {}
+          additionalProperties:
+            nullable: true
       required:
       - title
       - tracker
@@ -592,7 +594,8 @@ components:
           maxLength: 200
         values:
           type: object
-          additionalProperties: {}
+          additionalProperties:
+            nullable: true
         created_at:
           type: string
           format: date-time
@@ -738,7 +741,8 @@ components:
           maxLength: 200
         values:
           type: object
-          additionalProperties: {}
+          additionalProperties:
+            nullable: true
     PatchedNoteUpdateRequest:
       type: object
       properties:
