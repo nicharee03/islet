@@ -449,6 +449,9 @@ TRACKERS.forEach((tr, k) => {
   islands.push({ g: isl, n, zones, name: tr.name, theme: th.name, width: n * SPACING });
 });
 
+// Place everything that moves once, so it sits right even with reduced motion
+movers.forEach(f => f(0, 0));
+
 // Clouds: one merged mesh
 {
   const parts = [];
