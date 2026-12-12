@@ -1,13 +1,20 @@
+from typing import Any
+
 from django.db.models import QuerySet
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import api_view
+from rest_framework.exceptions import ValidationError
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.serializers import BaseSerializer
 
-from tracking.models import Tracker
+from tracking.models import Item, Note, Tracker
 from tracking.serializers import (
+    ItemSerializer,
+    ItemUpdateSerializer,
+    NoteSerializer,
+    NoteUpdateSerializer,
     TemplateSerializer,
     TrackerCreateSerializer,
     TrackerDetailSerializer,
@@ -52,3 +59,42 @@ class TrackerViewSet(
             serializer.validated_data["template"],
         )
         return Response(TrackerDetailSerializer(tracker).data, status=status.HTTP_201_CREATED)
+
+
+def _id_param(name: str, about: str) -> OpenApiParameter:
+    return OpenApiParameter(name, int, description=f"Only the {about} with this ID.")
+
+
+def _filter_by_id(queryset: QuerySet[Any], request: Request, name: str) -> QuerySet[Any]:
+    value = request.query_params.get(name)
+    if value is None:
+        return queryset
+    if not value.isdigit():
+        raise ValidationError({name: ["Must be an ID."]})
+    return queryset.filter(**{f"{name}_id": int(value)})
+
+
+@extend_schema_view(list=extend_schema(parameters=[_id_param("tracker", "Items of the Tracker")]))
+class ItemViewSet(viewsets.ModelViewSet[Item]):
+    http_method_names = ["get", "post", "patch", "delete"]
+
+    def get_queryset(self) -> QuerySet[Item]:
+        items = Item.objects.filter(tracker__user=self.request.user.pk).select_related("tracker")
+        return _filter_by_id(items, self.request, "tracker")
+
+    def get_serializer_class(self) -> type[BaseSerializer[Item]]:
+        return ItemUpdateSerializer if self.action == "partial_update" else ItemSerializer
+
+
+@extend_schema_view(list=extend_schema(parameters=[_id_param("item", "Notes on the Item")]))
+class NoteViewSet(viewsets.ModelViewSet[Note]):
+    http_method_names = ["get", "post", "patch", "delete"]
+
+    def get_queryset(self) -> QuerySet[Note]:
+        notes = Note.objects.filter(item__tracker__user=self.request.user.pk).select_related(
+            "item__tracker"
+        )
+        return _filter_by_id(notes, self.request, "item")
+
+    def get_serializer_class(self) -> type[BaseSerializer[Note]]:
+        return NoteUpdateSerializer if self.action == "partial_update" else NoteSerializer

@@ -1,8 +1,15 @@
 import json
+import math
+import re
+from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
+from django.core.exceptions import ValidationError
+from django.core.validators import URLValidator
 from django.db import transaction
 
 from accounts.models import User
@@ -11,6 +18,7 @@ from tracking.models import (
     MAX_STAGES,
     Field,
     FieldType,
+    Item,
     Outcome,
     OutcomeKind,
     Stage,
@@ -168,3 +176,129 @@ def create_tracker(user: User, name: str, template_slug: str) -> Tracker:
         for i, o in enumerate(template.outcomes)
     )
     return tracker
+
+
+TEXT_MAX = 200
+LONG_TEXT_MAX = 10_000
+LINK_MAX = 2_000
+MONEY_MAX_DIGITS = 15
+_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+_CURRENCY = re.compile(r"[A-Z]{3}")
+_url = URLValidator(schemes=["http", "https"])
+
+
+def _field_value(field: Field, value: Any) -> Any:
+    """Checks one value against its Field's type. Returns it cleaned, or None if empty."""
+    match field.type:
+        case FieldType.TEXT | FieldType.LONG_TEXT:
+            limit = TEXT_MAX if field.type == FieldType.TEXT else LONG_TEXT_MAX
+            if not isinstance(value, str):
+                raise ValidationError("Must be text.")
+            value = value.strip()
+            if len(value) > limit:
+                raise ValidationError(f"Must be at most {limit} characters.")
+            return value or None
+        case FieldType.NUMBER:
+            if isinstance(value, bool) or not isinstance(value, int | float):
+                raise ValidationError("Must be a number.")
+            if not math.isfinite(value):
+                raise ValidationError("Must be a finite number.")
+            return value
+        case FieldType.MONEY:
+            if not isinstance(value, dict) or value.keys() != {"amount", "currency"}:
+                raise ValidationError("Must have an amount and a currency.")
+            amount, currency = value["amount"], value["currency"]
+            # A string, so no precision is lost on the way in.
+            if not isinstance(amount, str):
+                raise ValidationError('The amount must be a decimal string, such as "85000.00".')
+            try:
+                number = Decimal(amount.strip())
+            except InvalidOperation:
+                raise ValidationError("The amount must be a decimal number.") from None
+            if not number.is_finite() or number < 0:
+                raise ValidationError("The amount must be zero or more.")
+            sign, digits, exponent = number.as_tuple()
+            if isinstance(exponent, int) and exponent < -2:
+                raise ValidationError("The amount can have at most 2 decimal places.")
+            if len(digits) > MONEY_MAX_DIGITS:
+                raise ValidationError(f"The amount can have at most {MONEY_MAX_DIGITS} digits.")
+            if not isinstance(currency, str) or not _CURRENCY.fullmatch(currency):
+                raise ValidationError("The currency must be a 3-letter code, such as GBP.")
+            return {"amount": str(number), "currency": currency}
+        case FieldType.DATE:
+            if not isinstance(value, str) or not _DATE.fullmatch(value):
+                raise ValidationError("Must be a date as YYYY-MM-DD.")
+            try:
+                date.fromisoformat(value)
+            except ValueError:
+                raise ValidationError("Must be a real date.") from None
+            return value
+        case FieldType.LINK:
+            if not isinstance(value, str):
+                raise ValidationError("Must be a link.")
+            value = value.strip()
+            if len(value) > LINK_MAX:
+                raise ValidationError(f"Must be at most {LINK_MAX} characters.")
+            if not value:
+                return None
+            try:
+                _url(value)
+            except ValidationError:
+                raise ValidationError(
+                    "Must be a web link starting with http:// or https://."
+                ) from None
+            return value
+        case FieldType.SINGLE_CHOICE:
+            if value not in field.choices:
+                raise ValidationError(f"Must be one of: {', '.join(field.choices)}.")
+            return value
+        case FieldType.MULTIPLE_CHOICE:
+            if not isinstance(value, list) or any(v not in field.choices for v in value):
+                raise ValidationError(f"Must be a list of: {', '.join(field.choices)}.")
+            if len(set(value)) != len(value):
+                raise ValidationError("Must not repeat a choice.")
+            return value or None
+    raise AssertionError(f"Unhandled Field type {field.type!r}")
+
+
+def clean_values(fields: Iterable[Field], values: dict[str, Any]) -> dict[str, Any]:
+    """Checks Field values, keyed by Field ID, against a Tracker's Fields.
+
+    Empty values (null, blank text, an empty list) are dropped. Raises ValidationError
+    with messages keyed by Field ID.
+    """
+    by_id = {str(f.pk): f for f in fields}
+    cleaned: dict[str, Any] = {}
+    errors: dict[str, list[str]] = {}
+    for key, value in values.items():
+        if key not in by_id:
+            errors[key] = ["There is no such Field on this Tracker."]
+            continue
+        if value is None:
+            continue
+        try:
+            value = _field_value(by_id[key], value)
+        except ValidationError as e:
+            errors[key] = e.messages
+            continue
+        if value is not None:
+            cleaned[key] = value
+    if errors:
+        raise ValidationError(errors)
+    return cleaned
+
+
+def create_item(
+    tracker: Tracker, title: str, values: dict[str, Any], stage: Stage | None = None
+) -> Item:
+    """Creates an Item, in the first Stage unless another of the Tracker's Stages is given."""
+    if stage is None:
+        stage = tracker.stages.all()[0]  # Stages are ordered, and a Tracker always has one.
+    elif stage.tracker_id != tracker.pk:
+        raise ValidationError({"stage": ["This Stage belongs to another Tracker."]})
+    return Item.objects.create(
+        tracker=tracker,
+        stage=stage,
+        title=title,
+        values=clean_values(tracker.fields.all(), values),
+    )

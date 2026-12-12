@@ -101,6 +101,15 @@ npx playwright test
 
 Templates, such as Job Applications, are data files in `apps/api/tracking/template_files/`. A new Tracker copies its Template, so editing a file only affects Trackers created afterwards. Every file is validated by the test suite.
 
+An Item's `values` are keyed by Field ID (ADR-0004), and the API checks each one against its Field's type. A value's shape follows its Field's type:
+- text, long text, link and single choice values are strings
+- a number is a JSON number
+- a date is `"YYYY-MM-DD"`
+- a multiple choice value is a list of strings
+- money is `{"amount": "85000.00", "currency": "GBP"}`, where the amount is a string so no precision is lost and has at most 2 decimal places
+
+Sending `null` clears a value.
+
 After changing an API endpoint, regenerate both the schema and the TypeScript types and commit them. CI fails if either is out of date.
 
 ## Security checks
