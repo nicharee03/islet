@@ -12,6 +12,7 @@ import { HealthStatus } from '../features/health/HealthStatus'
 import { UpcomingPage } from '../features/tasks/UpcomingPage'
 import { BoardPage } from '../features/trackers/BoardPage'
 import { ItemPage } from '../features/trackers/ItemPage'
+import { SettingsPage } from '../features/trackers/SettingsPage'
 import { TablePage } from '../features/trackers/TablePage'
 import { TrackersPage } from '../features/trackers/TrackersPage'
 import styles from './App.module.css'
@@ -25,6 +26,7 @@ export function App() {
             <Route index element={<TrackersPage />} />
             <Route path="trackers/:id" element={<BoardPage />} />
             <Route path="trackers/:id/table" element={<TablePage />} />
+            <Route path="trackers/:id/settings" element={<SettingsPage />} />
             <Route path="items/:id" element={<ItemPage />} />
             <Route path="upcoming" element={<UpcomingPage />} />
             <Route path="profile" element={<ProfilePage />} />

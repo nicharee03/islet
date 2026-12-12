@@ -428,3 +428,79 @@ def reopen_item(item: Item) -> Item:
     item.closed_at = None
     item.save(update_fields=["outcome", "closed_at", "updated_at"])
     return item
+
+
+def _check_stage_name(tracker: Tracker, name: str, stage: Stage | None = None) -> None:
+    others = tracker.stages.exclude(pk=stage.pk) if stage else tracker.stages.all()
+    if others.filter(name__iexact=name).exists():
+        raise ValidationError({"name": ["This Tracker already has a Stage with that name."]})
+
+
+@transaction.atomic
+def add_stage(tracker: Tracker, name: str) -> Stage:
+    """Adds a Stage at the end. A Tracker has at most MAX_STAGES visible Stages."""
+    Tracker.objects.select_for_update().get(pk=tracker.pk)  # one Stage edit at a time
+    stages = list(tracker.stages.all())
+    if len(stages) >= MAX_STAGES:
+        raise ValidationError({"name": [f"A Tracker can have at most {MAX_STAGES} Stages."]})
+    _check_stage_name(tracker, name)
+    position = stages[-1].position + 1 if stages else 0
+    return Stage.objects.create(tracker=tracker, name=name, position=position)
+
+
+def rename_stage(stage: Stage, name: str) -> Stage:
+    _check_stage_name(stage.tracker, name, stage)
+    stage.name = name
+    stage.save(update_fields=["name"])
+    return stage
+
+
+def _set_positions(stages: list[Stage]) -> None:
+    # Two steps, so no two visible Stages ever share a position on the way.
+    offset = MAX_STAGES + len(stages) + 100
+    for i, stage in enumerate(stages):
+        stage.position = offset + i
+    Stage.objects.bulk_update(stages, ["position"])
+    for i, stage in enumerate(stages):
+        stage.position = i
+    Stage.objects.bulk_update(stages, ["position"])
+
+
+@transaction.atomic
+def reorder_stages(tracker: Tracker, stage_ids: list[int]) -> list[Stage]:
+    """Puts a Tracker's visible Stages in the given order. Every one must be listed once."""
+    Tracker.objects.select_for_update().get(pk=tracker.pk)
+    stages = {s.pk: s for s in tracker.stages.all()}
+    if sorted(stage_ids) != sorted(stages):
+        raise ValidationError({"stages": ["List each of the Tracker's Stages exactly once."]})
+    ordered = [stages[i] for i in stage_ids]
+    _set_positions(ordered)
+    return ordered
+
+
+@transaction.atomic
+def delete_stage(stage: Stage, move_to: Stage | None) -> None:
+    """Hides a Stage, first moving its Items, open or closed, to `move_to`.
+
+    Each moved Item gets a Stage change. At least one Stage must remain.
+    """
+    tracker = Tracker.objects.select_for_update().get(pk=stage.tracker_id)
+    remaining = list(tracker.stages.exclude(pk=stage.pk))
+    if not remaining:
+        raise ValidationError({"stage": ["A Tracker needs at least one Stage."]})
+    items = list(Item.objects.select_for_update().filter(stage=stage))
+    if items:
+        if move_to is None:
+            raise ValidationError(
+                {"move_to": ["This Stage has Items. Choose the Stage they move to."]}
+            )
+        if move_to.pk == stage.pk or move_to.tracker_id != tracker.pk:
+            raise ValidationError({"move_to": ["Choose another Stage of this Tracker."]})
+        now = timezone.now()
+        StageChange.objects.bulk_create(
+            StageChange(item=item, from_stage=stage, to_stage=move_to, at=now) for item in items
+        )
+        Item.objects.filter(pk__in=[i.pk for i in items]).update(stage=move_to, updated_at=now)
+    stage.hidden_at = timezone.now()
+    stage.save(update_fields=["hidden_at"])
+    _set_positions(remaining)

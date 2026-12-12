@@ -251,6 +251,24 @@ export interface paths {
         patch: operations["notes_partial_update"];
         trace?: never;
     };
+    "/api/stages/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Deletes (hides) a Stage. If it holds Items, `move_to` says where they go. */
+        delete: operations["stages_destroy"];
+        options?: never;
+        head?: never;
+        /** @description Renames a Stage. */
+        patch: operations["stages_partial_update"];
+        trace?: never;
+    };
     "/api/tasks/": {
         parameters: {
             query?: never;
@@ -386,6 +404,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trackers/{id}/stages/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Adds a Stage at the end of the Tracker's Stages. */
+        post: operations["trackers_stages_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trackers/{id}/stages/reorder/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Puts the Tracker's Stages in the order given by their IDs. */
+        post: operations["trackers_stages_reorder_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -504,6 +556,9 @@ export interface components {
         PatchedNoteUpdateRequest: {
             text?: string;
         };
+        PatchedStageWriteRequest: {
+            name?: string;
+        };
         /**
          * @description A Task. Give `due_at` (a moment) or `due_date` (a calendar date), not both.
          *
@@ -539,9 +594,17 @@ export interface components {
         StageChange: {
             readonly id: number;
             from_stage?: number | null;
+            from_stage_name: string | null;
             to_stage: number;
+            to_stage_name: string;
             /** Format: date-time */
             at: string;
+        };
+        StageReorderRequest: {
+            stages: number[];
+        };
+        StageWriteRequest: {
+            name: string;
         };
         /**
          * @description * `ok` - ok
@@ -1204,6 +1267,58 @@ export interface operations {
             };
         };
     };
+    stages_destroy: {
+        parameters: {
+            query?: {
+                /** @description The Stage its Items move to. */
+                move_to?: number;
+            };
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this stage. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    stages_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this stage. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedStageWriteRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedStageWriteRequest"];
+                "multipart/form-data": components["schemas"]["PatchedStageWriteRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Stage"];
+                };
+            };
+        };
+    };
     tasks_list: {
         parameters: {
             query?: {
@@ -1490,6 +1605,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrackerDetail"];
+                };
+            };
+        };
+    };
+    trackers_stages_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this tracker. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StageWriteRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["StageWriteRequest"];
+                "multipart/form-data": components["schemas"]["StageWriteRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Stage"];
+                };
+            };
+        };
+    };
+    trackers_stages_reorder_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this tracker. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StageReorderRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["StageReorderRequest"];
+                "multipart/form-data": components["schemas"]["StageReorderRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Stage"][];
                 };
             };
         };

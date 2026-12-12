@@ -11,11 +11,9 @@ const when = (iso: string) =>
 /** An Item's Stage history, oldest first. Change `version` to load it again. */
 export function StageHistory({
   item,
-  stages,
   version,
 }: {
   item: number
-  stages: Schemas['Stage'][]
   version: number
 }) {
   const [changes, setChanges] = useState<
@@ -36,9 +34,6 @@ export function StageHistory({
     }
   }, [item, version])
 
-  const name = (id: number | null | undefined) =>
-    stages.find((s) => s.id === id)?.name ?? 'a removed Stage'
-
   return (
     <section aria-labelledby="history-heading">
       <h3 id="history-heading">Stage history</h3>
@@ -50,9 +45,9 @@ export function StageHistory({
         <ol aria-label="Stage history">
           {changes.map((change) => (
             <li key={change.id}>
-              {change.from_stage
-                ? `Moved from ${name(change.from_stage)} to ${name(change.to_stage)}`
-                : `Added to ${name(change.to_stage)}`}{' '}
+              {change.from_stage_name
+                ? `Moved from ${change.from_stage_name} to ${change.to_stage_name}`
+                : `Added to ${change.to_stage_name}`}{' '}
               <time dateTime={change.at} className={styles.muted}>
                 {when(change.at)}
               </time>

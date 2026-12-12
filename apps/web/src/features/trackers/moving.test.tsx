@@ -90,9 +90,20 @@ describe('Moving Items', () => {
     const changes: {
       id: number
       from_stage: number | null
+      from_stage_name: string | null
       to_stage: number
+      to_stage_name: string
       at: string
-    }[] = [{ id: 1, from_stage: null, to_stage: 1, at: '2026-12-12T09:00:00Z' }]
+    }[] = [
+      {
+        id: 1,
+        from_stage: null,
+        from_stage_name: null,
+        to_stage: 1,
+        to_stage_name: 'Wishlist',
+        at: '2026-12-12T09:00:00Z',
+      },
+    ]
     const sent = stubApi({
       'GET /api/accounts/me/': me,
       'GET /api/items/1/': { status: 200, body: item(1) },
@@ -103,7 +114,9 @@ describe('Moving Items', () => {
         changes.push({
           id: 2,
           from_stage: 1,
+          from_stage_name: 'Wishlist',
           to_stage: 2,
+          to_stage_name: 'Applied',
           at: '2026-12-13T09:00:00Z',
         })
         return { status: 200, body: { ...item(2), updated_at: 'later' } }
