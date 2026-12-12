@@ -25,7 +25,7 @@ A Tracker the user has put away. It is hidden from Conventional views but kept, 
 _Avoid_: Deleted (for this), hidden, inactive
 
 **Stage change**:
-A record that an Item moved from one Stage to another at a given time. Together, these form the Item's Stage history.
+A record that an Item entered a Stage at a given time: either moved there from another Stage, or placed there when it was created. Stage changes are never edited. Together, they form the Item's Stage history.
 _Avoid_: Transition, move, status change
 
 **Field**:

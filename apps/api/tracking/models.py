@@ -1,3 +1,5 @@
+from typing import Any
+
 from django.conf import settings
 from django.db import models
 
@@ -128,6 +130,36 @@ class Note(models.Model):
 
     def __str__(self) -> str:
         return self.text[:50]
+
+    @property
+    def user_id(self) -> int:
+        return self.item.tracker.user_id
+
+
+class StageChange(models.Model):
+    """An Item entering a Stage. `from_stage` is empty when the Item was created there.
+
+    Append-only: a saved Stage change is never edited.
+    """
+
+    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="stage_changes")
+    # RESTRICT, as on Item.stage: the Tracker can be deleted with its history, a lone Stage can't.
+    from_stage = models.ForeignKey(
+        Stage, on_delete=models.RESTRICT, null=True, blank=True, related_name="+"
+    )
+    to_stage = models.ForeignKey(Stage, on_delete=models.RESTRICT, related_name="+")
+    at = models.DateTimeField()
+
+    class Meta:
+        ordering = ["at", "id"]
+
+    def __str__(self) -> str:
+        return f"{self.item} → {self.to_stage}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise ValueError("Stage changes are append-only and can't be edited.")
+        super().save(*args, **kwargs)
 
     @property
     def user_id(self) -> int:

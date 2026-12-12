@@ -6,7 +6,9 @@ import { Field, FormErrors } from '../../shared/forms/FormParts'
 import { text, useSubmit } from '../../shared/forms/useSubmit'
 import { FieldInput } from './FieldInput'
 import { readValues } from './readValues'
+import { moveItem } from './moveItem'
 import { Notes } from './Notes'
+import { StageHistory } from './StageHistory'
 
 type Loaded = { item: Schemas['Item']; tracker: Schemas['TrackerDetail'] }
 
@@ -16,6 +18,9 @@ export function ItemPage() {
   const navigate = useNavigate()
   const [loaded, setLoaded] = useState<Loaded | 'missing' | null>(null)
   const [saved, setSaved] = useState(false)
+  const [saves, setSaves] = useState(0) // refills the form with the saved values
+  const [moves, setMoves] = useState(0) // reloads the Stage history after a move
+  const [moveFailed, setMoveFailed] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -52,6 +57,7 @@ export function ItemPage() {
     if (result.data) {
       setLoaded({ ...loaded, item: { ...loaded.item, ...result.data } })
       setSaved(true)
+      setSaves(saves + 1)
     }
     return result
   })
@@ -64,25 +70,47 @@ export function ItemPage() {
     if (response.ok) navigate(`/trackers/${tracker}`)
   }
 
+  async function move(stage: number) {
+    if (typeof loaded !== 'object' || loaded === null) return
+    const moved = await moveItem(id, stage)
+    setMoveFailed(!moved)
+    if (moved) {
+      setLoaded({ ...loaded, item: { ...loaded.item, ...moved } })
+      setMoves(moves + 1)
+    }
+  }
+
   if (loaded === null) return <p role="status">Loading Item…</p>
   if (loaded === 'missing')
     return <p role="alert">This Item doesn&apos;t exist.</p>
 
   const { item, tracker } = loaded
-  const stage = tracker.stages.find((s) => s.id === item.stage)
   return (
     <section>
       <p className={styles.muted}>
-        <Link to={`/trackers/${tracker.id}`}>{tracker.name}</Link> ·{' '}
-        {stage?.name}
+        <Link to={`/trackers/${tracker.id}`}>{tracker.name}</Link>
       </p>
       <h2>{item.title}</h2>
-      <form
-        key={item.updated_at}
-        className={styles.form}
-        onSubmit={onSubmit}
-        noValidate
-      >
+      <div className={styles.field}>
+        <label htmlFor="item-stage">Stage</label>
+        <select
+          id="item-stage"
+          value={item.stage}
+          onChange={(e) => move(Number(e.target.value))}
+        >
+          {tracker.stages.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </select>
+        {moveFailed && (
+          <p role="alert" className={styles.errors}>
+            The Item couldn&apos;t be moved. Please try again.
+          </p>
+        )}
+      </div>
+      <form key={saves} className={styles.form} onSubmit={onSubmit} noValidate>
         <FormErrors errors={errors.form ?? errors.values} />
         <Field
           label="Title"
@@ -110,6 +138,7 @@ export function ItemPage() {
         </div>
         {saved && <p role="status">Saved.</p>}
       </form>
+      <StageHistory item={item.id} stages={tracker.stages} version={moves} />
       <Notes item={item.id} />
     </section>
   )
