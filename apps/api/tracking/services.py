@@ -3,10 +3,12 @@ import math
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
+from enum import StrEnum
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator
@@ -24,6 +26,7 @@ from tracking.models import (
     OutcomeKind,
     Stage,
     StageChange,
+    Task,
     Tracker,
 )
 
@@ -309,6 +312,7 @@ def create_item(
         values=clean_values(tracker.fields.all(), values),
     )
     StageChange.objects.create(item=item, to_stage=stage, at=item.created_at)
+    Task.objects.bulk_create(Task(item=item, title=t["title"]) for t in tracker.default_tasks)
     return item
 
 
@@ -343,3 +347,59 @@ def restore_tracker(tracker: Tracker) -> Tracker:
     tracker.archived_at = None
     tracker.save(update_fields=["archived_at"])
     return tracker
+
+
+class Urgency(StrEnum):
+    OVERDUE = "overdue"
+    DUE_SOON = "due_soon"
+    LATER = "later"
+
+
+def due_day(task: Task, tz: ZoneInfo) -> date | None:
+    """The calendar day a Task is due on, as seen in the time zone `tz`."""
+    if task.due_at is not None:
+        return task.due_at.astimezone(tz).date()
+    return task.due_date
+
+
+def urgency(task: Task, now: datetime, tz: ZoneInfo) -> Urgency | None:
+    """How pressing an open, dated Task is.
+
+    Overdue once its moment has passed, or for a date-only Task once its whole day has.
+    Due soon if due by the end of tomorrow in `tz`.
+    """
+    day = due_day(task, tz)
+    if day is None:
+        return None
+    today = now.astimezone(tz).date()
+    passed = task.due_at < now if task.due_at is not None else day < today
+    if passed:
+        return Urgency.OVERDUE
+    return Urgency.DUE_SOON if day <= today + timedelta(days=1) else Urgency.LATER
+
+
+def upcoming_tasks(user: User, tz: ZoneInfo) -> list[Task]:
+    """Open, dated Tasks across the user's Trackers that aren't archived, soonest first.
+
+    On each day, date-only Tasks come before timed ones.
+    """
+    tasks = (
+        Task.objects.filter(
+            item__tracker__user=user,
+            item__tracker__archived_at=None,
+            completed_at=None,
+        )
+        .exclude(due_at=None, due_date=None)
+        .select_related("item__tracker")
+    )
+    return sorted(tasks, key=lambda t: (due_day(t, tz), t.due_at is not None, t.due_at, t.pk))
+
+
+def set_task_completed(task: Task, completed: bool) -> Task:
+    """Completes or reopens a Task. Completing it twice keeps the first time."""
+    if completed and task.completed_at is None:
+        task.completed_at = timezone.now()
+    elif not completed:
+        task.completed_at = None
+    task.save(update_fields=["completed_at"])
+    return task

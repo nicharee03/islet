@@ -465,6 +465,141 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/tasks/:
+    get:
+      operationId: tasks_list
+      parameters:
+      - in: query
+        name: item
+        schema:
+          type: integer
+        description: Only the Tasks on the Item with this ID.
+      tags:
+      - tasks
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Task'
+          description: ''
+    post:
+      operationId: tasks_create
+      tags:
+      - tasks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TaskRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TaskRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+          description: ''
+  /api/tasks/{id}/:
+    get:
+      operationId: tasks_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this task.
+        required: true
+      tags:
+      - tasks
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+          description: ''
+    patch:
+      operationId: tasks_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this task.
+        required: true
+      tags:
+      - tasks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedTaskUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedTaskUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedTaskUpdateRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskUpdate'
+          description: ''
+    delete:
+      operationId: tasks_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this task.
+        required: true
+      tags:
+      - tasks
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/tasks/upcoming/:
+    get:
+      operationId: tasks_upcoming_list
+      description: |-
+        Open, dated Tasks across all Trackers that aren't archived, soonest first.
+
+        Each has the day it falls on and how urgent it is, in the user's time zone.
+      tags:
+      - tasks
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UpcomingTask'
+          description: ''
   /api/templates/:
     get:
       operationId: templates_list
@@ -881,6 +1016,28 @@ components:
           type: string
           minLength: 1
           maxLength: 10000
+    PatchedTaskUpdateRequest:
+      type: object
+      description: |-
+        A Task. Give `due_at` (a moment) or `due_date` (a calendar date), not both.
+
+        A `due_at` without an offset is read in the user's time zone, and is shown in it.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        due_at:
+          type: string
+          format: date-time
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          nullable: true
+        completed:
+          type: boolean
+          writeOnly: true
     PatchedUserRequest:
       type: object
       properties:
@@ -964,6 +1121,110 @@ components:
       description: |-
         * `ok` - ok
         * `error` - error
+    Task:
+      type: object
+      description: |-
+        A Task. Give `due_at` (a moment) or `due_date` (a calendar date), not both.
+
+        A `due_at` without an offset is read in the user's time zone, and is shown in it.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        item:
+          type: integer
+        title:
+          type: string
+          maxLength: 200
+        due_at:
+          type: string
+          format: date-time
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - completed_at
+      - created_at
+      - id
+      - item
+      - title
+    TaskRequest:
+      type: object
+      description: |-
+        A Task. Give `due_at` (a moment) or `due_date` (a calendar date), not both.
+
+        A `due_at` without an offset is read in the user's time zone, and is shown in it.
+      properties:
+        item:
+          type: integer
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        due_at:
+          type: string
+          format: date-time
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          nullable: true
+        completed:
+          type: boolean
+          writeOnly: true
+      required:
+      - item
+      - title
+    TaskUpdate:
+      type: object
+      description: |-
+        A Task. Give `due_at` (a moment) or `due_date` (a calendar date), not both.
+
+        A `due_at` without an offset is read in the user's time zone, and is shown in it.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        item:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          maxLength: 200
+        due_at:
+          type: string
+          format: date-time
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - completed_at
+      - created_at
+      - id
+      - item
+      - title
     Template:
       type: object
       properties:
@@ -1077,6 +1338,61 @@ components:
         * `link` - Link
         * `single_choice` - Single Choice
         * `multiple_choice` - Multiple Choice
+    UpcomingTask:
+      type: object
+      description: An open, dated Task in Upcoming, with the day it falls on in the
+        user's time zone.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        item:
+          type: integer
+        item_title:
+          type: string
+        tracker:
+          type: integer
+        tracker_name:
+          type: string
+        title:
+          type: string
+          maxLength: 200
+        due_at:
+          type: string
+          format: date-time
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          nullable: true
+        day:
+          type: string
+          format: date
+          nullable: true
+          readOnly: true
+        urgency:
+          allOf:
+          - $ref: '#/components/schemas/UrgencyEnum'
+          readOnly: true
+      required:
+      - day
+      - id
+      - item
+      - item_title
+      - title
+      - tracker
+      - tracker_name
+      - urgency
+    UrgencyEnum:
+      enum:
+      - overdue
+      - due_soon
+      - later
+      type: string
+      description: |-
+        * `overdue` - overdue
+        * `due_soon` - due_soon
+        * `later` - later
     User:
       type: object
       properties:

@@ -164,3 +164,32 @@ class StageChange(models.Model):
     @property
     def user_id(self) -> int:
         return self.item.tracker.user_id
+
+
+class Task(models.Model):
+    """A to-do on an Item. Due at an exact moment, on a plain date, or not at all."""
+
+    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="tasks")
+    title = models.CharField(max_length=200)
+    # Stored in UTC, shown in the user's time zone.
+    due_at = models.DateTimeField(null=True, blank=True)
+    # A calendar date, the same in every time zone.
+    due_date = models.DateField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(due_at__isnull=True) | models.Q(due_date__isnull=True),
+                name="task_due_at_or_due_date",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return self.title
+
+    @property
+    def user_id(self) -> int:
+        return self.item.tracker.user_id
