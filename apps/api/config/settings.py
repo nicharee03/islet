@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     "accounts",
     "tracking",
     "progression",
+    "email_import",
     "health",
 ]
 
@@ -111,6 +112,13 @@ EMAIL_BACKEND = os.environ.get(
     "DJANGO_EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend"
 )
 DEFAULT_FROM_EMAIL = os.environ.get("DJANGO_DEFAULT_FROM_EMAIL", "Islet <noreply@localhost>")
+
+# Gmail for Email import: an OAuth client in Google's Testing mode (see the README).
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
+GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "")
+GOOGLE_REDIRECT_URI = os.environ.get(
+    "GOOGLE_REDIRECT_URI", "http://localhost:5173/api/email/gmail/callback/"
+)
 
 LANGUAGE_CODE = "en-gb"
 TIME_ZONE = "UTC"
