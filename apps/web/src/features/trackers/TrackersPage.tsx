@@ -63,7 +63,11 @@ export function TrackersPage() {
         <ul className={list.trackers}>
           {loaded.trackers.map((tracker) => (
             <li key={tracker.id}>
-              <Link to={`/trackers/${tracker.id}`}>{tracker.name}</Link>
+              <Link to={`/trackers/${tracker.id}`}>{tracker.name}</Link>{' '}
+              <span className={styles.muted}>
+                {tracker.milestones}{' '}
+                {tracker.milestones === 1 ? 'Milestone' : 'Milestones'}
+              </span>
             </li>
           ))}
         </ul>

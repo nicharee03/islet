@@ -1616,9 +1616,13 @@ components:
           type: string
           format: date-time
           nullable: true
+        milestones:
+          type: integer
+          readOnly: true
       required:
       - created_at
       - id
+      - milestones
       - name
       - template
     TrackerCreateRequest:
@@ -1655,6 +1659,9 @@ components:
           type: string
           format: date-time
           nullable: true
+        milestones:
+          type: integer
+          readOnly: true
         stages:
           type: array
           items:
@@ -1674,6 +1681,7 @@ components:
       - created_at
       - fields
       - id
+      - milestones
       - name
       - outcomes
       - stages

@@ -16,6 +16,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from accounts.models import User
+from progression import services as milestones
 from tracking.models import (
     CHOICE_TYPES,
     MAX_STAGES,
@@ -313,7 +314,16 @@ def create_item(
     )
     StageChange.objects.create(item=item, to_stage=stage, at=item.created_at)
     Task.objects.bulk_create(Task(item=item, title=t["title"]) for t in tracker.default_tasks)
+    milestones.item_created(user_id=tracker.user_id, tracker_id=tracker.pk, item_id=item.pk)
     return item
+
+
+@transaction.atomic
+def delete_item(item: Item) -> None:
+    """Deletes an Item. Within 24 hours of creating it, its Milestones go too."""
+    item_id, created_at = item.pk, item.created_at
+    item.delete()
+    milestones.item_deleted(item_id=item_id, created_at=created_at)
 
 
 @transaction.atomic
@@ -329,6 +339,13 @@ def move_item(item: Item, stage: Stage) -> Item:
         raise ValidationError({"stage": ["A closed Item keeps its Stage. Reopen it to move it."]})
     if stage.pk == item.stage_id:
         return item
+    if not StageChange.objects.filter(item=item, to_stage=stage).exists():
+        milestones.stage_reached(
+            user_id=item.tracker.user_id,
+            tracker_id=item.tracker_id,
+            item_id=item.pk,
+            stage_id=stage.pk,
+        )
     StageChange.objects.create(
         item=item, from_stage_id=item.stage_id, to_stage=stage, at=timezone.now()
     )
@@ -397,10 +414,17 @@ def upcoming_tasks(user: User, tz: ZoneInfo) -> list[Task]:
     return sorted(tasks, key=lambda t: (due_day(t, tz), t.due_at is not None, t.due_at, t.pk))
 
 
+@transaction.atomic
 def set_task_completed(task: Task, completed: bool) -> Task:
     """Completes or reopens a Task. Completing it twice keeps the first time."""
     if completed and task.completed_at is None:
         task.completed_at = timezone.now()
+        milestones.task_completed(
+            user_id=task.item.tracker.user_id,
+            tracker_id=task.item.tracker_id,
+            item_id=task.item_id,
+            task_id=task.pk,
+        )
     elif not completed:
         task.completed_at = None
     task.save(update_fields=["completed_at"])
@@ -419,6 +443,9 @@ def close_item(item: Item, outcome: Outcome) -> Item:
     item.outcome = outcome
     item.closed_at = item.closed_at or timezone.now()
     item.save(update_fields=["outcome", "closed_at", "updated_at"])
+    milestones.item_closed(
+        user_id=item.tracker.user_id, tracker_id=item.tracker_id, item_id=item.pk
+    )
     return item
 
 

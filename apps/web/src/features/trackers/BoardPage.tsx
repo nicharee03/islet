@@ -103,6 +103,10 @@ export function BoardPage() {
     <section>
       <div className={form.links}>
         <h2>{tracker.name}</h2>
+        <span className={form.muted}>
+          {tracker.milestones}{' '}
+          {tracker.milestones === 1 ? 'Milestone' : 'Milestones'}
+        </span>
         <Link to={`/trackers/${tracker.id}/table`}>Table</Link>
         <Link to={`/trackers/${tracker.id}/settings`}>Settings</Link>
         <button type="button" onClick={() => setArchived(true)}>

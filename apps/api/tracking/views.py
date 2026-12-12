@@ -43,6 +43,7 @@ from tracking.services import (
     close_item,
     create_tracker,
     delete_field,
+    delete_item,
     delete_stage,
     load_template,
     move_item,
@@ -196,6 +197,9 @@ class ItemViewSet(viewsets.ModelViewSet[Item]):
         if closed in ("true", "false"):
             items = items.filter(closed_at__isnull=closed == "false")
         return _filter_by_id(items, self.request, "tracker")
+
+    def perform_destroy(self, instance: Item) -> None:
+        delete_item(instance)
 
     def get_serializer_class(self) -> type[BaseSerializer[Item]]:
         return ItemUpdateSerializer if self.action == "partial_update" else ItemSerializer
