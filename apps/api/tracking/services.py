@@ -11,6 +11,7 @@ from typing import Any
 from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator
 from django.db import transaction
+from django.utils import timezone
 
 from accounts.models import User
 from tracking.models import (
@@ -302,3 +303,17 @@ def create_item(
         title=title,
         values=clean_values(tracker.fields.all(), values),
     )
+
+
+def archive_tracker(tracker: Tracker) -> Tracker:
+    """Hides a Tracker and everything in it, keeping the data. Archiving twice changes nothing."""
+    if tracker.archived_at is None:
+        tracker.archived_at = timezone.now()
+        tracker.save(update_fields=["archived_at"])
+    return tracker
+
+
+def restore_tracker(tracker: Tracker) -> Tracker:
+    tracker.archived_at = None
+    tracker.save(update_fields=["archived_at"])
+    return tracker
