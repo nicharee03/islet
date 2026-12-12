@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { api } from '../../shared/api/client'
 import { useAuth } from './authContext'
-import styles from './Form.module.css'
-import { FormErrors } from './FormParts'
-import { text, useSubmit } from './useSubmit'
+import styles from '../../shared/forms/Form.module.css'
+import { FormErrors } from '../../shared/forms/FormParts'
+import { text, useSubmit } from '../../shared/forms/useSubmit'
 
 export function ProfilePage() {
   const { user, setUser } = useAuth()
