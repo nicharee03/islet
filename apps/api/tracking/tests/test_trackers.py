@@ -61,6 +61,20 @@ def test_a_user_can_have_several_trackers_listed_in_order(api: APIClient) -> Non
     assert names == ["First", "Second"]
 
 
+def test_the_list_carries_each_trackers_stages_in_order(api: APIClient) -> None:
+    tracker = create(api).json()
+    stages = tracker["stages"]
+    api.post(
+        f"/api/trackers/{tracker['id']}/stages/reorder/",
+        {"stages": [s["id"] for s in reversed(stages)]},
+        format="json",
+    )
+
+    listed = api.get("/api/trackers/").json()[0]["stages"]
+
+    assert [s["name"] for s in listed] == [s["name"] for s in reversed(stages)]
+
+
 def test_users_only_see_their_own_trackers(api: APIClient, grace: User) -> None:
     theirs = create_tracker(grace, "Grace's search", "job-applications")
     create(api, name="Mine")
