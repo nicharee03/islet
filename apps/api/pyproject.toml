@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Islet API: Django + DRF backend"
 requires-python = ">=3.13"
 dependencies = [
+    "cryptography>=46",
     "django>=6.1.4",
     "djangorestframework>=3.18.3",
     "drf-spectacular>=0.30.0",

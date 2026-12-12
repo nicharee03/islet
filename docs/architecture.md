@@ -53,6 +53,7 @@ The backend is organised into cohesive, domain-based Django apps, so each app ow
 | `progression` | Milestones                                                                | #20           |
 | `world`       | Saved World state, such as Island arrangement                             | #27           |
 | `portability` | Export and import                                                         | #29           |
+| `email_import` | The Gmail connection, and later Suggestions from email (ADR-0005)        | #36           |
 
 Some apps depend on others; for example, `progression` reacts to events in `tracking`. These dependencies only run one way, from one app to another app's public functions, never into another app's internals, and there are no import cycles. If two apps keep needing each other's internals, the boundary is in the wrong place.
 
