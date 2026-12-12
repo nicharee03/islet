@@ -21,5 +21,22 @@ export default defineConfig([
       globals: globals.browser,
     },
   },
+  {
+    // Architecture boundary: shared code must not depend on features or the app shell.
+    files: ['src/shared/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/features/**', '**/app/**'],
+              message: 'shared/ must not import from features/ or app/.',
+            },
+          ],
+        },
+      ],
+    },
+  },
   prettier,
 ])

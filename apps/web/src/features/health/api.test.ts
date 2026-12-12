@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fetchHealth } from './health'
+import { fetchHealth } from './api'
 
 const respondWith =
   (body: unknown, status = 200): typeof fetch =>

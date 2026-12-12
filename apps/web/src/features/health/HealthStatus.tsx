@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { fetchHealth, type Health } from '../api/health'
+import { fetchHealth, type Health } from './api'
 import styles from './HealthStatus.module.css'
 
 export function HealthStatus() {

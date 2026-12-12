@@ -1,5 +1,5 @@
 import styles from './App.module.css'
-import { HealthStatus } from './components/HealthStatus'
+import { HealthStatus } from '../features/health/HealthStatus'
 
 export function App() {
   return (

@@ -17,7 +17,7 @@ def test_health_reports_ok_against_postgresql(client: Client) -> None:
 
 @pytest.mark.django_db
 def test_health_reports_unreachable_database(client: Client) -> None:
-    with patch("core.views.connection.cursor", side_effect=DatabaseError):
+    with patch("health.views.connection.cursor", side_effect=DatabaseError):
         response = client.get("/api/health/")
 
     assert response.status_code == 503

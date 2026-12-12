@@ -2,6 +2,7 @@
 
 A gamified productivity and tracking app that shows real-life progress as a world of miniature floating islands. Its first use is tracking job applications.
 
+- Architecture: [`docs/architecture.md`](docs/architecture.md)
 - Domain language: [`GLOSSARY.md`](GLOSSARY.md)
 - Architecture decisions: [`docs/adr/`](docs/adr/)
 
@@ -16,20 +17,13 @@ A gamified productivity and tracking app that shows real-life progress as a worl
 
 ## Project structure
 
+A full-stack monorepo with a modular monolith backend. See [`docs/architecture.md`](docs/architecture.md) for the structure and principles.
+
 ```
-.
-├── backend/              Django project (managed with uv)
-│   ├── config/           Project settings and URL routing
-│   └── core/             Cross-cutting endpoints such as the health check
-│       └── tests/
-├── frontend/             React + TypeScript app (Vite)
-│   └── src/
-│       ├── api/          API client functions
-│       ├── components/   Reusable UI components
-│       └── styles/       Design tokens and global styles
-├── docs/adr/             Architecture decision records
-├── compose.yaml          Local development environment
-└── .github/workflows/    CI
+apps/api/    Django + DRF backend (uv)
+apps/web/    React + TypeScript frontend (Vite)
+docs/        Architecture and ADRs
+compose.yaml Local development environment
 ```
 
 ## Running locally
@@ -46,14 +40,14 @@ docker compose up --build
 Without Docker, you need PostgreSQL running locally with the database, user and password all set to `islet`:
 
 ```sh
-# backend
-cd backend
+# API
+cd apps/api
 uv sync
 DJANGO_DEBUG=true uv run python manage.py migrate
 DJANGO_DEBUG=true uv run python manage.py runserver
 
-# frontend, in a second terminal
-cd frontend
+# web, in a second terminal
+cd apps/web
 npm ci
 npm run dev
 ```
@@ -75,15 +69,15 @@ Settings come from environment variables:
 CI runs all of these on every pull request and on every push to `main`.
 
 ```sh
-# backend (needs PostgreSQL: tests never use SQLite)
-cd backend
+# API (needs PostgreSQL: tests never use SQLite)
+cd apps/api
 export DJANGO_DEBUG=true
 uv run ruff check . && uv run ruff format --check .
 uv run mypy .
 uv run pytest            # with coverage
 
-# frontend
-cd frontend
+# web
+cd apps/web
 npm run lint && npm run format:check
 npm run typecheck
 npm run test:coverage
