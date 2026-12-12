@@ -13,6 +13,7 @@ export function BoardPage() {
   const id = Number(useParams().id)
   const navigate = useNavigate()
   const [loaded, setLoaded] = useState<Loaded | 'missing' | null>(null)
+  const [restored, setRestored] = useState(0) // reloads the Board after a restore
 
   useEffect(() => {
     let cancelled = false
@@ -32,7 +33,7 @@ export function BoardPage() {
     return () => {
       cancelled = true
     }
-  }, [id])
+  }, [id, restored])
 
   const { errors, pending, onSubmit } = useSubmit(async (data) => {
     const result = await api.POST('/api/items/', {
@@ -46,14 +47,44 @@ export function BoardPage() {
     return result
   })
 
+  async function setArchived(archive: boolean) {
+    const path = archive
+      ? '/api/trackers/{id}/archive/'
+      : '/api/trackers/{id}/restore/'
+    const { data } = await api.POST(path, { params: { path: { id } } })
+    if (!data) return
+    if (archive) navigate('/')
+    else setRestored(restored + 1) // its Items were hidden while it was archived
+  }
+
   if (loaded === null) return <p role="status">Loading Board…</p>
   if (loaded === 'missing')
     return <p role="alert">This Tracker doesn&apos;t exist.</p>
 
   const { tracker, items } = loaded
+  if (tracker.archived_at)
+    return (
+      <section>
+        <h2>{tracker.name}</h2>
+        <p>This Tracker is archived. Restore it to see its Board again.</p>
+        <button
+          type="button"
+          className={form.button}
+          onClick={() => setArchived(false)}
+        >
+          Restore Tracker
+        </button>
+      </section>
+    )
+
   return (
     <section>
-      <h2>{tracker.name}</h2>
+      <div className={form.links}>
+        <h2>{tracker.name}</h2>
+        <button type="button" onClick={() => setArchived(true)}>
+          Archive Tracker
+        </button>
+      </div>
       <ol className={styles.board} aria-label="Stages">
         {tracker.stages.map((stage) => {
           const here = items.filter((item) => item.stage === stage.id)

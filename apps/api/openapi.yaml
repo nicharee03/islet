@@ -426,6 +426,12 @@ paths:
   /api/trackers/:
     get:
       operationId: trackers_list
+      parameters:
+      - in: query
+        name: archived
+        schema:
+          type: boolean
+        description: List Archived Trackers instead of active ones.
       tags:
       - trackers
       security:
@@ -467,6 +473,65 @@ paths:
   /api/trackers/{id}/:
     get:
       operationId: trackers_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this tracker.
+        required: true
+      tags:
+      - trackers
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackerDetail'
+          description: ''
+    delete:
+      operationId: trackers_destroy
+      description: Permanently deletes a Tracker and all of its data.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this tracker.
+        required: true
+      tags:
+      - trackers
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/trackers/{id}/archive/:
+    post:
+      operationId: trackers_archive_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this tracker.
+        required: true
+      tags:
+      - trackers
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackerDetail'
+          description: ''
+  /api/trackers/{id}/restore/:
+    post:
+      operationId: trackers_restore_create
       parameters:
       - in: path
         name: id
@@ -842,6 +907,10 @@ components:
           type: string
           format: date-time
           readOnly: true
+        archived_at:
+          type: string
+          format: date-time
+          nullable: true
       required:
       - created_at
       - id
@@ -877,6 +946,10 @@ components:
           type: string
           format: date-time
           readOnly: true
+        archived_at:
+          type: string
+          format: date-time
+          nullable: true
         stages:
           type: array
           items:

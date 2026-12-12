@@ -36,7 +36,7 @@ class OutcomeSerializer(serializers.ModelSerializer[Outcome]):
 class TrackerSerializer(serializers.ModelSerializer[Tracker]):
     class Meta:
         model = Tracker
-        fields = ["id", "name", "template", "created_at"]
+        fields = ["id", "name", "template", "created_at", "archived_at"]
 
 
 class TrackerDetailSerializer(serializers.ModelSerializer[Tracker]):
@@ -46,7 +46,16 @@ class TrackerDetailSerializer(serializers.ModelSerializer[Tracker]):
 
     class Meta:
         model = Tracker
-        fields = ["id", "name", "template", "created_at", "stages", "fields", "outcomes"]
+        fields = [
+            "id",
+            "name",
+            "template",
+            "created_at",
+            "archived_at",
+            "stages",
+            "fields",
+            "outcomes",
+        ]
 
 
 class TrackerCreateSerializer(serializers.Serializer[None]):
@@ -61,12 +70,14 @@ class TrackerCreateSerializer(serializers.Serializer[None]):
 
 class _OwnTrackerField(serializers.PrimaryKeyRelatedField):  # type: ignore[type-arg]
     def get_queryset(self) -> QuerySet[Tracker]:
-        return Tracker.objects.filter(user=self.context["request"].user.pk)
+        return Tracker.objects.filter(user=self.context["request"].user.pk, archived_at=None)
 
 
 class _OwnItemField(serializers.PrimaryKeyRelatedField):  # type: ignore[type-arg]
     def get_queryset(self) -> QuerySet[Item]:
-        return Item.objects.filter(tracker__user=self.context["request"].user.pk)
+        return Item.objects.filter(
+            tracker__user=self.context["request"].user.pk, tracker__archived_at=None
+        )
 
 
 def _domain_errors(e: DjangoValidationError, key: str | None = None) -> serializers.ValidationError:

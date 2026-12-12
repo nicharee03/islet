@@ -3,7 +3,7 @@ from typing import Any
 from django.db.models import QuerySet
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import mixins, status, viewsets
-from rest_framework.decorators import api_view
+from rest_framework.decorators import action, api_view
 from rest_framework.exceptions import ValidationError
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -20,7 +20,13 @@ from tracking.serializers import (
     TrackerDetailSerializer,
     TrackerSerializer,
 )
-from tracking.services import create_tracker, load_template, template_slugs
+from tracking.services import (
+    archive_tracker,
+    create_tracker,
+    load_template,
+    restore_tracker,
+    template_slugs,
+)
 
 
 @extend_schema(responses=TemplateSerializer(many=True))
@@ -31,17 +37,30 @@ def templates(request: Request) -> Response:
     return Response(data)
 
 
+@extend_schema_view(
+    list=extend_schema(
+        parameters=[
+            OpenApiParameter(
+                "archived", bool, description="List Archived Trackers instead of active ones."
+            )
+        ]
+    ),
+    destroy=extend_schema(description="Permanently deletes a Tracker and all of its data."),
+)
 class TrackerViewSet(
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
     mixins.CreateModelMixin,
+    mixins.DestroyModelMixin,
     viewsets.GenericViewSet[Tracker],
 ):
     def get_queryset(self) -> QuerySet[Tracker]:
         trackers = Tracker.objects.filter(user=self.request.user.pk)
-        if self.action == "retrieve":
-            return trackers.prefetch_related("stages", "fields", "outcomes")
-        return trackers
+        if self.action == "list":
+            archived = self.request.query_params.get("archived") == "true"
+            return trackers.filter(archived_at__isnull=not archived)
+        # Retrieve still finds an Archived Tracker, so it can be shown as archived and restored.
+        return trackers.prefetch_related("stages", "fields", "outcomes")
 
     def get_serializer_class(self) -> type[BaseSerializer[Tracker]]:
         return {
@@ -59,6 +78,16 @@ class TrackerViewSet(
             serializer.validated_data["template"],
         )
         return Response(TrackerDetailSerializer(tracker).data, status=status.HTTP_201_CREATED)
+
+    @extend_schema(request=None, responses=TrackerDetailSerializer)
+    @action(detail=True, methods=["post"])
+    def archive(self, request: Request, pk: str) -> Response:
+        return Response(TrackerDetailSerializer(archive_tracker(self.get_object())).data)
+
+    @extend_schema(request=None, responses=TrackerDetailSerializer)
+    @action(detail=True, methods=["post"])
+    def restore(self, request: Request, pk: str) -> Response:
+        return Response(TrackerDetailSerializer(restore_tracker(self.get_object())).data)
 
 
 def _id_param(name: str, about: str) -> OpenApiParameter:
@@ -79,7 +108,9 @@ class ItemViewSet(viewsets.ModelViewSet[Item]):
     http_method_names = ["get", "post", "patch", "delete"]
 
     def get_queryset(self) -> QuerySet[Item]:
-        items = Item.objects.filter(tracker__user=self.request.user.pk).select_related("tracker")
+        items = Item.objects.filter(
+            tracker__user=self.request.user.pk, tracker__archived_at=None
+        ).select_related("tracker")
         return _filter_by_id(items, self.request, "tracker")
 
     def get_serializer_class(self) -> type[BaseSerializer[Item]]:
@@ -91,9 +122,9 @@ class NoteViewSet(viewsets.ModelViewSet[Note]):
     http_method_names = ["get", "post", "patch", "delete"]
 
     def get_queryset(self) -> QuerySet[Note]:
-        notes = Note.objects.filter(item__tracker__user=self.request.user.pk).select_related(
-            "item__tracker"
-        )
+        notes = Note.objects.filter(
+            item__tracker__user=self.request.user.pk, item__tracker__archived_at=None
+        ).select_related("item__tracker")
         return _filter_by_id(notes, self.request, "item")
 
     def get_serializer_class(self) -> type[BaseSerializer[Note]]:

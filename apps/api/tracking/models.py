@@ -35,6 +35,7 @@ class Tracker(models.Model):
     # Copied from the Template, for #14 to add to new Items.
     default_tasks = models.JSONField(default=list)
     created_at = models.DateTimeField(auto_now_add=True)
+    archived_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["created_at", "id"]
@@ -97,7 +98,8 @@ class Item(models.Model):
     """One tracked thing inside a Tracker. Field values are keyed by Field ID (ADR-0004)."""
 
     tracker = models.ForeignKey(Tracker, on_delete=models.CASCADE, related_name="items")
-    stage = models.ForeignKey(Stage, on_delete=models.PROTECT, related_name="items")
+    # RESTRICT, not PROTECT: a Stage with Items can't be deleted, but its whole Tracker can.
+    stage = models.ForeignKey(Stage, on_delete=models.RESTRICT, related_name="items")
     title = models.CharField(max_length=200)
     values = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
