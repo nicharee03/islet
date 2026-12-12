@@ -13,6 +13,15 @@ export type WorldZone = {
   /** Islet centre on the ground plane, in world units: x is screen right, z is screen down. */
   x: number
   z: number
+  objects: WorldObject[]
+}
+
+/** One open Item, drawn as an object on its Stage's islet. */
+export type WorldObject = {
+  itemId: number
+  title: string
+  x: number
+  z: number
 }
 
 export type WorldIsland = {
@@ -32,10 +41,19 @@ type TrackerInput = Pick<
   Schemas['Tracker'],
   'id' | 'name' | 'archived_at' | 'stages'
 >
+type ItemInput = Pick<Schemas['Item'], 'id' | 'title' | 'stage' | 'closed_at'>
 
 /** Turns tracking data into a render-ready World: one Island per Tracker, one islet per Stage. */
-export function describeWorld(trackers: TrackerInput[], layout: Layout): World {
+export function describeWorld(
+  trackers: TrackerInput[],
+  items: ItemInput[],
+  layout: Layout,
+): World {
   const live = trackers.filter((t) => !t.archived_at)
+  const byStage = new Map<number | undefined, ItemInput[]>()
+  for (const item of [...items].sort((a, b) => a.id - b.id))
+    if (!item.closed_at)
+      byStage.set(item.stage, [...(byStage.get(item.stage) ?? []), item])
   const islands = live.map((tracker, row) => {
     const stages = [...tracker.stages].sort((a, b) => a.position - b.position)
     const n = stages.length
@@ -46,13 +64,19 @@ export function describeWorld(trackers: TrackerInput[], layout: Layout): World {
         const along = (i - (n - 1) / 2) * ZONE_SPACING
         const aside =
           (row - (live.length - 1) / 2) * ISLAND_SPACING + (i % 2 ? -ZIG : ZIG)
+        const centre =
+          layout === 'across' ? { x: along, z: aside } : { x: aside, z: along }
         return {
           stageId: stage.id,
           name: stage.name,
           role: roleOf(i, n),
-          ...(layout === 'across'
-            ? { x: along, z: aside }
-            : { x: aside, z: along }),
+          ...centre,
+          objects: (byStage.get(stage.id) ?? []).map((item, k) => ({
+            itemId: item.id,
+            title: item.title,
+            x: centre.x + SPOTS[k % SPOTS.length][0],
+            z: centre.z + SPOTS[k % SPOTS.length][1],
+          })),
         }
       }),
     }
@@ -65,3 +89,16 @@ function roleOf(i: number, n: number): ZoneRole {
   if (i === n - 1) return 'last'
   return i === Math.floor((n - 1) / 2) ? 'middle' : null
 }
+
+/**
+ * Where objects stand on an islet, relative to its centre, front first. The back is left to the
+ * theme's props.
+ * shortcut: past these spots objects share places, until Clusters gather crowded Zones.
+ */
+export const SPOTS: [number, number][] = (() => {
+  const spots: [number, number][] = []
+  for (let x = -2.1; x <= 2.11; x += 0.6)
+    for (let z = -2.1; z <= 2.11; z += 0.6)
+      if (Math.hypot(x, z) <= 2.2 && z > -0.6) spots.push([x, z])
+  return spots.sort((a, b) => b[1] - a[1] || Math.abs(a[0]) - Math.abs(b[0]))
+})()

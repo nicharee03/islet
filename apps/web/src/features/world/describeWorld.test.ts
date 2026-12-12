@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { describeWorld, ISLAND_SPACING, ZONE_SPACING } from './describeWorld'
+import {
+  describeWorld,
+  ISLAND_SPACING,
+  SPOTS,
+  ZONE_SPACING,
+} from './describeWorld'
 
 const tracker = (id: number, stageNames: string[], archived = false) => ({
   id,
@@ -18,7 +23,7 @@ describe('describeWorld', () => {
     const t = tracker(1, ['Wishlist', 'Applied', 'Offer'])
     t.stages.reverse() // the API's order isn't trusted: position is
 
-    const world = describeWorld([t, tracker(2, ['Idea', 'Done'])], 'across')
+    const world = describeWorld([t, tracker(2, ['Idea', 'Done'])], [], 'across')
 
     expect(world.islands.map((i) => i.trackerId)).toEqual([1, 2])
     expect(world.islands[0].name).toBe('Tracker 1')
@@ -33,6 +38,7 @@ describe('describeWorld', () => {
   it('leaves out Archived Trackers', () => {
     const world = describeWorld(
       [tracker(1, stages(3)), tracker(2, stages(3), true)],
+      [],
       'across',
     )
 
@@ -43,7 +49,11 @@ describe('describeWorld', () => {
     'lays %i Zones out evenly, centred, one step apart',
     (n) => {
       for (const layout of ['across', 'down'] as const) {
-        const [island] = describeWorld([tracker(1, stages(n))], layout).islands
+        const [island] = describeWorld(
+          [tracker(1, stages(n))],
+          [],
+          layout,
+        ).islands
         const along = island.zones.map((z) => (layout === 'across' ? z.x : z.z))
         const aside = island.zones.map((z) => (layout === 'across' ? z.z : z.x))
 
@@ -59,8 +69,8 @@ describe('describeWorld', () => {
   it('stacks Islands the other way from their Zones, without overlap', () => {
     const trackers = [tracker(1, stages(3)), tracker(2, stages(8))]
 
-    const across = describeWorld(trackers, 'across').islands
-    const down = describeWorld(trackers, 'down').islands
+    const across = describeWorld(trackers, [], 'across').islands
+    const down = describeWorld(trackers, [], 'down').islands
 
     const rowOf = (zones: { z: number }[]) =>
       zones.reduce((s, z) => s + z.z, 0) / zones.length
@@ -78,12 +88,47 @@ describe('describeWorld', () => {
 
   it('gives the first, middle and last Zones their roles, whatever the Stages are called', () => {
     const roles = (n: number) =>
-      describeWorld([tracker(1, stages(n))], 'across').islands[0].zones.map(
+      describeWorld([tracker(1, stages(n))], [], 'across').islands[0].zones.map(
         (z) => z.role,
       )
 
     expect(roles(3)).toEqual(['first', 'middle', 'last'])
     expect(roles(6)).toEqual(['first', null, 'middle', null, null, 'last'])
     expect(roles(2)).toEqual(['first', 'last'])
+  })
+
+  it("puts each open Item on its Stage's islet, once, and leaves closed Items out", () => {
+    const t = tracker(1, ['Wishlist', 'Applied'])
+    const item = (id: number, stage: number, closed = false) => ({
+      id,
+      title: `Item ${id}`,
+      stage,
+      closed_at: closed ? '2026-12-12T00:00:00Z' : null,
+    })
+
+    const [island] = describeWorld(
+      [t],
+      [item(3, 101), item(1, 100), item(2, 100), item(4, 100, true)],
+      'across',
+    ).islands
+
+    const [wishlist, applied] = island.zones
+    expect(wishlist.objects.map((o) => o.itemId)).toEqual([1, 2])
+    expect(applied.objects.map((o) => o.itemId)).toEqual([3])
+    expect(applied.objects[0].title).toBe('Item 3')
+    for (const zone of island.zones)
+      for (const o of zone.objects)
+        expect(Math.hypot(o.x - zone.x, o.z - zone.z)).toBeLessThanOrEqual(2.2)
+    expect(wishlist.objects[0]).not.toEqual(
+      expect.objectContaining({
+        x: wishlist.objects[1].x,
+        z: wishlist.objects[1].z,
+      }),
+    )
+  })
+
+  it('gives every object its own spot until the islet is full', () => {
+    expect(new Set(SPOTS.map(String)).size).toBe(SPOTS.length)
+    expect(SPOTS.length).toBeGreaterThanOrEqual(25)
   })
 })
