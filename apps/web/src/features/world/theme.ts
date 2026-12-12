@@ -194,9 +194,17 @@ export function createTheme(palette: Palette) {
       [0, -0.25, 0],
     )
 
+  /** The shape every Item object shares: a small tent. Item tiers will grow it later. */
+  const object = {
+    geometry: new THREE.ConeGeometry(0.28, 0.55, 4)
+      .rotateY(Math.PI / 4)
+      .translate(0, 0.275, 0),
+    material: mat('cream'),
+  }
+
   const dispose = () => mats.forEach((m) => m.dispose())
 
-  return { islet, stone, dispose }
+  return { islet, stone, object, dispose }
 }
 
 /** Gives a round shape an uneven, hand-made edge. The same seed always gives the same edge. */

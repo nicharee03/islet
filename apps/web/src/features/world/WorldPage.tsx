@@ -5,15 +5,15 @@ import { describeWorld, type Layout } from './describeWorld'
 import type { Label, WorldView } from './renderer'
 import styles from './WorldPage.module.css'
 
+type Data = { trackers: Schemas['Tracker'][]; items: Schemas['Item'][] }
+
 const portrait = () => matchMedia('(orientation: portrait)')
 const ZONE_LABEL_Y = 2.6
 const ISLAND_LABEL_Y = 6
 
 export function WorldPage() {
   const navigate = useNavigate()
-  const [trackers, setTrackers] = useState<
-    Schemas['Tracker'][] | 'error' | null
-  >(null)
+  const [data, setData] = useState<Data | 'error' | null>(null)
   const [layout, setLayout] = useState<Layout>(
     portrait().matches ? 'down' : 'across',
   )
@@ -23,10 +23,18 @@ export function WorldPage() {
 
   useEffect(() => {
     let cancelled = false
-    api
-      .GET('/api/trackers/')
-      .then(({ data }) => !cancelled && setTrackers(data ?? 'error'))
-      .catch(() => !cancelled && setTrackers('error'))
+    // Fetched each time the World opens, so it always matches the conventional views.
+    Promise.all([
+      api.GET('/api/trackers/'),
+      api.GET('/api/items/', { params: { query: { closed: false } } }),
+    ])
+      .then(([trackers, items]) =>
+        trackers.data && items.data
+          ? { trackers: trackers.data, items: items.data }
+          : ('error' as const),
+      )
+      .catch(() => 'error' as const)
+      .then((result) => !cancelled && setData(result))
     return () => {
       cancelled = true
     }
@@ -40,8 +48,11 @@ export function WorldPage() {
   }, [])
 
   const world = useMemo(
-    () => (Array.isArray(trackers) ? describeWorld(trackers, layout) : null),
-    [trackers, layout],
+    () =>
+      data && data !== 'error'
+        ? describeWorld(data.trackers, data.items, layout)
+        : null,
+    [data, layout],
   )
 
   useEffect(() => {
@@ -54,12 +65,20 @@ export function WorldPage() {
         y: ISLAND_LABEL_Y,
         z: island.zones[0]?.z ?? 0,
       },
-      ...island.zones.map((zone) => ({
-        el: labels.current.get(`zone-${zone.stageId}`)!,
-        x: zone.x,
-        y: ZONE_LABEL_Y,
-        z: zone.z,
-      })),
+      ...island.zones.flatMap((zone) => [
+        {
+          el: labels.current.get(`zone-${zone.stageId}`)!,
+          x: zone.x,
+          y: ZONE_LABEL_Y,
+          z: zone.z,
+        },
+        ...zone.objects.map((o) => ({
+          el: labels.current.get(`item-${o.itemId}`)!,
+          x: o.x,
+          y: 0,
+          z: o.z,
+        })),
+      ]),
     ])
     let cancelled = false
     // three.js loads only here, so the other views never pay for it.
@@ -76,8 +95,8 @@ export function WorldPage() {
     }
   }, [world, navigate])
 
-  if (trackers === null) return <p role="status">Loading the World…</p>
-  if (trackers === 'error' || !world)
+  if (data === null) return <p role="status">Loading the World…</p>
+  if (data === 'error' || !world)
     return <p role="alert">The World couldn&apos;t be loaded.</p>
 
   function onKey(e: React.KeyboardEvent) {
@@ -139,17 +158,32 @@ export function WorldPage() {
                   {island.name}
                 </button>
                 {island.zones.map((zone) => (
-                  <button
-                    key={zone.stageId}
-                    type="button"
-                    className={styles.label}
-                    ref={(el) => {
-                      if (el) labels.current.set(`zone-${zone.stageId}`, el)
-                    }}
-                    onClick={() => navigate(`/trackers/${island.trackerId}`)}
-                  >
-                    {zone.name}
-                  </button>
+                  <div key={zone.stageId} role="group" aria-label={zone.name}>
+                    <button
+                      type="button"
+                      className={styles.label}
+                      ref={(el) => {
+                        if (el) labels.current.set(`zone-${zone.stageId}`, el)
+                      }}
+                      onClick={() => navigate(`/trackers/${island.trackerId}`)}
+                    >
+                      {zone.name}
+                    </button>
+                    {zone.objects.map((o) => (
+                      // Sits over the Item's object, so clicking the object clicks this
+                      <button
+                        key={o.itemId}
+                        type="button"
+                        className={styles.object}
+                        aria-label={o.title}
+                        title={o.title}
+                        ref={(el) => {
+                          if (el) labels.current.set(`item-${o.itemId}`, el)
+                        }}
+                        onClick={() => navigate(`/items/${o.itemId}`)}
+                      />
+                    ))}
+                  </div>
                 ))}
               </div>
             ))}

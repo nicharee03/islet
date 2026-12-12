@@ -70,6 +70,23 @@ export function renderWorld(
     scene.add(g)
   })
 
+  // Every Item object in one draw call. Each sits on its islet, so it bobs with its Island.
+  world.islands.forEach((island, i) => {
+    const objects = island.zones.flatMap((zone) => zone.objects)
+    if (!objects.length) return
+    const tents = new THREE.InstancedMesh(
+      theme.object.geometry,
+      theme.object.material,
+      objects.length,
+    )
+    const m = new THREE.Matrix4()
+    objects.forEach((o, k) =>
+      tents.setMatrixAt(k, m.makeTranslation(o.x, 0, o.z)),
+    )
+    tents.castShadow = tents.receiveShadow = true
+    islands[i].add(tents)
+  })
+
   // Frame the whole World
   const box = new THREE.Box3()
   islands.forEach((g) => box.expandByObject(g))
