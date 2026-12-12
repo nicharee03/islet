@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { api } from '../../shared/api/client'
-import styles from './Form.module.css'
-import { AuthCard, Field, FormErrors } from './FormParts'
-import { text, useSubmit } from './useSubmit'
+import styles from '../../shared/forms/Form.module.css'
+import { Field, FormErrors } from '../../shared/forms/FormParts'
+import { AuthCard } from './AuthCard'
+import { text, useSubmit } from '../../shared/forms/useSubmit'
 
 export function ResetPasswordPage() {
   const { uid = '', token = '' } = useParams()

@@ -119,13 +119,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/templates/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The Templates a Tracker can be created from. */
+        get: operations["templates_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trackers/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["trackers_list"];
+        put?: never;
+        post: operations["trackers_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trackers/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["trackers_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Field: {
+            readonly id: number;
+            name: string;
+            type: components["schemas"]["TypeEnum"];
+            choices: string[];
+            position: number;
+        };
         Health: {
             status: components["schemas"]["StatusEnum"];
             database: string;
+        };
+        /**
+         * @description * `positive` - Positive
+         *     * `negative` - Negative
+         *     * `neutral` - Neutral
+         * @enum {string}
+         */
+        KindEnum: "positive" | "negative" | "neutral";
+        Outcome: {
+            readonly id: number;
+            label: string;
+            kind: components["schemas"]["KindEnum"];
+            position: number;
         };
         PasswordResetConfirmRequest: {
             uid: string;
@@ -150,12 +219,56 @@ export interface components {
             password: string;
             time_zone?: string;
         };
+        Stage: {
+            readonly id: number;
+            name: string;
+            position: number;
+        };
         /**
          * @description * `ok` - ok
          *     * `error` - error
          * @enum {string}
          */
         StatusEnum: "ok" | "error";
+        Template: {
+            slug: string;
+            name: string;
+        };
+        Tracker: {
+            readonly id: number;
+            name: string;
+            /** @description Slug of the Template it was made from. */
+            template: string;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        TrackerCreateRequest: {
+            name: string;
+            template: string;
+        };
+        TrackerDetail: {
+            readonly id: number;
+            name: string;
+            /** @description Slug of the Template it was made from. */
+            template: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            readonly stages: components["schemas"]["Stage"][];
+            readonly fields: components["schemas"]["Field"][];
+            readonly outcomes: components["schemas"]["Outcome"][];
+        };
+        /**
+         * @description * `text` - Text
+         *     * `long_text` - Long Text
+         *     * `number` - Number
+         *     * `money` - Money
+         *     * `date` - Date
+         *     * `link` - Link
+         *     * `single_choice` - Single Choice
+         *     * `multiple_choice` - Multiple Choice
+         * @enum {string}
+         */
+        TypeEnum: "text" | "long_text" | "number" | "money" | "date" | "link" | "single_choice" | "multiple_choice";
         User: {
             /** Format: email */
             readonly email: string;
@@ -353,6 +466,91 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    templates_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Template"][];
+                };
+            };
+        };
+    };
+    trackers_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tracker"][];
+                };
+            };
+        };
+    };
+    trackers_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrackerCreateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["TrackerCreateRequest"];
+                "multipart/form-data": components["schemas"]["TrackerCreateRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackerDetail"];
+                };
+            };
+        };
+    };
+    trackers_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this tracker. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackerDetail"];
                 };
             };
         };

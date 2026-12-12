@@ -9,6 +9,8 @@ import { ResetPasswordPage } from '../features/auth/ResetPasswordPage'
 import { SignInPage } from '../features/auth/SignInPage'
 import { SignUpPage } from '../features/auth/SignUpPage'
 import { HealthStatus } from '../features/health/HealthStatus'
+import { BoardPage } from '../features/trackers/BoardPage'
+import { TrackersPage } from '../features/trackers/TrackersPage'
 import styles from './App.module.css'
 
 export function App() {
@@ -17,7 +19,8 @@ export function App() {
       <Routes>
         <Route element={<RequireAuth />}>
           <Route element={<SignedInLayout />}>
-            <Route index element={<HealthStatus />} />
+            <Route index element={<TrackersPage />} />
+            <Route path="trackers/:id" element={<BoardPage />} />
             <Route path="profile" element={<ProfilePage />} />
           </Route>
         </Route>
@@ -56,6 +59,9 @@ function SignedInLayout() {
         </nav>
       </header>
       <Outlet />
+      <footer className={styles.footer}>
+        <HealthStatus />
+      </footer>
     </main>
   )
 }
