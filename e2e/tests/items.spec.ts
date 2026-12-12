@@ -9,7 +9,7 @@ test('add an Item with Field values, see it on the Board, and add a Note', async
   await page.getByRole('button', { name: 'Create Tracker' }).click()
 
   await page.getByLabel('Title').fill('Acme – Backend engineer')
-  await page.getByLabel('Stage').selectOption('Applied')
+  await page.getByLabel('Stage', { exact: true }).selectOption('Applied')
   await page.getByRole('button', { name: 'Add Item' }).click()
 
   await expect(
