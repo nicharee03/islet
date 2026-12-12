@@ -9,6 +9,7 @@ The prototype at [`docs/prototypes/world-performance/index.html`](prototypes/wor
 It draws more than the MVP will usually show:
 
 - 5 Islands with 4, 5, 6, 7 and 8 Zones. Each Zone is an islet, joined to the next by stepping stones.
+- Each Island has its own Island theme (moss garden, neon harbour, meadow farm, blossom village, mushroom hollow), with its own kit of Item tiers and moving parts: windmill sails, boats, a hot-air balloon, hopping critters, petals and fireflies.
 - 150 objects per Island (750 in all), at the Item tier for their Zone, plus a Cluster in every Zone
 - Waterfalls, clouds, petals and bobbing Islands
 - HTML labels over the canvas for every Island, Zone and Cluster, moved every frame
@@ -49,7 +50,8 @@ How the numbers are taken:
 
 | Date | Device | Graphics | Browser | Refresh | Pixel ratio | Avg fps | p95 | Hover p95 | Pass |
 |---|---|---|---|---|---|---|---|---|---|
-| 2026-12-12 | Laptop, i7-13700H (automated check, see below) | Intel Iris Xe (integrated) | Chromium 160 (Playwright) | Above 60 Hz | 1 | 102.6 | 11.8 ms | 8.5 ms | Yes |
+| 2026-12-12 | Laptop, i7-13700H (automated check, one theme) | Intel Iris Xe (integrated) | Chromium 160 (Playwright) | Above 60 Hz | 1 | 102.6 | 11.8 ms | 8.5 ms | Yes |
+| 2026-12-12 | Laptop, i7-13700H (automated check, 5 themes) | Intel Iris Xe (integrated) | Chromium 160 (Playwright) | Above 60 Hz | 1 | 56.5 | 23.3 ms | 20.2 ms | Yes |
 | | Laptop | | Chrome | | | | | | |
 | | Laptop | | Firefox | | | | | | |
 | | Phone | | | | | | | | |
