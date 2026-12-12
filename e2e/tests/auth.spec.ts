@@ -21,10 +21,16 @@ async function signIn(page: Page, email: string, withPassword = password) {
 
 /** Finds the reset link in the email Django printed to the API's console. */
 function resetLinkFor(email: string): string {
-  const logs = execSync('docker compose logs api --no-log-prefix', {
+  const raw = execSync('docker compose logs api --no-log-prefix', {
     cwd: '..',
     encoding: 'utf8',
   })
+  // The email body is quoted-printable: undo soft line breaks and =XX escapes.
+  const logs = raw
+    .replace(/=\r?\n/g, '')
+    .replace(/=([0-9A-F]{2})/g, (_, hex: string) =>
+      String.fromCharCode(parseInt(hex, 16)),
+    )
   const escaped = email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const match = new RegExp(
     `${escaped}\\)[\\s\\S]*?(https?://\\S+/reset-password/\\S+/\\S+)`,
