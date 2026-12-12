@@ -13,6 +13,19 @@
   --color-success: #5fd38a;
   --color-danger: #ff6b6b;
 
+  /* World: the moss garden Island theme (ADR-0006) */
+  --world-sky: #1b2438;
+  --world-grass: #98b85c;
+  --world-grass-dark: #7fa64c;
+  --world-rock: #9a8c86;
+  --world-rock-dark: #7e716e;
+  --world-wood: #8a5e3c;
+  --world-cream: #e6dfcf;
+  --world-roof: #b0663e;
+  --world-water: #7acfc7;
+  --world-glow: #ffc46b;
+  --world-path: #dcd3c0;
+
   /* Typography */
   --font-family-base: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-size-sm: 0.875rem;

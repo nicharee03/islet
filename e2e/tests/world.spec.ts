@@ -1,0 +1,36 @@
+import { expect, test } from '@playwright/test'
+import { signUp, uniqueEmail } from './helpers'
+
+test("open the World and go from a Zone to its Tracker's Board", async ({
+  page,
+}) => {
+  await signUp(page, uniqueEmail())
+  await page.getByLabel('Name').fill('Job Search 2027')
+  await page.getByRole('button', { name: 'Create Tracker' }).click()
+  await expect(
+    page.getByRole('heading', { name: 'Job Search 2027' }),
+  ).toBeVisible()
+
+  await page.getByRole('link', { name: 'World' }).click()
+
+  const island = page.getByRole('group', { name: 'Job Search 2027' })
+  await expect(island.getByRole('button')).toHaveText([
+    'Job Search 2027',
+    'Wishlist',
+    'Applied',
+    'Screening',
+    'Interview',
+    'Final round',
+    'Offer',
+  ])
+  await expect(page.locator('canvas')).toBeVisible()
+
+  await island.getByRole('button', { name: 'Interview' }).click()
+
+  await expect(
+    page.getByRole('list', { name: 'Stages' }).getByRole('heading'),
+  ).toHaveCount(6)
+  await expect(
+    page.getByRole('heading', { name: 'Job Search 2027' }),
+  ).toBeVisible()
+})

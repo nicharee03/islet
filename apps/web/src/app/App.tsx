@@ -15,6 +15,7 @@ import { ItemPage } from '../features/trackers/ItemPage'
 import { SettingsPage } from '../features/trackers/SettingsPage'
 import { TablePage } from '../features/trackers/TablePage'
 import { TrackersPage } from '../features/trackers/TrackersPage'
+import { WorldPage } from '../features/world/WorldPage'
 import styles from './App.module.css'
 
 export function App() {
@@ -28,6 +29,7 @@ export function App() {
             <Route path="trackers/:id/table" element={<TablePage />} />
             <Route path="trackers/:id/settings" element={<SettingsPage />} />
             <Route path="items/:id" element={<ItemPage />} />
+            <Route path="world" element={<WorldPage />} />
             <Route path="upcoming" element={<UpcomingPage />} />
             <Route path="profile" element={<ProfilePage />} />
           </Route>
@@ -60,6 +62,7 @@ function SignedInLayout() {
           <Link to="/">Islet</Link>
         </h1>
         <nav className={styles.nav}>
+          <Link to="/world">World</Link>
           <Link to="/upcoming">Upcoming</Link>
           <Link to="/profile">Profile</Link>
           <button type="button" onClick={signOut}>
