@@ -75,6 +75,9 @@ test('reset a forgotten password', async ({ page }) => {
   await page.getByRole('button', { name: 'Sign out' }).click()
 
   await page.getByRole('link', { name: 'Forgot your password?' }).click()
+  await expect(
+    page.getByRole('heading', { name: 'Reset your password' }),
+  ).toBeVisible()
   await page.getByLabel('Email').fill(email)
   await page.getByRole('button', { name: 'Send reset link' }).click()
   await expect(page.getByRole('status')).toContainText('sent it a link')
