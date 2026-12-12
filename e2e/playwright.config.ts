@@ -3,6 +3,7 @@ import { defineConfig, devices } from '@playwright/test'
 /** Critical journeys only, run against the full stack in Docker Compose. */
 export default defineConfig({
   testDir: './tests',
+  globalSetup: './global-setup.ts',
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: {
