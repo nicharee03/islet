@@ -1,0 +1,3 @@
+# Field values are stored as JSONB on the Item
+
+Each Tracker defines its own typed Fields, so Field definitions live in their own table and each Item stores its values in a single JSONB column keyed by Field ID. The domain layer validates values against the Field definitions. We rejected an entity-attribute-value table (one row per Item per Field) because queries get verbose and type handling gets awkward. We rejected real columns per Field because they would need a schema migration whenever a user adds a Field. PostgreSQL's JSON operators are enough for filtering and sorting at personal-tracker scale.
