@@ -51,7 +51,7 @@ How the numbers are taken:
 | Date | Device | Graphics | Browser | Refresh | Pixel ratio | Avg fps | p95 | Hover p95 | Pass |
 |---|---|---|---|---|---|---|---|---|---|
 | 2026-12-12 | Laptop, i7-13700H (automated check, one theme) | Intel Iris Xe (integrated) | Chromium 160 (Playwright) | Above 60 Hz | 1 | 102.6 | 11.8 ms | 8.5 ms | Yes |
-| 2026-12-12 | Laptop, i7-13700H (automated check, 5 themes) | Intel Iris Xe (integrated) | Chromium 160 (Playwright) | Above 60 Hz | 1 | 56.5 | 23.3 ms | 20.2 ms | Yes |
+| 2026-12-12 | Laptop, i7-13700H (automated check, 5 themes, middle of 3 runs: 75.0, 84.6, 89.5 fps) | Intel Iris Xe (integrated) | Chromium 160 (Playwright) | Above 60 Hz | 1 | 84.6 | 12.4 ms | 9.0 ms | Yes |
 | | Laptop | | Chrome | | | | | | |
 | | Laptop | | Firefox | | | | | | |
 | | Phone | | | | | | | | |
