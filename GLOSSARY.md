@@ -67,7 +67,7 @@ The World's representation of one Tracker.
 _Avoid_: Level, world (for a single island)
 
 **Zone**:
-The area of an Island that represents one Stage. Items in that Stage appear in its Zone.
+The part of an Island that represents one Stage, drawn as its own floating islet. An Island's Zones are joined by stepping stones in Stage order. Items in that Stage appear in its Zone.
 _Avoid_: District, region, area
 
 **Cluster**:
@@ -79,7 +79,7 @@ The Island of an Archived Tracker. It keeps its growth but no longer changes.
 _Avoid_: Dead island, ruin, memorial
 
 **Island theme**:
-The visual style a user chooses for an Island, such as overgrown megacity or neon harbour. It doesn't affect the Island's growth.
+The visual style a user chooses for an Island, such as overgrown megacity or neon harbour. It doesn't affect the Island's growth. It also decides the props on the first, middle and last Zones, by position rather than Stage name, so Stages a user adds or renames still fit.
 _Avoid_: Skin, biome, style
 
 **Item tier**:
