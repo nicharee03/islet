@@ -104,6 +104,10 @@ class Field(models.Model):
     def __str__(self) -> str:
         return self.name
 
+    @property
+    def user_id(self) -> int:
+        return self.tracker.user_id
+
 
 class Outcome(models.Model):
     tracker = models.ForeignKey(Tracker, on_delete=models.CASCADE, related_name="outcomes")

@@ -13,8 +13,11 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.serializers import BaseSerializer
 
-from tracking.models import Item, Note, Stage, Task, Tracker
+from tracking.models import Field, Item, Note, Stage, Task, Tracker
 from tracking.serializers import (
+    FieldCreateSerializer,
+    FieldRenameSerializer,
+    FieldSerializer,
     ItemCloseSerializer,
     ItemMoveSerializer,
     ItemSerializer,
@@ -34,13 +37,16 @@ from tracking.serializers import (
     UpcomingTaskSerializer,
 )
 from tracking.services import (
+    add_field,
     add_stage,
     archive_tracker,
     close_item,
     create_tracker,
+    delete_field,
     delete_stage,
     load_template,
     move_item,
+    rename_field,
     rename_stage,
     reopen_item,
     reorder_stages,
@@ -129,6 +135,17 @@ class TrackerViewSet(
         serializer.is_valid(raise_exception=True)
         stages = _domain(lambda: reorder_stages(tracker, serializer.validated_data["stages"]))
         return Response(StageSerializer(stages, many=True).data)
+
+    @extend_schema(request=FieldCreateSerializer, responses={201: FieldSerializer})
+    @action(detail=True, methods=["post"])
+    def fields(self, request: Request, pk: str) -> Response:
+        """Adds a Field at the end of the Tracker's Fields."""
+        tracker = self._active_tracker()
+        serializer = FieldCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        field = _domain(lambda: add_field(tracker, data["name"], data["type"], data["choices"]))
+        return Response(FieldSerializer(field).data, status=status.HTTP_201_CREATED)
 
     def _active_tracker(self) -> Tracker:
         tracker = self.get_object()
@@ -298,4 +315,31 @@ class StageViewSet(
         if raw and move_to is None:
             raise ValidationError({"move_to": ["Choose another Stage of this Tracker."]})
         _domain(lambda: delete_stage(stage, move_to))
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class FieldViewSet(
+    mixins.UpdateModelMixin, mixins.DestroyModelMixin, viewsets.GenericViewSet[Field]
+):
+    """Rename or delete a Field. Deleting removes its value from every Item."""
+
+    http_method_names = ["patch", "delete"]
+    serializer_class = FieldSerializer
+
+    def get_queryset(self) -> QuerySet[Field]:
+        return Field.objects.filter(
+            tracker__user=self.request.user.pk, tracker__archived_at=None
+        ).select_related("tracker")
+
+    @extend_schema(request=FieldRenameSerializer, responses=FieldSerializer)
+    def partial_update(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        """Renames a Field. Its type and choices can't change."""
+        field = self.get_object()
+        serializer = FieldRenameSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        field = _domain(lambda: rename_field(field, serializer.validated_data["name"]))
+        return Response(FieldSerializer(field).data)
+
+    def destroy(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        delete_field(self.get_object())
         return Response(status=status.HTTP_204_NO_CONTENT)

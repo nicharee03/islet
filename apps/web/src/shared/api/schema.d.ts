@@ -102,6 +102,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fields/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Rename or delete a Field. Deleting removes its value from every Item. */
+        delete: operations["fields_destroy"];
+        options?: never;
+        head?: never;
+        /** @description Renames a Field. Its type and choices can't change. */
+        patch: operations["fields_partial_update"];
+        trace?: never;
+    };
     "/api/health/": {
         parameters: {
             query?: never;
@@ -388,6 +406,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trackers/{id}/fields/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Adds a Field at the end of the Tracker's Fields. */
+        post: operations["trackers_fields_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trackers/{id}/restore/": {
         parameters: {
             query?: never;
@@ -448,6 +483,11 @@ export interface components {
             type: components["schemas"]["TypeEnum"];
             choices: string[];
             position: number;
+        };
+        FieldCreateRequest: {
+            name: string;
+            type: components["schemas"]["TypeEnum"];
+            choices?: string[];
         };
         Health: {
             status: components["schemas"]["StatusEnum"];
@@ -545,6 +585,9 @@ export interface components {
         PasswordResetRequest: {
             /** Format: email */
             email: string;
+        };
+        PatchedFieldRenameRequest: {
+            name?: string;
         };
         /** @description Editing an Item's title and values. Moving it between Stages is a separate action. */
         PatchedItemUpdateRequest: {
@@ -898,6 +941,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["User"];
+                };
+            };
+        };
+    };
+    fields_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this field. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    fields_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this field. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedFieldRenameRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedFieldRenameRequest"];
+                "multipart/form-data": components["schemas"]["PatchedFieldRenameRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Field"];
                 };
             };
         };
@@ -1583,6 +1675,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrackerDetail"];
+                };
+            };
+        };
+    };
+    trackers_fields_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this tracker. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldCreateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["FieldCreateRequest"];
+                "multipart/form-data": components["schemas"]["FieldCreateRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Field"];
                 };
             };
         };

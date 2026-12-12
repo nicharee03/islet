@@ -154,6 +154,57 @@ paths:
               schema:
                 $ref: '#/components/schemas/User'
           description: ''
+  /api/fields/{id}/:
+    patch:
+      operationId: fields_partial_update
+      description: Renames a Field. Its type and choices can't change.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this field.
+        required: true
+      tags:
+      - fields
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedFieldRenameRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedFieldRenameRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedFieldRenameRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Field'
+          description: ''
+    delete:
+      operationId: fields_destroy
+      description: Rename or delete a Field. Deleting removes its value from every
+        Item.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this field.
+        required: true
+      tags:
+      - fields
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/health/:
     get:
       operationId: health_retrieve
@@ -841,6 +892,40 @@ paths:
               schema:
                 $ref: '#/components/schemas/TrackerDetail'
           description: ''
+  /api/trackers/{id}/fields/:
+    post:
+      operationId: trackers_fields_create
+      description: Adds a Field at the end of the Tracker's Fields.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this tracker.
+        required: true
+      tags:
+      - trackers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FieldCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/FieldCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FieldCreateRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Field'
+          description: ''
   /api/trackers/{id}/restore/:
     post:
       operationId: trackers_restore_create
@@ -958,6 +1043,25 @@ components:
       - id
       - name
       - position
+      - type
+    FieldCreateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 50
+        type:
+          $ref: '#/components/schemas/TypeEnum'
+        choices:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 50
+          maxItems: 50
+      required:
+      - name
       - type
     Health:
       type: object
@@ -1213,6 +1317,13 @@ components:
           minLength: 1
       required:
       - email
+    PatchedFieldRenameRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 50
     PatchedItemUpdateRequest:
       type: object
       description: Editing an Item's title and values. Moving it between Stages is

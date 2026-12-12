@@ -1,7 +1,7 @@
 import json
 import math
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
@@ -455,15 +455,18 @@ def rename_stage(stage: Stage, name: str) -> Stage:
     return stage
 
 
-def _set_positions(stages: list[Stage]) -> None:
-    # Two steps, so no two visible Stages ever share a position on the way.
-    offset = MAX_STAGES + len(stages) + 100
-    for i, stage in enumerate(stages):
-        stage.position = offset + i
-    Stage.objects.bulk_update(stages, ["position"])
-    for i, stage in enumerate(stages):
-        stage.position = i
-    Stage.objects.bulk_update(stages, ["position"])
+def _set_positions(rows: Sequence[Stage | Field]) -> None:
+    """Numbers rows 0, 1, 2… in order. Two steps, so no two rows ever share a position."""
+    if not rows:
+        return
+    manager = type(rows[0]).objects
+    offset = len(rows) + 1000
+    for i, row in enumerate(rows):
+        row.position = offset + i
+    manager.bulk_update(rows, ["position"])  # type: ignore[arg-type]
+    for i, row in enumerate(rows):
+        row.position = i
+    manager.bulk_update(rows, ["position"])  # type: ignore[arg-type]
 
 
 @transaction.atomic
@@ -504,3 +507,51 @@ def delete_stage(stage: Stage, move_to: Stage | None) -> None:
     stage.hidden_at = timezone.now()
     stage.save(update_fields=["hidden_at"])
     _set_positions(remaining)
+
+
+def _check_field_name(tracker: Tracker, name: str, field: Field | None = None) -> None:
+    others = tracker.fields.exclude(pk=field.pk) if field else tracker.fields.all()
+    if others.filter(name__iexact=name).exists():
+        raise ValidationError({"name": ["This Tracker already has a Field with that name."]})
+
+
+@transaction.atomic
+def add_field(tracker: Tracker, name: str, field_type: str, choices: list[str]) -> Field:
+    """Adds a Field at the end. Choice Fields need at least one choice; others take none."""
+    Tracker.objects.select_for_update().get(pk=tracker.pk)
+    _check_field_name(tracker, name)
+    if field_type in CHOICE_TYPES:
+        if not choices:
+            raise ValidationError({"choices": ["A choice Field needs at least one choice."]})
+        if len({c.casefold() for c in choices}) != len(choices):
+            raise ValidationError({"choices": ["Each choice must be different."]})
+    elif choices:
+        raise ValidationError({"choices": ["Only choice Fields have choices."]})
+    last = tracker.fields.last()
+    return Field.objects.create(
+        tracker=tracker,
+        name=name,
+        type=field_type,
+        choices=choices,
+        position=last.position + 1 if last else 0,
+    )
+
+
+def rename_field(field: Field, name: str) -> Field:
+    _check_field_name(field.tracker, name, field)
+    field.name = name
+    field.save(update_fields=["name"])
+    return field
+
+
+@transaction.atomic
+def delete_field(field: Field) -> None:
+    """Deletes a Field and removes its value from every Item in the Tracker."""
+    tracker = Tracker.objects.select_for_update().get(pk=field.tracker_id)
+    key = str(field.pk)
+    items = list(Item.objects.select_for_update().filter(tracker=tracker, values__has_key=key))
+    for item in items:
+        del item.values[key]
+    Item.objects.bulk_update(items, ["values"])
+    field.delete()
+    _set_positions(list(tracker.fields.all()))
