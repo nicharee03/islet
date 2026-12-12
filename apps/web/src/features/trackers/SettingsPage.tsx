@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { api, type Schemas } from '../../shared/api/client'
 import form from '../../shared/forms/Form.module.css'
+import { FieldsEditor } from './FieldsEditor'
 import { StagesEditor } from './StagesEditor'
 
 type Loaded = { tracker: Schemas['TrackerDetail']; items: Schemas['Item'][] }
 
-/** A Tracker's settings: its Stages. */
+/** A Tracker's settings: its Stages and Fields. */
 export function SettingsPage() {
   const id = Number(useParams().id)
   const [loaded, setLoaded] = useState<Loaded | 'missing' | null>(null)
@@ -52,6 +53,13 @@ export function SettingsPage() {
         itemCounts={itemCounts}
         onChange={(stages) =>
           setLoaded({ ...loaded, tracker: { ...tracker, stages } })
+        }
+      />
+      <FieldsEditor
+        tracker={tracker.id}
+        fields={tracker.fields}
+        onChange={(fields) =>
+          setLoaded({ ...loaded, tracker: { ...tracker, fields } })
         }
       />
     </section>
