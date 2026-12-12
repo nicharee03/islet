@@ -181,6 +181,11 @@ paths:
       operationId: items_list
       parameters:
       - in: query
+        name: closed
+        schema:
+          type: boolean
+        description: Only closed Items (true) or open ones (false).
+      - in: query
         name: tracker
         schema:
           type: integer
@@ -291,6 +296,41 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/items/{id}/close/:
+    post:
+      operationId: items_close_create
+      description: Closes the Item with one of its Tracker's Outcomes. It keeps its
+        Stage.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this item.
+        required: true
+      tags:
+      - items
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemCloseRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ItemCloseRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ItemCloseRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+          description: ''
   /api/items/{id}/move/:
     post:
       operationId: items_move_create
@@ -317,6 +357,28 @@ paths:
             schema:
               $ref: '#/components/schemas/ItemMoveRequest'
         required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+          description: ''
+  /api/items/{id}/reopen/:
+    post:
+      operationId: items_reopen_create
+      description: Puts a closed Item back on the Board at the Stage it reached.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this item.
+        required: true
+      tags:
+      - items
       security:
       - cookieAuth: []
       responses:
@@ -800,6 +862,15 @@ components:
           type: object
           additionalProperties:
             nullable: true
+        outcome:
+          type: integer
+          readOnly: true
+          nullable: true
+        closed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
         created_at:
           type: string
           format: date-time
@@ -809,11 +880,20 @@ components:
           format: date-time
           readOnly: true
       required:
+      - closed_at
       - created_at
       - id
+      - outcome
       - title
       - tracker
       - updated_at
+    ItemCloseRequest:
+      type: object
+      properties:
+        outcome:
+          type: integer
+      required:
+      - outcome
     ItemMoveRequest:
       type: object
       properties:
@@ -862,6 +942,15 @@ components:
           type: object
           additionalProperties:
             nullable: true
+        outcome:
+          type: integer
+          readOnly: true
+          nullable: true
+        closed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
         created_at:
           type: string
           format: date-time
@@ -871,8 +960,10 @@ components:
           format: date-time
           readOnly: true
       required:
+      - closed_at
       - created_at
       - id
+      - outcome
       - stage
       - title
       - tracker

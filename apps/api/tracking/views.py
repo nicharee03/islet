@@ -14,6 +14,7 @@ from rest_framework.serializers import BaseSerializer
 
 from tracking.models import Item, Note, Task, Tracker
 from tracking.serializers import (
+    ItemCloseSerializer,
     ItemMoveSerializer,
     ItemSerializer,
     ItemUpdateSerializer,
@@ -30,9 +31,11 @@ from tracking.serializers import (
 )
 from tracking.services import (
     archive_tracker,
+    close_item,
     create_tracker,
     load_template,
     move_item,
+    reopen_item,
     restore_tracker,
     template_slugs,
     upcoming_tasks,
@@ -113,7 +116,16 @@ def _filter_by_id(queryset: QuerySet[Any], request: Request, name: str) -> Query
     return queryset.filter(**{f"{name}_id": int(value)})
 
 
-@extend_schema_view(list=extend_schema(parameters=[_id_param("tracker", "Items of the Tracker")]))
+@extend_schema_view(
+    list=extend_schema(
+        parameters=[
+            _id_param("tracker", "Items of the Tracker"),
+            OpenApiParameter(
+                "closed", bool, description="Only closed Items (true) or open ones (false)."
+            ),
+        ]
+    )
+)
 class ItemViewSet(viewsets.ModelViewSet[Item]):
     http_method_names = ["get", "post", "patch", "delete"]
 
@@ -121,6 +133,9 @@ class ItemViewSet(viewsets.ModelViewSet[Item]):
         items = Item.objects.filter(
             tracker__user=self.request.user.pk, tracker__archived_at=None
         ).select_related("tracker")
+        closed = self.request.query_params.get("closed")
+        if closed in ("true", "false"):
+            items = items.filter(closed_at__isnull=closed == "false")
         return _filter_by_id(items, self.request, "tracker")
 
     def get_serializer_class(self) -> type[BaseSerializer[Item]]:
@@ -138,6 +153,25 @@ class ItemViewSet(viewsets.ModelViewSet[Item]):
         except DjangoValidationError as e:
             raise ValidationError(e.message_dict) from e
         return Response(ItemSerializer(item).data)
+
+    @extend_schema(request=ItemCloseSerializer, responses=ItemSerializer)
+    @action(detail=True, methods=["post"])
+    def close(self, request: Request, pk: str) -> Response:
+        """Closes the Item with one of its Tracker's Outcomes. It keeps its Stage."""
+        item = self.get_object()
+        serializer = ItemCloseSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            item = close_item(item, serializer.validated_data["outcome"])
+        except DjangoValidationError as e:
+            raise ValidationError(e.message_dict) from e
+        return Response(ItemSerializer(item).data)
+
+    @extend_schema(request=None, responses=ItemSerializer)
+    @action(detail=True, methods=["post"])
+    def reopen(self, request: Request, pk: str) -> Response:
+        """Puts a closed Item back on the Board at the Stage it reached."""
+        return Response(ItemSerializer(reopen_item(self.get_object())).data)
 
     @extend_schema(responses=StageChangeSerializer(many=True))
     @action(detail=True, methods=["get"], url_path="stage-changes")

@@ -6,6 +6,7 @@ import { Field, FormErrors } from '../../shared/forms/FormParts'
 import { text, useSubmit } from '../../shared/forms/useSubmit'
 import { FieldInput } from './FieldInput'
 import { readValues } from './readValues'
+import { CloseItem } from './CloseItem'
 import { moveItem } from './moveItem'
 import { Notes } from './Notes'
 import { StageHistory } from './StageHistory'
@@ -97,6 +98,7 @@ export function ItemPage() {
         <select
           id="item-stage"
           value={item.stage}
+          disabled={Boolean(item.closed_at)}
           onChange={(e) => move(Number(e.target.value))}
         >
           {tracker.stages.map((s) => (
@@ -111,6 +113,13 @@ export function ItemPage() {
           </p>
         )}
       </div>
+      <CloseItem
+        item={item}
+        outcomes={tracker.outcomes}
+        onChange={(changed) =>
+          setLoaded({ ...loaded, item: { ...item, ...changed } })
+        }
+      />
       <form key={saves} className={styles.form} onSubmit={onSubmit} noValidate>
         <FormErrors errors={errors.form ?? errors.values} />
         <Field

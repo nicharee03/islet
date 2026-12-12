@@ -151,6 +151,23 @@ export interface paths {
         patch: operations["items_partial_update"];
         trace?: never;
     };
+    "/api/items/{id}/close/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Closes the Item with one of its Tracker's Outcomes. It keeps its Stage. */
+        post: operations["items_close_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/items/{id}/move/": {
         parameters: {
             query?: never;
@@ -162,6 +179,23 @@ export interface paths {
         put?: never;
         /** @description Moves the Item to another Stage of its Tracker, recording a Stage change. */
         post: operations["items_move_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/items/{id}/reopen/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Puts a closed Item back on the Board at the Stage it reached. */
+        post: operations["items_reopen_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -376,10 +410,16 @@ export interface components {
             values?: {
                 [key: string]: unknown;
             };
+            readonly outcome: number | null;
+            /** Format: date-time */
+            readonly closed_at: string | null;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
+        };
+        ItemCloseRequest: {
+            outcome: number;
         };
         ItemMoveRequest: {
             stage: number;
@@ -402,6 +442,9 @@ export interface components {
             values?: {
                 [key: string]: unknown;
             };
+            readonly outcome: number | null;
+            /** Format: date-time */
+            readonly closed_at: string | null;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -826,6 +869,8 @@ export interface operations {
     items_list: {
         parameters: {
             query?: {
+                /** @description Only closed Items (true) or open ones (false). */
+                closed?: boolean;
                 /** @description Only the Items of the Tracker with this ID. */
                 tracker?: number;
             };
@@ -941,6 +986,34 @@ export interface operations {
             };
         };
     };
+    items_close_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this item. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemCloseRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ItemCloseRequest"];
+                "multipart/form-data": components["schemas"]["ItemCloseRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Item"];
+                };
+            };
+        };
+    };
     items_move_create: {
         parameters: {
             query?: never;
@@ -958,6 +1031,28 @@ export interface operations {
                 "multipart/form-data": components["schemas"]["ItemMoveRequest"];
             };
         };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Item"];
+                };
+            };
+        };
+    };
+    items_reopen_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this item. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {
