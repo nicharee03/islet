@@ -4,10 +4,12 @@ import { api, type Schemas } from '../../shared/api/client'
 import styles from '../../shared/forms/Form.module.css'
 import { Field, FormErrors } from '../../shared/forms/FormParts'
 import { text, useSubmit } from '../../shared/forms/useSubmit'
+import { ArchivedTrackers } from './ArchivedTrackers'
 import list from './TrackersPage.module.css'
 
 type Loaded = {
   trackers: Schemas['Tracker'][]
+  archived: Schemas['Tracker'][]
   templates: Schemas['Template'][]
 }
 
@@ -17,10 +19,18 @@ export function TrackersPage() {
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([api.GET('/api/trackers/'), api.GET('/api/templates/')])
-      .then(([trackers, templates]) =>
-        trackers.data && templates.data
-          ? { trackers: trackers.data, templates: templates.data }
+    Promise.all([
+      api.GET('/api/trackers/'),
+      api.GET('/api/trackers/', { params: { query: { archived: true } } }),
+      api.GET('/api/templates/'),
+    ])
+      .then(([trackers, archived, templates]) =>
+        trackers.data && archived.data && templates.data
+          ? {
+              trackers: trackers.data,
+              archived: archived.data,
+              templates: templates.data,
+            }
           : 'error',
       )
       .catch(() => 'error' as const)
@@ -77,6 +87,25 @@ export function TrackersPage() {
           Create Tracker
         </button>
       </form>
+
+      <ArchivedTrackers
+        trackers={loaded.archived}
+        onRestored={(tracker) =>
+          setLoaded({
+            ...loaded,
+            trackers: [...loaded.trackers, tracker].sort((a, b) =>
+              a.created_at.localeCompare(b.created_at),
+            ),
+            archived: loaded.archived.filter((t) => t.id !== tracker.id),
+          })
+        }
+        onDeleted={(id) =>
+          setLoaded({
+            ...loaded,
+            archived: loaded.archived.filter((t) => t.id !== id),
+          })
+        }
+      />
     </section>
   )
 }

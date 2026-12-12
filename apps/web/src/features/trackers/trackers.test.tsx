@@ -37,6 +37,7 @@ describe('Trackers', () => {
     const sent = stubApi({
       'GET /api/accounts/me/': me,
       'GET /api/trackers/': { status: 200, body: [] },
+      'GET /api/trackers/?archived=true': { status: 200, body: [] },
       'GET /api/templates/': templates,
       'POST /api/trackers/': { status: 201, body: tracker },
       'GET /api/trackers/7/': { status: 200, body: tracker },
@@ -70,6 +71,7 @@ describe('Trackers', () => {
     stubApi({
       'GET /api/accounts/me/': me,
       'GET /api/trackers/': { status: 200, body: [tracker] },
+      'GET /api/trackers/?archived=true': { status: 200, body: [] },
       'GET /api/templates/': templates,
     })
     renderAt('/')

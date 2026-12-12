@@ -226,6 +226,39 @@ export interface paths {
         get: operations["trackers_retrieve"];
         put?: never;
         post?: never;
+        /** @description Permanently deletes a Tracker and all of its data. */
+        delete: operations["trackers_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trackers/{id}/archive/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["trackers_archive_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trackers/{id}/restore/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["trackers_restore_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -374,6 +407,8 @@ export interface components {
             template: string;
             /** Format: date-time */
             readonly created_at: string;
+            /** Format: date-time */
+            archived_at?: string | null;
         };
         TrackerCreateRequest: {
             name: string;
@@ -386,6 +421,8 @@ export interface components {
             template: string;
             /** Format: date-time */
             readonly created_at: string;
+            /** Format: date-time */
+            archived_at?: string | null;
             readonly stages: components["schemas"]["Stage"][];
             readonly fields: components["schemas"]["Field"][];
             readonly outcomes: components["schemas"]["Outcome"][];
@@ -860,7 +897,10 @@ export interface operations {
     };
     trackers_list: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description List Archived Trackers instead of active ones. */
+                archived?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -903,6 +943,71 @@ export interface operations {
         };
     };
     trackers_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this tracker. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackerDetail"];
+                };
+            };
+        };
+    };
+    trackers_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this tracker. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    trackers_archive_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this tracker. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackerDetail"];
+                };
+            };
+        };
+    };
+    trackers_restore_create: {
         parameters: {
             query?: never;
             header?: never;
