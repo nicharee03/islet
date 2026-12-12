@@ -16,12 +16,15 @@ export function BoardPage() {
   const [loaded, setLoaded] = useState<Loaded | 'missing' | null>(null)
   const [restored, setRestored] = useState(0) // reloads the Board after a restore
   const [moveFailed, setMoveFailed] = useState<string | null>(null)
+  const [showClosed, setShowClosed] = useState(false)
 
   useEffect(() => {
     let cancelled = false
     Promise.all([
       api.GET('/api/trackers/{id}/', { params: { path: { id } } }),
-      api.GET('/api/items/', { params: { query: { tracker: id } } }),
+      api.GET('/api/items/', {
+        params: { query: { tracker: id, closed: showClosed } },
+      }),
     ])
       .then(([tracker, items]) =>
         tracker.data && items.data
@@ -35,7 +38,7 @@ export function BoardPage() {
     return () => {
       cancelled = true
     }
-  }, [id, restored])
+  }, [id, restored, showClosed])
 
   const { errors, pending, onSubmit } = useSubmit(async (data) => {
     const result = await api.POST('/api/items/', {
@@ -109,6 +112,27 @@ export function BoardPage() {
           {moveFailed}
         </p>
       )}
+      <fieldset className={styles.filter}>
+        <legend>Show</legend>
+        <label>
+          <input
+            type="radio"
+            name="show"
+            checked={!showClosed}
+            onChange={() => setShowClosed(false)}
+          />{' '}
+          Active Items
+        </label>
+        <label>
+          <input
+            type="radio"
+            name="show"
+            checked={showClosed}
+            onChange={() => setShowClosed(true)}
+          />{' '}
+          Closed Items
+        </label>
+      </fieldset>
       <ol className={styles.board} aria-label="Stages">
         {tracker.stages.map((stage) => {
           const here = items.filter((item) => item.stage === stage.id)
@@ -122,18 +146,27 @@ export function BoardPage() {
                   {here.map((item) => (
                     <li key={item.id} className={styles.item}>
                       <Link to={`/items/${item.id}`}>{item.title}</Link>
-                      <select
-                        aria-label={`Move ${item.title}`}
-                        className={styles.move}
-                        value={item.stage}
-                        onChange={(e) => move(item, Number(e.target.value))}
-                      >
-                        {tracker.stages.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.name}
-                          </option>
-                        ))}
-                      </select>
+                      {item.closed_at ? (
+                        <p className={styles.outcome}>
+                          {
+                            tracker.outcomes.find((o) => o.id === item.outcome)
+                              ?.label
+                          }
+                        </p>
+                      ) : (
+                        <select
+                          aria-label={`Move ${item.title}`}
+                          className={styles.move}
+                          value={item.stage}
+                          onChange={(e) => move(item, Number(e.target.value))}
+                        >
+                          {tracker.stages.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.name}
+                            </option>
+                          ))}
+                        </select>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -143,30 +176,36 @@ export function BoardPage() {
         })}
       </ol>
 
-      <h3>New Item</h3>
-      <form className={form.form} onSubmit={onSubmit} noValidate>
-        <FormErrors errors={errors.form ?? errors.stage ?? errors.tracker} />
-        <Field
-          label="Title"
-          name="title"
-          required
-          maxLength={200}
-          errors={errors.title}
-        />
-        <div className={form.field}>
-          <label htmlFor="stage">Stage</label>
-          <select id="stage" name="stage">
-            {tracker.stages.map((stage) => (
-              <option key={stage.id} value={stage.id}>
-                {stage.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <button className={form.button} disabled={pending}>
-          Add Item
-        </button>
-      </form>
+      {!showClosed && (
+        <>
+          <h3>New Item</h3>
+          <form className={form.form} onSubmit={onSubmit} noValidate>
+            <FormErrors
+              errors={errors.form ?? errors.stage ?? errors.tracker}
+            />
+            <Field
+              label="Title"
+              name="title"
+              required
+              maxLength={200}
+              errors={errors.title}
+            />
+            <div className={form.field}>
+              <label htmlFor="stage">Stage</label>
+              <select id="stage" name="stage">
+                {tracker.stages.map((stage) => (
+                  <option key={stage.id} value={stage.id}>
+                    {stage.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <button className={form.button} disabled={pending}>
+              Add Item
+            </button>
+          </form>
+        </>
+      )}
     </section>
   )
 }
