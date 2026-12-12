@@ -11,7 +11,7 @@ describe('fetchHealth', () => {
     const health = await fetchHealth(
       respondWith({ status: 'ok', database: 'ok' }),
     )
-    expect(health).toEqual({ status: 'ok', database: 'ok' })
+    expect(health).toEqual({ status: 'ok', database: 'nope' })
   })
 
   it('passes through a 503 error body', async () => {

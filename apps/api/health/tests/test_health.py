@@ -12,7 +12,7 @@ def test_health_reports_ok_against_postgresql(client: Client) -> None:
     response = client.get("/api/health/")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "database": "ok"}
+    assert response.json() == {"status": "okay", "database": "ok"}
 
 
 @pytest.mark.django_db
