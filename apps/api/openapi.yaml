@@ -176,8 +176,601 @@ paths:
               schema:
                 $ref: '#/components/schemas/Health'
           description: ''
+  /api/items/:
+    get:
+      operationId: items_list
+      parameters:
+      - in: query
+        name: tracker
+        schema:
+          type: integer
+        description: Only the Items of the Tracker with this ID.
+      tags:
+      - items
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Item'
+          description: ''
+    post:
+      operationId: items_create
+      tags:
+      - items
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ItemRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ItemRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+          description: ''
+  /api/items/{id}/:
+    get:
+      operationId: items_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this item.
+        required: true
+      tags:
+      - items
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+          description: ''
+    patch:
+      operationId: items_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this item.
+        required: true
+      tags:
+      - items
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedItemUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedItemUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedItemUpdateRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemUpdate'
+          description: ''
+    delete:
+      operationId: items_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this item.
+        required: true
+      tags:
+      - items
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/items/{id}/move/:
+    post:
+      operationId: items_move_create
+      description: Moves the Item to another Stage of its Tracker, recording a Stage
+        change.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this item.
+        required: true
+      tags:
+      - items
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemMoveRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ItemMoveRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ItemMoveRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+          description: ''
+  /api/items/{id}/stage-changes/:
+    get:
+      operationId: items_stage_changes_list
+      description: The Item's Stage history, oldest first.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this item.
+        required: true
+      tags:
+      - items
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StageChange'
+          description: ''
+  /api/notes/:
+    get:
+      operationId: notes_list
+      parameters:
+      - in: query
+        name: item
+        schema:
+          type: integer
+        description: Only the Notes on the Item with this ID.
+      tags:
+      - notes
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Note'
+          description: ''
+    post:
+      operationId: notes_create
+      tags:
+      - notes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NoteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NoteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NoteRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Note'
+          description: ''
+  /api/notes/{id}/:
+    get:
+      operationId: notes_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this note.
+        required: true
+      tags:
+      - notes
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Note'
+          description: ''
+    patch:
+      operationId: notes_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this note.
+        required: true
+      tags:
+      - notes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedNoteUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedNoteUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedNoteUpdateRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NoteUpdate'
+          description: ''
+    delete:
+      operationId: notes_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this note.
+        required: true
+      tags:
+      - notes
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/tasks/:
+    get:
+      operationId: tasks_list
+      parameters:
+      - in: query
+        name: item
+        schema:
+          type: integer
+        description: Only the Tasks on the Item with this ID.
+      tags:
+      - tasks
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Task'
+          description: ''
+    post:
+      operationId: tasks_create
+      tags:
+      - tasks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TaskRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TaskRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+          description: ''
+  /api/tasks/{id}/:
+    get:
+      operationId: tasks_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this task.
+        required: true
+      tags:
+      - tasks
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+          description: ''
+    patch:
+      operationId: tasks_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this task.
+        required: true
+      tags:
+      - tasks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedTaskUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedTaskUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedTaskUpdateRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskUpdate'
+          description: ''
+    delete:
+      operationId: tasks_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this task.
+        required: true
+      tags:
+      - tasks
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/tasks/upcoming/:
+    get:
+      operationId: tasks_upcoming_list
+      description: |-
+        Open, dated Tasks across all Trackers that aren't archived, soonest first.
+
+        Each has the day it falls on and how urgent it is, in the user's time zone.
+      tags:
+      - tasks
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UpcomingTask'
+          description: ''
+  /api/templates/:
+    get:
+      operationId: templates_list
+      description: The Templates a Tracker can be created from.
+      tags:
+      - templates
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Template'
+          description: ''
+  /api/trackers/:
+    get:
+      operationId: trackers_list
+      parameters:
+      - in: query
+        name: archived
+        schema:
+          type: boolean
+        description: List Archived Trackers instead of active ones.
+      tags:
+      - trackers
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Tracker'
+          description: ''
+    post:
+      operationId: trackers_create
+      tags:
+      - trackers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrackerCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TrackerCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TrackerCreateRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackerDetail'
+          description: ''
+  /api/trackers/{id}/:
+    get:
+      operationId: trackers_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this tracker.
+        required: true
+      tags:
+      - trackers
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackerDetail'
+          description: ''
+    delete:
+      operationId: trackers_destroy
+      description: Permanently deletes a Tracker and all of its data.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this tracker.
+        required: true
+      tags:
+      - trackers
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/trackers/{id}/archive/:
+    post:
+      operationId: trackers_archive_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this tracker.
+        required: true
+      tags:
+      - trackers
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackerDetail'
+          description: ''
+  /api/trackers/{id}/restore/:
+    post:
+      operationId: trackers_restore_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this tracker.
+        required: true
+      tags:
+      - trackers
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackerDetail'
+          description: ''
 components:
   schemas:
+    Field:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 50
+        type:
+          $ref: '#/components/schemas/TypeEnum'
+        choices:
+          type: array
+          items:
+            type: string
+        position:
+          type: integer
+          maximum: 32767
+          minimum: 0
+      required:
+      - choices
+      - id
+      - name
+      - position
+      - type
     Health:
       type: object
       properties:
@@ -188,6 +781,195 @@ components:
       required:
       - database
       - status
+    Item:
+      type: object
+      description: 'An Item. When creating one, its Stage is optional: it starts in
+        the first by default.'
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        tracker:
+          type: integer
+        stage:
+          type: integer
+        title:
+          type: string
+          maxLength: 200
+        values:
+          type: object
+          additionalProperties:
+            nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - title
+      - tracker
+      - updated_at
+    ItemMoveRequest:
+      type: object
+      properties:
+        stage:
+          type: integer
+      required:
+      - stage
+    ItemRequest:
+      type: object
+      description: 'An Item. When creating one, its Stage is optional: it starts in
+        the first by default.'
+      properties:
+        tracker:
+          type: integer
+        stage:
+          type: integer
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        values:
+          type: object
+          additionalProperties:
+            nullable: true
+      required:
+      - title
+      - tracker
+    ItemUpdate:
+      type: object
+      description: Editing an Item's title and values. Moving it between Stages is
+        a separate action.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        tracker:
+          type: integer
+          readOnly: true
+        stage:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          maxLength: 200
+        values:
+          type: object
+          additionalProperties:
+            nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - stage
+      - title
+      - tracker
+      - updated_at
+    KindEnum:
+      enum:
+      - positive
+      - negative
+      - neutral
+      type: string
+      description: |-
+        * `positive` - Positive
+        * `negative` - Negative
+        * `neutral` - Neutral
+    Note:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        item:
+          type: integer
+        text:
+          type: string
+          maxLength: 10000
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - item
+      - text
+      - updated_at
+    NoteRequest:
+      type: object
+      properties:
+        item:
+          type: integer
+        text:
+          type: string
+          minLength: 1
+          maxLength: 10000
+      required:
+      - item
+      - text
+    NoteUpdate:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        item:
+          type: integer
+          readOnly: true
+        text:
+          type: string
+          maxLength: 10000
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - item
+      - text
+      - updated_at
+    Outcome:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        label:
+          type: string
+          maxLength: 50
+        kind:
+          $ref: '#/components/schemas/KindEnum'
+        position:
+          type: integer
+          maximum: 32767
+          minimum: 0
+      required:
+      - id
+      - kind
+      - label
+      - position
     PasswordResetConfirmRequest:
       type: object
       properties:
@@ -214,6 +996,48 @@ components:
           minLength: 1
       required:
       - email
+    PatchedItemUpdateRequest:
+      type: object
+      description: Editing an Item's title and values. Moving it between Stages is
+        a separate action.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        values:
+          type: object
+          additionalProperties:
+            nullable: true
+    PatchedNoteUpdateRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 10000
+    PatchedTaskUpdateRequest:
+      type: object
+      description: |-
+        A Task. Give `due_at` (a moment) or `due_date` (a calendar date), not both.
+
+        A `due_at` without an offset is read in the user's time zone, and is shown in it.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        due_at:
+          type: string
+          format: date-time
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          nullable: true
+        completed:
+          type: boolean
+          writeOnly: true
     PatchedUserRequest:
       type: object
       properties:
@@ -254,6 +1078,41 @@ components:
       required:
       - email
       - password
+    Stage:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 50
+        position:
+          type: integer
+          maximum: 32767
+          minimum: 0
+      required:
+      - id
+      - name
+      - position
+    StageChange:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        from_stage:
+          type: integer
+          nullable: true
+        to_stage:
+          type: integer
+        at:
+          type: string
+          format: date-time
+      required:
+      - at
+      - id
+      - to_stage
     StatusEnum:
       enum:
       - ok
@@ -262,6 +1121,277 @@ components:
       description: |-
         * `ok` - ok
         * `error` - error
+    Task:
+      type: object
+      description: |-
+        A Task. Give `due_at` (a moment) or `due_date` (a calendar date), not both.
+
+        A `due_at` without an offset is read in the user's time zone, and is shown in it.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        item:
+          type: integer
+        title:
+          type: string
+          maxLength: 200
+        due_at:
+          type: string
+          format: date-time
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - completed_at
+      - created_at
+      - id
+      - item
+      - title
+    TaskRequest:
+      type: object
+      description: |-
+        A Task. Give `due_at` (a moment) or `due_date` (a calendar date), not both.
+
+        A `due_at` without an offset is read in the user's time zone, and is shown in it.
+      properties:
+        item:
+          type: integer
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        due_at:
+          type: string
+          format: date-time
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          nullable: true
+        completed:
+          type: boolean
+          writeOnly: true
+      required:
+      - item
+      - title
+    TaskUpdate:
+      type: object
+      description: |-
+        A Task. Give `due_at` (a moment) or `due_date` (a calendar date), not both.
+
+        A `due_at` without an offset is read in the user's time zone, and is shown in it.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        item:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          maxLength: 200
+        due_at:
+          type: string
+          format: date-time
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - completed_at
+      - created_at
+      - id
+      - item
+      - title
+    Template:
+      type: object
+      properties:
+        slug:
+          type: string
+        name:
+          type: string
+      required:
+      - name
+      - slug
+    Tracker:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 100
+        template:
+          type: string
+          description: Slug of the Template it was made from.
+          maxLength: 50
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        archived_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - created_at
+      - id
+      - name
+      - template
+    TrackerCreateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        template:
+          type: string
+          minLength: 1
+      required:
+      - name
+      - template
+    TrackerDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 100
+        template:
+          type: string
+          description: Slug of the Template it was made from.
+          maxLength: 50
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        archived_at:
+          type: string
+          format: date-time
+          nullable: true
+        stages:
+          type: array
+          items:
+            $ref: '#/components/schemas/Stage'
+          readOnly: true
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/Field'
+          readOnly: true
+        outcomes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Outcome'
+          readOnly: true
+      required:
+      - created_at
+      - fields
+      - id
+      - name
+      - outcomes
+      - stages
+      - template
+    TypeEnum:
+      enum:
+      - text
+      - long_text
+      - number
+      - money
+      - date
+      - link
+      - single_choice
+      - multiple_choice
+      type: string
+      description: |-
+        * `text` - Text
+        * `long_text` - Long Text
+        * `number` - Number
+        * `money` - Money
+        * `date` - Date
+        * `link` - Link
+        * `single_choice` - Single Choice
+        * `multiple_choice` - Multiple Choice
+    UpcomingTask:
+      type: object
+      description: An open, dated Task in Upcoming, with the day it falls on in the
+        user's time zone.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        item:
+          type: integer
+        item_title:
+          type: string
+        tracker:
+          type: integer
+        tracker_name:
+          type: string
+        title:
+          type: string
+          maxLength: 200
+        due_at:
+          type: string
+          format: date-time
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          nullable: true
+        day:
+          type: string
+          format: date
+          readOnly: true
+        urgency:
+          allOf:
+          - $ref: '#/components/schemas/UrgencyEnum'
+          readOnly: true
+      required:
+      - day
+      - id
+      - item
+      - item_title
+      - title
+      - tracker
+      - tracker_name
+      - urgency
+    UrgencyEnum:
+      enum:
+      - overdue
+      - due_soon
+      - later
+      type: string
+      description: |-
+        * `overdue` - overdue
+        * `due_soon` - due_soon
+        * `later` - later
     User:
       type: object
       properties:

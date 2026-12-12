@@ -1,0 +1,405 @@
+import json
+import math
+import re
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from decimal import Decimal, InvalidOperation
+from enum import StrEnum
+from pathlib import Path
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from django.core.exceptions import ValidationError
+from django.core.validators import URLValidator
+from django.db import transaction
+from django.utils import timezone
+
+from accounts.models import User
+from tracking.models import (
+    CHOICE_TYPES,
+    MAX_STAGES,
+    Field,
+    FieldType,
+    Item,
+    Outcome,
+    OutcomeKind,
+    Stage,
+    StageChange,
+    Task,
+    Tracker,
+)
+
+TEMPLATE_DIR = Path(__file__).parent / "template_files"
+
+
+class TemplateError(Exception):
+    """A Template file is missing or malformed."""
+
+
+@dataclass(frozen=True)
+class TemplateField:
+    name: str
+    type: FieldType
+    choices: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class TemplateOutcome:
+    label: str
+    kind: OutcomeKind
+
+
+@dataclass(frozen=True)
+class Template:
+    slug: str
+    name: str
+    stages: tuple[str, ...]
+    fields: tuple[TemplateField, ...]
+    outcomes: tuple[TemplateOutcome, ...]
+    default_tasks: tuple[dict[str, str], ...]
+
+
+def template_slugs() -> list[str]:
+    return sorted(path.stem for path in TEMPLATE_DIR.glob("*.json"))
+
+
+def load_template(slug: str) -> Template:
+    # Checked against the files that exist, so a slug can never reach outside the folder.
+    if slug not in template_slugs():
+        raise TemplateError(f"There is no Template called {slug!r}.")
+    try:
+        data = json.loads((TEMPLATE_DIR / f"{slug}.json").read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        raise TemplateError(f"Template {slug!r} is not valid JSON: {e}") from e
+    return parse_template(slug, data)
+
+
+def parse_template(slug: str, data: Any) -> Template:
+    """Validates a Template's data, saying exactly what is wrong if it is malformed."""
+
+    def fail(message: str) -> TemplateError:
+        return TemplateError(f"Template {slug!r}: {message}")
+
+    def obj(
+        value: Any, where: str, required: set[str], optional: frozenset[str] = frozenset()
+    ) -> dict[str, Any]:
+        if not isinstance(value, dict):
+            raise fail(f"{where} must be an object.")
+        if missing := required - value.keys():
+            raise fail(f"{where} is missing {', '.join(sorted(missing))}.")
+        if unknown := value.keys() - required - optional:
+            raise fail(f"{where} has unknown keys: {', '.join(sorted(unknown))}.")
+        return value
+
+    def text(value: Any, where: str) -> str:
+        if not isinstance(value, str) or not value.strip():
+            raise fail(f"{where} must be a non-empty string.")
+        return value
+
+    def unique_texts(values: Any, where: str) -> tuple[str, ...]:
+        if not isinstance(values, list):
+            raise fail(f"{where} must be a list.")
+        items = tuple(text(v, f"{where}[{i}]") for i, v in enumerate(values))
+        if len(set(items)) != len(items):
+            raise fail(f"{where} has duplicates.")
+        return items
+
+    def items(value: Any, where: str) -> list[Any]:
+        if not isinstance(value, list):
+            raise fail(f"{where} must be a list.")
+        return value
+
+    data = obj(data, "The Template", {"name", "stages", "fields", "outcomes", "default_tasks"})
+
+    stages = unique_texts(data["stages"], "stages")
+    if not 1 <= len(stages) <= MAX_STAGES:
+        raise fail(f"stages must have between 1 and {MAX_STAGES} entries, not {len(stages)}.")
+
+    fields = []
+    for i, raw in enumerate(items(data["fields"], "fields")):
+        where = f"fields[{i}]"
+        field = obj(raw, where, {"name", "type"}, frozenset({"choices"}))
+        if field["type"] not in FieldType.values:
+            raise fail(f"{where} has unknown type {field['type']!r}.")
+        field_type = FieldType(field["type"])
+        if field_type in CHOICE_TYPES:
+            choices = unique_texts(field.get("choices"), f"{where}.choices")
+            if not choices:
+                raise fail(f"{where}.choices must not be empty.")
+        elif "choices" in field:
+            raise fail(f"{where} has choices, but only choice Fields can.")
+        else:
+            choices = ()
+        fields.append(TemplateField(text(field["name"], f"{where}.name"), field_type, choices))
+    if len({f.name for f in fields}) != len(fields):
+        raise fail("fields has duplicate names.")
+
+    outcomes = []
+    for i, raw in enumerate(items(data["outcomes"], "outcomes")):
+        where = f"outcomes[{i}]"
+        outcome = obj(raw, where, {"label", "kind"})
+        if outcome["kind"] not in OutcomeKind.values:
+            raise fail(f"{where} has unknown kind {outcome['kind']!r}.")
+        outcomes.append(
+            TemplateOutcome(text(outcome["label"], f"{where}.label"), OutcomeKind(outcome["kind"]))
+        )
+    if not outcomes:
+        raise fail("outcomes must not be empty.")
+
+    default_tasks = tuple(
+        {"title": text(obj(raw, f"default_tasks[{i}]", {"title"})["title"], f"default_tasks[{i}]")}
+        for i, raw in enumerate(items(data["default_tasks"], "default_tasks"))
+    )
+
+    return Template(
+        slug=slug,
+        name=text(data["name"], "name"),
+        stages=stages,
+        fields=tuple(fields),
+        outcomes=tuple(outcomes),
+        default_tasks=default_tasks,
+    )
+
+
+@transaction.atomic
+def create_tracker(user: User, name: str, template_slug: str) -> Tracker:
+    """Creates a Tracker with its own copy of a Template's Stages, Fields and Outcomes."""
+    template = load_template(template_slug)
+    tracker = Tracker.objects.create(
+        user=user, name=name, template=template.slug, default_tasks=list(template.default_tasks)
+    )
+    Stage.objects.bulk_create(
+        Stage(tracker=tracker, name=stage, position=i) for i, stage in enumerate(template.stages)
+    )
+    Field.objects.bulk_create(
+        Field(tracker=tracker, name=f.name, type=f.type, choices=list(f.choices), position=i)
+        for i, f in enumerate(template.fields)
+    )
+    Outcome.objects.bulk_create(
+        Outcome(tracker=tracker, label=o.label, kind=o.kind, position=i)
+        for i, o in enumerate(template.outcomes)
+    )
+    return tracker
+
+
+TEXT_MAX = 200
+LONG_TEXT_MAX = 10_000
+LINK_MAX = 2_000
+MONEY_MAX_DIGITS = 15
+_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+_CURRENCY = re.compile(r"[A-Z]{3}")
+_url = URLValidator(schemes=["http", "https"])
+
+
+def _field_value(field: Field, value: Any) -> Any:
+    """Checks one value against its Field's type. Returns it cleaned, or None if empty."""
+    match field.type:
+        case FieldType.TEXT | FieldType.LONG_TEXT:
+            limit = TEXT_MAX if field.type == FieldType.TEXT else LONG_TEXT_MAX
+            if not isinstance(value, str):
+                raise ValidationError("Must be text.")
+            value = value.strip()
+            if len(value) > limit:
+                raise ValidationError(f"Must be at most {limit} characters.")
+            return value or None
+        case FieldType.NUMBER:
+            if isinstance(value, bool) or not isinstance(value, int | float):
+                raise ValidationError("Must be a number.")
+            if not math.isfinite(value):
+                raise ValidationError("Must be a finite number.")
+            return value
+        case FieldType.MONEY:
+            if not isinstance(value, dict) or value.keys() != {"amount", "currency"}:
+                raise ValidationError("Must have an amount and a currency.")
+            amount, currency = value["amount"], value["currency"]
+            # A string, so no precision is lost on the way in.
+            if not isinstance(amount, str):
+                raise ValidationError('The amount must be a decimal string, such as "85000.00".')
+            try:
+                number = Decimal(amount.strip())
+            except InvalidOperation:
+                raise ValidationError("The amount must be a decimal number.") from None
+            if not number.is_finite() or number < 0:
+                raise ValidationError("The amount must be zero or more.")
+            sign, digits, exponent = number.as_tuple()
+            if isinstance(exponent, int) and exponent < -2:
+                raise ValidationError("The amount can have at most 2 decimal places.")
+            if len(digits) > MONEY_MAX_DIGITS:
+                raise ValidationError(f"The amount can have at most {MONEY_MAX_DIGITS} digits.")
+            if not isinstance(currency, str) or not _CURRENCY.fullmatch(currency):
+                raise ValidationError("The currency must be a 3-letter code, such as GBP.")
+            return {"amount": str(number), "currency": currency}
+        case FieldType.DATE:
+            if not isinstance(value, str) or not _DATE.fullmatch(value):
+                raise ValidationError("Must be a date as YYYY-MM-DD.")
+            try:
+                date.fromisoformat(value)
+            except ValueError:
+                raise ValidationError("Must be a real date.") from None
+            return value
+        case FieldType.LINK:
+            if not isinstance(value, str):
+                raise ValidationError("Must be a link.")
+            value = value.strip()
+            if len(value) > LINK_MAX:
+                raise ValidationError(f"Must be at most {LINK_MAX} characters.")
+            if not value:
+                return None
+            try:
+                _url(value)
+            except ValidationError:
+                raise ValidationError(
+                    "Must be a web link starting with http:// or https://."
+                ) from None
+            return value
+        case FieldType.SINGLE_CHOICE:
+            if value not in field.choices:
+                raise ValidationError(f"Must be one of: {', '.join(field.choices)}.")
+            return value
+        case FieldType.MULTIPLE_CHOICE:
+            if not isinstance(value, list) or any(v not in field.choices for v in value):
+                raise ValidationError(f"Must be a list of: {', '.join(field.choices)}.")
+            if len(set(value)) != len(value):
+                raise ValidationError("Must not repeat a choice.")
+            return value or None
+    raise AssertionError(f"Unhandled Field type {field.type!r}")
+
+
+def clean_values(fields: Iterable[Field], values: dict[str, Any]) -> dict[str, Any]:
+    """Checks Field values, keyed by Field ID, against a Tracker's Fields.
+
+    Empty values (null, blank text, an empty list) are dropped. Raises ValidationError
+    with messages keyed by Field ID.
+    """
+    by_id = {str(f.pk): f for f in fields}
+    cleaned: dict[str, Any] = {}
+    errors: dict[str, list[str]] = {}
+    for key, value in values.items():
+        if key not in by_id:
+            errors[key] = ["There is no such Field on this Tracker."]
+            continue
+        if value is None:
+            continue
+        try:
+            value = _field_value(by_id[key], value)
+        except ValidationError as e:
+            errors[key] = e.messages
+            continue
+        if value is not None:
+            cleaned[key] = value
+    if errors:
+        raise ValidationError(errors)
+    return cleaned
+
+
+@transaction.atomic
+def create_item(
+    tracker: Tracker, title: str, values: dict[str, Any], stage: Stage | None = None
+) -> Item:
+    """Creates an Item, in the first Stage unless another of the Tracker's Stages is given.
+
+    Its Stage history starts with a Stage change into that Stage.
+    """
+    if stage is None:
+        stage = tracker.stages.all()[0]  # Stages are ordered, and a Tracker always has one.
+    elif stage.tracker_id != tracker.pk:
+        raise ValidationError({"stage": ["This Stage belongs to another Tracker."]})
+    item = Item.objects.create(
+        tracker=tracker,
+        stage=stage,
+        title=title,
+        values=clean_values(tracker.fields.all(), values),
+    )
+    StageChange.objects.create(item=item, to_stage=stage, at=item.created_at)
+    Task.objects.bulk_create(Task(item=item, title=t["title"]) for t in tracker.default_tasks)
+    return item
+
+
+@transaction.atomic
+def move_item(item: Item, stage: Stage) -> Item:
+    """Moves an Item to any Stage of its Tracker, and appends a Stage change.
+
+    Moving it to the Stage it's already in changes nothing.
+    """
+    item = Item.objects.select_for_update().get(pk=item.pk)
+    if stage.tracker_id != item.tracker_id:
+        raise ValidationError({"stage": ["This Stage belongs to another Tracker."]})
+    if stage.pk == item.stage_id:
+        return item
+    StageChange.objects.create(
+        item=item, from_stage_id=item.stage_id, to_stage=stage, at=timezone.now()
+    )
+    item.stage = stage
+    item.save(update_fields=["stage", "updated_at"])
+    return item
+
+
+def archive_tracker(tracker: Tracker) -> Tracker:
+    """Hides a Tracker and everything in it, keeping the data. Archiving twice changes nothing."""
+    if tracker.archived_at is None:
+        tracker.archived_at = timezone.now()
+        tracker.save(update_fields=["archived_at"])
+    return tracker
+
+
+def restore_tracker(tracker: Tracker) -> Tracker:
+    tracker.archived_at = None
+    tracker.save(update_fields=["archived_at"])
+    return tracker
+
+
+class Urgency(StrEnum):
+    OVERDUE = "overdue"
+    DUE_SOON = "due_soon"
+    LATER = "later"
+
+
+def due_day(task: Task, tz: ZoneInfo) -> date | None:
+    """The calendar day a Task is due on, as seen in the time zone `tz`."""
+    if task.due_at is not None:
+        return task.due_at.astimezone(tz).date()
+    return task.due_date
+
+
+def urgency(task: Task, now: datetime, tz: ZoneInfo) -> Urgency | None:
+    """How pressing an open, dated Task is.
+
+    Overdue once its moment has passed, or for a date-only Task once its whole day has.
+    Due soon if due by the end of tomorrow in `tz`.
+    """
+    day = due_day(task, tz)
+    if day is None:
+        return None
+    today = now.astimezone(tz).date()
+    passed = task.due_at < now if task.due_at is not None else day < today
+    if passed:
+        return Urgency.OVERDUE
+    return Urgency.DUE_SOON if day <= today + timedelta(days=1) else Urgency.LATER
+
+
+def upcoming_tasks(user: User, tz: ZoneInfo) -> list[Task]:
+    """Open, dated Tasks across the user's Trackers that aren't archived, soonest first.
+
+    On each day, date-only Tasks come before timed ones.
+    """
+    tasks = (
+        Task.objects.filter(
+            item__tracker__user=user,
+            item__tracker__archived_at=None,
+            completed_at=None,
+        )
+        .exclude(due_at=None, due_date=None)
+        .select_related("item__tracker")
+    )
+    return sorted(tasks, key=lambda t: (due_day(t, tz), t.due_at is not None, t.due_at, t.pk))
+
+
+def set_task_completed(task: Task, completed: bool) -> Task:
+    """Completes or reopens a Task. Completing it twice keeps the first time."""
+    if completed and task.completed_at is None:
+        task.completed_at = timezone.now()
+    elif not completed:
+        task.completed_at = None
+    task.save(update_fields=["completed_at"])
+    return task

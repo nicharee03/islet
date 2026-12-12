@@ -119,13 +119,328 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/items/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["items_list"];
+        put?: never;
+        post: operations["items_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/items/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["items_retrieve"];
+        put?: never;
+        post?: never;
+        delete: operations["items_destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["items_partial_update"];
+        trace?: never;
+    };
+    "/api/items/{id}/move/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Moves the Item to another Stage of its Tracker, recording a Stage change. */
+        post: operations["items_move_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/items/{id}/stage-changes/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The Item's Stage history, oldest first. */
+        get: operations["items_stage_changes_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notes/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["notes_list"];
+        put?: never;
+        post: operations["notes_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notes/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["notes_retrieve"];
+        put?: never;
+        post?: never;
+        delete: operations["notes_destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["notes_partial_update"];
+        trace?: never;
+    };
+    "/api/tasks/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["tasks_list"];
+        put?: never;
+        post: operations["tasks_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["tasks_retrieve"];
+        put?: never;
+        post?: never;
+        delete: operations["tasks_destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["tasks_partial_update"];
+        trace?: never;
+    };
+    "/api/tasks/upcoming/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Open, dated Tasks across all Trackers that aren't archived, soonest first.
+         *
+         *     Each has the day it falls on and how urgent it is, in the user's time zone.
+         */
+        get: operations["tasks_upcoming_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/templates/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The Templates a Tracker can be created from. */
+        get: operations["templates_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trackers/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["trackers_list"];
+        put?: never;
+        post: operations["trackers_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trackers/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["trackers_retrieve"];
+        put?: never;
+        post?: never;
+        /** @description Permanently deletes a Tracker and all of its data. */
+        delete: operations["trackers_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trackers/{id}/archive/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["trackers_archive_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trackers/{id}/restore/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["trackers_restore_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Field: {
+            readonly id: number;
+            name: string;
+            type: components["schemas"]["TypeEnum"];
+            choices: string[];
+            position: number;
+        };
         Health: {
             status: components["schemas"]["StatusEnum"];
             database: string;
+        };
+        /** @description An Item. When creating one, its Stage is optional: it starts in the first by default. */
+        Item: {
+            readonly id: number;
+            tracker: number;
+            stage?: number;
+            title: string;
+            values?: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        ItemMoveRequest: {
+            stage: number;
+        };
+        /** @description An Item. When creating one, its Stage is optional: it starts in the first by default. */
+        ItemRequest: {
+            tracker: number;
+            stage?: number;
+            title: string;
+            values?: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description Editing an Item's title and values. Moving it between Stages is a separate action. */
+        ItemUpdate: {
+            readonly id: number;
+            readonly tracker: number;
+            readonly stage: number;
+            title: string;
+            values?: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /**
+         * @description * `positive` - Positive
+         *     * `negative` - Negative
+         *     * `neutral` - Neutral
+         * @enum {string}
+         */
+        KindEnum: "positive" | "negative" | "neutral";
+        Note: {
+            readonly id: number;
+            item: number;
+            text: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        NoteRequest: {
+            item: number;
+            text: string;
+        };
+        NoteUpdate: {
+            readonly id: number;
+            readonly item: number;
+            text: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        Outcome: {
+            readonly id: number;
+            label: string;
+            kind: components["schemas"]["KindEnum"];
+            position: number;
         };
         PasswordResetConfirmRequest: {
             uid: string;
@@ -135,6 +450,29 @@ export interface components {
         PasswordResetRequest: {
             /** Format: email */
             email: string;
+        };
+        /** @description Editing an Item's title and values. Moving it between Stages is a separate action. */
+        PatchedItemUpdateRequest: {
+            title?: string;
+            values?: {
+                [key: string]: unknown;
+            };
+        };
+        PatchedNoteUpdateRequest: {
+            text?: string;
+        };
+        /**
+         * @description A Task. Give `due_at` (a moment) or `due_date` (a calendar date), not both.
+         *
+         *     A `due_at` without an offset is read in the user's time zone, and is shown in it.
+         */
+        PatchedTaskUpdateRequest: {
+            title?: string;
+            /** Format: date-time */
+            due_at?: string | null;
+            /** Format: date */
+            due_date?: string | null;
+            completed?: boolean;
         };
         PatchedUserRequest: {
             time_zone?: string;
@@ -150,12 +488,140 @@ export interface components {
             password: string;
             time_zone?: string;
         };
+        Stage: {
+            readonly id: number;
+            name: string;
+            position: number;
+        };
+        StageChange: {
+            readonly id: number;
+            from_stage?: number | null;
+            to_stage: number;
+            /** Format: date-time */
+            at: string;
+        };
         /**
          * @description * `ok` - ok
          *     * `error` - error
          * @enum {string}
          */
         StatusEnum: "ok" | "error";
+        /**
+         * @description A Task. Give `due_at` (a moment) or `due_date` (a calendar date), not both.
+         *
+         *     A `due_at` without an offset is read in the user's time zone, and is shown in it.
+         */
+        Task: {
+            readonly id: number;
+            item: number;
+            title: string;
+            /** Format: date-time */
+            due_at?: string | null;
+            /** Format: date */
+            due_date?: string | null;
+            /** Format: date-time */
+            readonly completed_at: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        /**
+         * @description A Task. Give `due_at` (a moment) or `due_date` (a calendar date), not both.
+         *
+         *     A `due_at` without an offset is read in the user's time zone, and is shown in it.
+         */
+        TaskRequest: {
+            item: number;
+            title: string;
+            /** Format: date-time */
+            due_at?: string | null;
+            /** Format: date */
+            due_date?: string | null;
+            completed?: boolean;
+        };
+        /**
+         * @description A Task. Give `due_at` (a moment) or `due_date` (a calendar date), not both.
+         *
+         *     A `due_at` without an offset is read in the user's time zone, and is shown in it.
+         */
+        TaskUpdate: {
+            readonly id: number;
+            readonly item: number;
+            title: string;
+            /** Format: date-time */
+            due_at?: string | null;
+            /** Format: date */
+            due_date?: string | null;
+            /** Format: date-time */
+            readonly completed_at: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        Template: {
+            slug: string;
+            name: string;
+        };
+        Tracker: {
+            readonly id: number;
+            name: string;
+            /** @description Slug of the Template it was made from. */
+            template: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            archived_at?: string | null;
+        };
+        TrackerCreateRequest: {
+            name: string;
+            template: string;
+        };
+        TrackerDetail: {
+            readonly id: number;
+            name: string;
+            /** @description Slug of the Template it was made from. */
+            template: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            archived_at?: string | null;
+            readonly stages: components["schemas"]["Stage"][];
+            readonly fields: components["schemas"]["Field"][];
+            readonly outcomes: components["schemas"]["Outcome"][];
+        };
+        /**
+         * @description * `text` - Text
+         *     * `long_text` - Long Text
+         *     * `number` - Number
+         *     * `money` - Money
+         *     * `date` - Date
+         *     * `link` - Link
+         *     * `single_choice` - Single Choice
+         *     * `multiple_choice` - Multiple Choice
+         * @enum {string}
+         */
+        TypeEnum: "text" | "long_text" | "number" | "money" | "date" | "link" | "single_choice" | "multiple_choice";
+        /** @description An open, dated Task in Upcoming, with the day it falls on in the user's time zone. */
+        UpcomingTask: {
+            readonly id: number;
+            item: number;
+            item_title: string;
+            tracker: number;
+            tracker_name: string;
+            title: string;
+            /** Format: date-time */
+            due_at?: string | null;
+            /** Format: date */
+            due_date?: string | null;
+            /** Format: date */
+            readonly day: string;
+            readonly urgency: components["schemas"]["UrgencyEnum"];
+        };
+        /**
+         * @description * `overdue` - overdue
+         *     * `due_soon` - due_soon
+         *     * `later` - later
+         * @enum {string}
+         */
+        UrgencyEnum: "overdue" | "due_soon" | "later";
         User: {
             /** Format: email */
             readonly email: string;
@@ -353,6 +819,582 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    items_list: {
+        parameters: {
+            query?: {
+                /** @description Only the Items of the Tracker with this ID. */
+                tracker?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Item"][];
+                };
+            };
+        };
+    };
+    items_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ItemRequest"];
+                "multipart/form-data": components["schemas"]["ItemRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Item"];
+                };
+            };
+        };
+    };
+    items_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this item. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Item"];
+                };
+            };
+        };
+    };
+    items_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this item. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    items_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this item. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedItemUpdateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedItemUpdateRequest"];
+                "multipart/form-data": components["schemas"]["PatchedItemUpdateRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemUpdate"];
+                };
+            };
+        };
+    };
+    items_move_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this item. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemMoveRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ItemMoveRequest"];
+                "multipart/form-data": components["schemas"]["ItemMoveRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Item"];
+                };
+            };
+        };
+    };
+    items_stage_changes_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this item. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageChange"][];
+                };
+            };
+        };
+    };
+    notes_list: {
+        parameters: {
+            query?: {
+                /** @description Only the Notes on the Item with this ID. */
+                item?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Note"][];
+                };
+            };
+        };
+    };
+    notes_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["NoteRequest"];
+                "multipart/form-data": components["schemas"]["NoteRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Note"];
+                };
+            };
+        };
+    };
+    notes_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this note. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Note"];
+                };
+            };
+        };
+    };
+    notes_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this note. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    notes_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this note. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedNoteUpdateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedNoteUpdateRequest"];
+                "multipart/form-data": components["schemas"]["PatchedNoteUpdateRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteUpdate"];
+                };
+            };
+        };
+    };
+    tasks_list: {
+        parameters: {
+            query?: {
+                /** @description Only the Tasks on the Item with this ID. */
+                item?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"][];
+                };
+            };
+        };
+    };
+    tasks_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["TaskRequest"];
+                "multipart/form-data": components["schemas"]["TaskRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+        };
+    };
+    tasks_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this task. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+        };
+    };
+    tasks_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this task. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    tasks_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this task. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedTaskUpdateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedTaskUpdateRequest"];
+                "multipart/form-data": components["schemas"]["PatchedTaskUpdateRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskUpdate"];
+                };
+            };
+        };
+    };
+    tasks_upcoming_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpcomingTask"][];
+                };
+            };
+        };
+    };
+    templates_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Template"][];
+                };
+            };
+        };
+    };
+    trackers_list: {
+        parameters: {
+            query?: {
+                /** @description List Archived Trackers instead of active ones. */
+                archived?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tracker"][];
+                };
+            };
+        };
+    };
+    trackers_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrackerCreateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["TrackerCreateRequest"];
+                "multipart/form-data": components["schemas"]["TrackerCreateRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackerDetail"];
+                };
+            };
+        };
+    };
+    trackers_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this tracker. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackerDetail"];
+                };
+            };
+        };
+    };
+    trackers_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this tracker. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    trackers_archive_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this tracker. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackerDetail"];
+                };
+            };
+        };
+    };
+    trackers_restore_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this tracker. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackerDetail"];
                 };
             };
         };

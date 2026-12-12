@@ -1,0 +1,46 @@
+.day {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: var(--font-size-md);
+}
+
+.list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.task {
+  padding: var(--space-2) var(--space-3);
+  border-left: 4px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.task p {
+  margin: var(--space-1) 0 0;
+}
+
+.overdue {
+  border-left-color: var(--color-danger);
+}
+
+.due_soon {
+  border-left-color: var(--color-accent-secondary);
+}
+
+.later {
+}
+
+.badge {
+  font-size: var(--font-size-sm);
+}
+
+.overdue .badge {
+  color: var(--color-danger);
+}
+
+.due_soon .badge {
+  color: var(--color-accent-secondary);
+}

@@ -9,6 +9,10 @@ import { ResetPasswordPage } from '../features/auth/ResetPasswordPage'
 import { SignInPage } from '../features/auth/SignInPage'
 import { SignUpPage } from '../features/auth/SignUpPage'
 import { HealthStatus } from '../features/health/HealthStatus'
+import { UpcomingPage } from '../features/tasks/UpcomingPage'
+import { BoardPage } from '../features/trackers/BoardPage'
+import { ItemPage } from '../features/trackers/ItemPage'
+import { TrackersPage } from '../features/trackers/TrackersPage'
 import styles from './App.module.css'
 
 export function App() {
@@ -17,7 +21,10 @@ export function App() {
       <Routes>
         <Route element={<RequireAuth />}>
           <Route element={<SignedInLayout />}>
-            <Route index element={<HealthStatus />} />
+            <Route index element={<TrackersPage />} />
+            <Route path="trackers/:id" element={<BoardPage />} />
+            <Route path="items/:id" element={<ItemPage />} />
+            <Route path="upcoming" element={<UpcomingPage />} />
             <Route path="profile" element={<ProfilePage />} />
           </Route>
         </Route>
@@ -49,6 +56,7 @@ function SignedInLayout() {
           <Link to="/">Islet</Link>
         </h1>
         <nav className={styles.nav}>
+          <Link to="/upcoming">Upcoming</Link>
           <Link to="/profile">Profile</Link>
           <button type="button" onClick={signOut}>
             Sign out
@@ -56,6 +64,9 @@ function SignedInLayout() {
         </nav>
       </header>
       <Outlet />
+      <footer className={styles.footer}>
+        <HealthStatus />
+      </footer>
     </main>
   )
 }

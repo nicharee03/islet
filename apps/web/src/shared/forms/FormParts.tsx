@@ -1,4 +1,4 @@
-import { useId, type ComponentProps, type ReactNode } from 'react'
+import { useId, type ComponentProps } from 'react'
 import styles from './Form.module.css'
 
 export function Field({
@@ -35,20 +35,5 @@ export function FormErrors({ errors }: { errors?: string[] }) {
         <p key={e}>{e}</p>
       ))}
     </div>
-  )
-}
-
-export function AuthCard({
-  title,
-  children,
-}: {
-  title: string
-  children: ReactNode
-}) {
-  return (
-    <main className={styles.card}>
-      <h1>{title}</h1>
-      {children}
-    </main>
   )
 }

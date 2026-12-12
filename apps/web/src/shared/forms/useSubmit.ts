@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { fieldErrors, type FieldErrors } from '../../shared/api/errors'
+import { fieldErrors, type FieldErrors } from '../api/errors'
 
 /** Runs `send` on submit and collects the errors from a failed response. */
 export function useSubmit(
