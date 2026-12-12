@@ -104,11 +104,23 @@ class Item(models.Model):
     stage = models.ForeignKey(Stage, on_delete=models.RESTRICT, related_name="items")
     title = models.CharField(max_length=200)
     values = models.JSONField(default=dict, blank=True)
+    # A closed Item has both: how it ended, and when. It keeps the Stage it reached.
+    outcome = models.ForeignKey(
+        Outcome, on_delete=models.RESTRICT, null=True, blank=True, related_name="+"
+    )
+    closed_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["created_at", "id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(outcome__isnull=True, closed_at__isnull=True)
+                | models.Q(outcome__isnull=False, closed_at__isnull=False),
+                name="item_closed_with_outcome",
+            )
+        ]
 
     def __str__(self) -> str:
         return self.title

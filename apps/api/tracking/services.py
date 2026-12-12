@@ -325,6 +325,8 @@ def move_item(item: Item, stage: Stage) -> Item:
     item = Item.objects.select_for_update().get(pk=item.pk)
     if stage.tracker_id != item.tracker_id:
         raise ValidationError({"stage": ["This Stage belongs to another Tracker."]})
+    if item.closed_at is not None:
+        raise ValidationError({"stage": ["A closed Item keeps its Stage. Reopen it to move it."]})
     if stage.pk == item.stage_id:
         return item
     StageChange.objects.create(
@@ -403,3 +405,26 @@ def set_task_completed(task: Task, completed: bool) -> Task:
         task.completed_at = None
     task.save(update_fields=["completed_at"])
     return task
+
+
+@transaction.atomic
+def close_item(item: Item, outcome: Outcome) -> Item:
+    """Closes an Item with one of its Tracker's Outcomes. It keeps the Stage it reached.
+
+    Closing a closed Item again only changes its Outcome.
+    """
+    item = Item.objects.select_for_update().get(pk=item.pk)
+    if outcome.tracker_id != item.tracker_id:
+        raise ValidationError({"outcome": ["This Outcome belongs to another Tracker."]})
+    item.outcome = outcome
+    item.closed_at = item.closed_at or timezone.now()
+    item.save(update_fields=["outcome", "closed_at", "updated_at"])
+    return item
+
+
+def reopen_item(item: Item) -> Item:
+    """Puts a closed Item back on the Board, at the Stage it reached."""
+    item.outcome = None
+    item.closed_at = None
+    item.save(update_fields=["outcome", "closed_at", "updated_at"])
+    return item

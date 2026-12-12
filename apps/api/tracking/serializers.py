@@ -103,7 +103,18 @@ class ItemSerializer(serializers.ModelSerializer[Item]):
 
     class Meta:
         model = Item
-        fields = ["id", "tracker", "stage", "title", "values", "created_at", "updated_at"]
+        fields = [
+            "id",
+            "tracker",
+            "stage",
+            "title",
+            "values",
+            "outcome",
+            "closed_at",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["outcome", "closed_at"]
 
     def create(self, validated_data: dict[str, Any]) -> Item:
         tracker = validated_data["tracker"]
@@ -234,3 +245,7 @@ class UpcomingTaskSerializer(serializers.ModelSerializer[Task]):
     @extend_schema_field(serializers.ChoiceField(choices=[u.value for u in Urgency]))
     def get_urgency(self, task: Task) -> Urgency | None:
         return urgency(task, self.context["now"], self.context["tz"])
+
+
+class ItemCloseSerializer(serializers.Serializer[None]):
+    outcome = serializers.PrimaryKeyRelatedField(queryset=Outcome.objects.all())
