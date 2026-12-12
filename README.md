@@ -101,6 +101,16 @@ npx playwright test
 
 After changing an API endpoint, regenerate both the schema and the TypeScript types and commit them. CI fails if either is out of date.
 
+## Security checks
+
+- **Dependabot** (`.github/dependabot.yml`) opens update PRs every week for `apps/api` (uv), `apps/web` and `e2e` (npm) and GitHub Actions. Minor and patch updates are grouped into one PR per ecosystem. Security updates arrive as soon as an advisory is published.
+- **CodeQL** (`.github/workflows/codeql.yml`) scans Python and JavaScript/TypeScript on every PR to `main`, on pushes to `main` and weekly. Findings show under the repo's Security → Code scanning tab and as PR annotations.
+
+Triage:
+
+- **Dependabot PR**: it runs the full CI like any other PR. When CI is green and the changelog has no breaking change you care about, review and merge it. For a major update, read the release notes, then fix the code on the Dependabot branch or close the PR with a comment saying why. Security updates come first.
+- **CodeQL alert**: fix it in a normal issue branch. If it's a false positive or the risk doesn't apply, dismiss it in the Security tab with the reason, so the decision is recorded.
+
 ## Testing strategy
 
 Testing is risk-based: test risky logic close to where it lives, test behaviour rather than implementation, and avoid covering the same thing twice.
