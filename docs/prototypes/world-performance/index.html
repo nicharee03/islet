@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>World performance prototype</title>
+<meta name="claude:search" content="A stress-test prototype for Islet's three.js World: five floating Islands in five whimsical Island themes (moss garden, neon harbour, meadow farm, blossom village, mushroom hollow), 4 to 8 islets each with 150 objects, Clusters, windmills, boats, a hot-air balloon, hopping critters, petals and fireflies. A built-in 20-second benchmark of panning, zooming and hovering reports frame rate, slowest frames, hover delay and draw calls. Performance test, WebGL stress test, cozy low-poly archipelago.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F7F1E6,#1B2230);--ink:light-dark(#2B2A26,#EEE8DC);--soft:light-dark(#5F594F,#B7B0A3);--pill:light-dark(#FFFBF3,#2A323D);--line:light-dark(#E3D9C6,#3A4452);--accent:#A4583D;--ok:#2F7D4F;--bad:#B3261E}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0}
+canvas{display:block}
+.box{position:fixed;background:var(--pill);border:1px solid var(--line);border-radius:14px;box-shadow:0 6px 20px rgba(30,20,10,.12)}
+#hud{top:12px;right:12px;padding:8px 12px;font:600 13px/1.4 ui-monospace,Consolas,monospace;text-align:right}
+#hud span{color:var(--soft);font-weight:500}
+h1{position:fixed;top:12px;left:16px;margin:0;font-size:20px}
+#panel{left:12px;bottom:12px;width:min(380px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow:auto;padding:14px}
+#panel p{margin:0 0 10px;color:var(--soft);font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+button,select{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--pill);color:var(--ink);font:600 14px system-ui,sans-serif;cursor:pointer}
+button.main{background:var(--accent);border-color:var(--accent);color:#fff}
+button:disabled{opacity:.6;cursor:wait}
+label{display:flex;align-items:center;gap:6px;font-size:14px;min-height:44px}
+input[type=checkbox]{width:20px;height:20px}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #4FA8A0;outline-offset:2px}
+table{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0 10px}
+td{padding:4px 0;border-bottom:1px solid var(--line)}
+td:last-child{text-align:right;font-weight:600}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+pre{margin:0;font-size:11px;white-space:pre-wrap;word-break:break-word;color:var(--soft)}
+.tag{position:fixed;left:0;top:0;background:var(--pill);border:1px solid var(--line);border-radius:10px;padding:3px 9px;font:600 12px system-ui,sans-serif;white-space:nowrap;pointer-events:none}
+.tag.isl{font-size:15px;padding:5px 12px;text-align:center;line-height:1.2}
+.tag.isl small{display:block;font-weight:500;font-size:12px;color:var(--soft)}
+.tag.cl{background:var(--accent);color:#fff;border-color:var(--accent);border-radius:999px}
+#card{position:fixed;left:0;top:0;padding:8px 12px;font-size:13px;pointer-events:none;opacity:0}
+#card.on{opacity:1}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<h1>World performance prototype</h1>
+<div id="hud" class="box" aria-live="off">— fps<br><span>— ms · — calls</span></div>
+<div id="tags"></div>
+<div id="card" class="box"></div>
+<section id="panel" class="box" aria-label="Benchmark">
+<p>5 Islands in 5 Island themes, 4 to 8 islets each, 150 objects per Island, plus Clusters and animation. Close other apps, then run the benchmark: 8 s of panning, 7 s of zooming and 5 s of hovering.</p>
+<div class="row">
+<button class="main" id="run">Run benchmark (20 s)</button>
+<label><input type="checkbox" id="shadows" checked> Shadows</label>
+<select id="dpr" aria-label="Max pixel ratio"><option value="1">Pixel ratio 1</option><option value="1.5">Pixel ratio 1.5</option><option value="2" selected>Pixel ratio 2</option></select>
+</div>
+<div id="out" aria-live="polite"></div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+stage.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 500);
+const OFFSET = new THREE.Vector3(40, 32, 40);
+const controls = new THREE.OrbitControls(cam, renderer.domElement);
+Object.assign(controls, { enableDamping: true, screenSpacePanning: true, minPolarAngle: 0.6, maxPolarAngle: 1.3, minZoom: 0.5, maxZoom: 6 });
+
+scene.add(new THREE.HemisphereLight(0xfff6e6, 0x8a7a72, 0.65));
+const sun = new THREE.DirectionalLight(0xfff0d6, 0.75);
+sun.position.set(30, 60, 18);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 160 });
+sun.shadow.bias = -0.0006;
+scene.add(sun);
+
+// Materials: cel shading with 4 tones
+const ramp = new THREE.DataTexture(new Uint8Array([95, 95, 95, 255, 150, 150, 150, 255, 200, 200, 200, 255, 235, 235, 235, 255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter;
+const mats = {};
+const M = (c, o = {}) => mats[c + JSON.stringify(o)] ||= new THREE.MeshToonMaterial({ color: c, gradientMap: ramp, ...o });
+const glow = c => M(0x223636, { emissive: c, emissiveIntensity: 1 });
+const C = {
+  concrete: 0xE6DFCF, stone: 0x9C958E, cream: 0xF4EDE0, wood: 0x8A5E3C, dark: 0x5A3D2B, path: 0xDCD3C0, grass: 0x98B85C, grass2: 0x7FA64C,
+  moss: 0x6E9A45, rust: 0xB0663E, canvas: 0xEBD9A8, teal: 0x4FD1C5, amber: 0xFFC46B, pink: 0xF2A7B5, pink2: 0xE3889E, neonPink: 0xFF5FA2,
+  neonCyan: 0x5FE8F0, water: 0x7ACFC7, white: 0xFFFFFF, cloud: 0xFFFDF8, straw: 0xD9B66A, red: 0xC8524A, gold: 0xE9B84A,
+};
+let seed = 21;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+// Parts: a geometry, a material and a transform. Still parts are merged; buildings are instanced.
+const v3 = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3();
+const mat4 = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) => new THREE.Matrix4().compose(v3.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), sc.set(sx, sy, sz));
+const pt = (geo, mat, x, y, z, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0) => ({ geo, mat, m: mat4(x, y, z, rx, ry, rz, sx, sy, sz) });
+const GEO = {
+  box: new THREE.BoxGeometry(1, 1, 1), cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 8), cyl14: new THREE.CylinderGeometry(0.5, 0.5, 1, 14),
+  cone4: new THREE.ConeGeometry(0.5, 1, 4), cone12: new THREE.ConeGeometry(0.5, 1, 12), ico: new THREE.IcosahedronGeometry(0.5, 0),
+  sph: new THREE.SphereGeometry(0.5, 12, 8), dome: new THREE.SphereGeometry(0.5, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2),
+  frustum: new THREE.CylinderGeometry(0.35, 0.5, 1, 14), prism: new THREE.CylinderGeometry(0.5, 0.5, 1, 3).rotateX(-Math.PI / 2),
+  torus: new THREE.TorusGeometry(0.5, 0.08, 6, 20), dish: new THREE.SphereGeometry(0.5, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2.4),
+};
+const box = (mat, x, y, z, w, h, d, rx = 0, ry = 0, rz = 0) => pt(GEO.box, mat, x, y, z, w, h, d, rx, ry, rz);
+const cyl = (mat, x, y, z, r, h, g = GEO.cyl) => pt(g, mat, x, y, z, r * 2, h, r * 2);
+const cone = (mat, x, y, z, r, h, g = GEO.cone4) => pt(g, mat, x, y, z, r * 2, h, r * 2, 0, g === GEO.cone4 ? Math.PI / 4 : 0);
+const ball = (mat, x, y, z, r, sy = 1, g = GEO.ico) => pt(g, mat, x, y, z, r * 2, r * 2 * sy, r * 2);
+const dome = (mat, x, y, z, r, sy = 1) => pt(GEO.dome, mat, x, y, z, r * 2, r * 2 * sy, r * 2);
+
+const bake = (parts, outer, buckets) => {
+  for (const p of parts) {
+    const g = (p.geo.index ? p.geo.toNonIndexed() : p.geo.clone()).applyMatrix4(new THREE.Matrix4().multiplyMatrices(outer, p.m));
+    if (!buckets.has(p.mat)) buckets.set(p.mat, []);
+    buckets.get(p.mat).push(g);
+  }
+};
+const mergeGeos = (geos, uv) => {
+  let n = 0;
+  geos.forEach(g => (n += g.attributes.position.count));
+  const out = new THREE.BufferGeometry();
+  (uv ? ['position', 'normal', 'uv'] : ['position', 'normal']).forEach(name => {
+    const size = name === 'uv' ? 2 : 3, arr = new Float32Array(n * size);
+    let o = 0;
+    geos.forEach(g => { arr.set(g.attributes[name].array, o); o += g.attributes[name].array.length; });
+    out.setAttribute(name, new THREE.BufferAttribute(arr, size));
+  });
+  geos.forEach(g => g.dispose());
+  out.computeBoundingSphere();
+  return out;
+};
+const addMerged = (parts, parent, outer = new THREE.Matrix4()) => {
+  let b = parts;
+  if (!(b instanceof Map)) { b = new Map(); bake(parts, outer, b); }
+  for (const [mat, geos] of b) {
+    const m = new THREE.Mesh(mergeGeos(geos), mat);
+    m.castShadow = m.receiveShadow = true;
+    parent.add(m);
+  }
+};
+const kindGeo = parts => { const b = new Map(); bake(parts, new THREE.Matrix4(), b); return [...b].map(([mat, geos]) => ({ mat, geo: mergeGeos(geos) })); };
+
+// Shared props
+const vine = (x, top, z, len) => [box(M(C.moss), x, top - len / 2, z, 0.08, len, 0.08), ...[0, 1, 2].map(k => ball(M(C.grass2), x, top - (len * (k + 0.5)) / 3, z, 0.12))];
+const roundTree = (x, z, s, cols) => [cyl(M(C.wood), x, 0.7 * s, z, 0.12 * s, 1.4 * s),
+  ...[[0, 1.65, 0, 0.75], [0.6, 1.45, 0.2, 0.55], [-0.5, 1.5, -0.15, 0.55], [0.1, 2.0, -0.3, 0.5]].map(([a, b, c, r]) => ball(M(cols[Math.floor(rnd() * cols.length)]), x + a * s, b * s, z + c * s, r * s, 0.65))];
+const pine = (x, z, s, col) => [cyl(M(C.wood), x, 0.3 * s, z, 0.1 * s, 0.6 * s), ...[0, 1, 2].map(k => cone(M(col), x, (0.9 + k * 0.55) * s, z, (0.75 - k * 0.2) * s, 0.9 * s, GEO.cone12))];
+const lamp = (x, z, c) => [cyl(M(0x4A4E55), x, 0.6, z, 0.04, 1.2), ball(glow(c), x, 1.25, z, 0.12, 1, GEO.sph)];
+const pond = (x, z, r) => [cyl(M(C.water, { emissive: 0x0D3D3A, emissiveIntensity: 0.3 }), x, 0.02, z, r, 0.06, GEO.cyl14),
+  ...[[-0.3, -0.1], [0.25, 0.2]].map(([a, b]) => cyl(M(C.grass2), x + a * r, 0.06, z + b * r, 0.14, 0.03)), cone(M(C.pink), x + 0.25 * r, 0.14, z + 0.2 * r, 0.08, 0.14, GEO.cone12)];
+const flowers = (r, n, cols) => Array.from({ length: n }, () => {
+  const a = rnd() * Math.PI * 2, d = 0.5 + rnd() * (r - 1);
+  return ball(M(cols[Math.floor(rnd() * cols.length)]), Math.sin(a) * d, 0.05, Math.cos(a) * d, 0.07);
+});
+
+// Island themes: colours, islet shape, a kit of 4 Item tiers, props by Zone position, and what moves
+const THEMES = {
+  moss: {
+    name: 'Moss garden', grass: 0x98B85C, grass2: 0x7FA64C, rock: 0x9A8C86, rock2: 0x7E716E, wobble: 1,
+    kit: [
+      [cone(M(C.canvas), 0, 0.36, 0, 0.45, 0.72), cyl(M(C.wood), 0, 0.45, 0, 0.02, 0.9), box(M(C.pink), 0.06, 0.82, 0, 0.18, 0.12, 0.08)],
+      [box(M(C.concrete), 0, 0.31, 0, 0.8, 0.62, 0.8), cone(M(C.rust), 0, 0.85, 0, 0.68, 0.46), box(M(C.dark), 0, 0.17, 0.41, 0.22, 0.34, 0.02), box(glow(C.amber), 0.41, 0.36, 0, 0.02, 0.18, 0.22)],
+      [box(M(C.concrete), 0, 0.65, 0, 1.1, 1.3, 1), box(M(C.stone), 0, 1.36, 0, 1.2, 0.12, 1.1), box(M(C.grass), 0.2, 1.5, 0.1, 0.55, 0.16, 0.55),
+        box(glow(C.teal), -0.25, 0.8, 0.51, 0.32, 0.55, 0.02), box(glow(C.amber), 0.56, 0.78, -0.1, 0.02, 0.4, 0.3), ...vine(0.58, 1.3, 0.38, 0.8)],
+      [box(M(C.concrete), 0, 1.7, 0, 1.5, 3.4, 1.5), box(glow(C.teal), -0.3, 1.9, 0.76, 0.4, 2.4, 0.02), box(glow(C.amber), 0.76, 2.4, 0, 0.02, 0.7, 0.8),
+        box(M(C.rust), 0.4, 0.9, 0.76, 0.45, 1.4, 0.02), box(M(C.stone), 0, 3.45, 0, 1.7, 0.12, 1.7), box(M(C.grass), -0.2, 3.6, 0.2, 1, 0.18, 1),
+        cyl(M(0x5C5F63), -0.45, 4.1, -0.45, 0.03, 1.3), pt(GEO.dish, M(0xD5D8DA, { side: THREE.DoubleSide }), 0.35, 3.85, 0.35, 0.68, 0.68, 0.68, -0.9, 0.7),
+        box(M(0x2F4A63), 0.15, 3.75, -0.35, 1, 0.05, 0.7, -0.4), ...vine(0.78, 3.3, 0.5, 1.9), ...vine(-0.6, 3.3, 0.78, 1.3)],
+    ],
+    props(i, n) {
+      const out = roundTree(-1.6, -1.3, 0.9, [0x98B85C, 0x7FA64C, 0x9DBB62]);
+      if (i === 0) out.push(box(M(C.wood), -0.3, 0.6, -1.7, 0.08, 1.2, 0.08), box(M(C.wood), 0.6, 0.6, -1.7, 0.08, 1.2, 0.08), box(M(0xC79A6B), 0.15, 0.85, -1.7, 1.05, 0.7, 0.08),
+        box(M(C.white), 0, 0.95, -1.64, 0.22, 0.2, 0.02), box(M(C.pink), 0.35, 0.8, -1.64, 0.22, 0.2, 0.02), box(M(C.amber), 0.1, 0.7, -1.64, 0.2, 0.16, 0.02));
+      else if (i === n - 1) out.push(...[[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]].map(([x, z]) => box(M(C.wood), 0.6 + x, 0.6, -1.6 + z, 0.06, 1.2, 0.06)),
+        cyl(M(0xC9764A), 0.6, 1.6, -1.6, 0.5, 0.8, GEO.cyl14), cone(M(0x9C5A3A), 0.6, 2.15, -1.6, 0.55, 0.3, GEO.cone12),
+        box(M(0xC98A3A), 1.8, 0.18, -1.0, 0.6, 0.35, 0.4), box(glow(0xFFD36B), 1.8, 0.38, -1.0, 0.5, 0.06, 0.3));
+      else if (i === Math.floor(n / 2)) out.push(box(M(C.wood), 0.4, 0.06, -1.6, 1.7, 0.12, 1.4), ...[[-0.7, -0.6], [0.7, -0.6], [-0.7, 0.6], [0.7, 0.6]].map(([x, z]) => cyl(M(0x9C4E3C), 0.4 + x, 0.75, -1.6 + z, 0.05, 1.3)), cone(M(C.pink2), 0.4, 1.65, -1.6, 1.35, 0.6));
+      else out.push(...[[-0.65, -0.5], [0.65, -0.5], [-0.65, 0.5], [0.65, 0.5]].map(([x, z]) => cyl(M(C.wood), 0.5 + x, 0.65, -1.6 + z, 0.03, 1.3)), box(M(C.canvas), 0.5, 1.25, -1.6, 1.5, 0.04, 1.2, 0.18), box(M(C.wood), 0.5, 0.5, -1.6, 0.9, 0.06, 0.5), box(glow(0x8FD3E8), 0.5, 0.66, -1.68, 0.36, 0.24, 0.02, -0.2));
+      return out.concat(flowers(2.6, 10, [C.white, C.amber]));
+    },
+    falls: true, glowRock: [C.amber, C.teal],
+  },
+  harbour: {
+    name: 'Neon harbour', grass: 0x6FA58C, grass2: 0x5A8F78, rock: 0x6E7480, rock2: 0x565B66, wobble: 0.6,
+    kit: [
+      [box(M(0x8C7B6B), -0.15, 0.2, 0, 0.4, 0.4, 0.4), box(M(0x7A6A5C), 0.25, 0.15, 0.1, 0.3, 0.3, 0.3), box(glow(C.neonPink), -0.15, 0.25, 0.205, 0.4, 0.05, 0.01)],
+      [box(M(0x3E8C8A), 0, 0.3, 0, 1.1, 0.6, 0.55), ...[-0.35, 0, 0.35].map(x => box(M(0x2E6C6A), x, 0.3, 0.28, 0.04, 0.56, 0.02)), box(glow(C.neonCyan), 0, 0.5, 0.29, 0.5, 0.08, 0.01)],
+      [box(M(0xD9823B), 0, 0.3, 0, 1.1, 0.6, 0.55), box(M(0x3F6E9E), 0, 0.9, 0, 0.55, 0.6, 1.1), box(glow(C.neonPink), 0.28, 1.0, 0, 0.01, 0.25, 0.6),
+        box(glow(C.neonCyan), 0, 0.35, 0.28, 0.4, 0.1, 0.01), box(M(0x666A70), -0.5, 0.6, 0.3, 0.04, 1.2, 0.04)],
+      [pt(GEO.frustum, M(0xF4F1EA), 0, 1.2, 0, 0.9, 2.4, 0.9), cyl(M(0xD9534F), 0, 0.7, 0, 0.42, 0.3, GEO.cyl14), cyl(M(0xD9534F), 0, 1.6, 0, 0.37, 0.3, GEO.cyl14),
+        cyl(M(0x4A4E55), 0, 2.45, 0, 0.42, 0.08, GEO.cyl14), cyl(glow(0xFFD36B), 0, 2.7, 0, 0.26, 0.45, GEO.cyl14), cone(M(0xD9534F), 0, 3.1, 0, 0.36, 0.4, GEO.cone12),
+        pt(GEO.torus, glow(C.neonPink), 0, 2.45, 0, 0.95, 0.95, 0.95, Math.PI / 2)],
+    ],
+    props(i, n) {
+      const out = [...lamp(-1.8, -1.0, C.neonCyan), ...lamp(1.9, -1.1, C.neonPink)];
+      out.push(...[[-0.2, -1.7], [0.3, -1.4]].flatMap(([x, z]) => [box(M(0x8C7B6B), x, 0.2, z, 0.4, 0.4, 0.4)]));
+      if (i === 0) out.push(pt(GEO.torus, glow(C.neonPink), 0.6, 1.1, -1.7, 2.2, 2.2, 2.2), cyl(M(0x4A4E55), -0.5, 0.55, -1.7, 0.06, 1.1), cyl(M(0x4A4E55), 1.7, 0.55, -1.7, 0.06, 1.1));
+      if (i === n - 1) out.push(box(glow(C.neonCyan), 0.8, 1.4, -1.9, 1.4, 0.35, 0.06), cyl(M(0x4A4E55), 0.3, 0.6, -1.9, 0.05, 1.2), cyl(M(0x4A4E55), 1.3, 0.6, -1.9, 0.05, 1.2));
+      return out;
+    },
+    rim(r) { // a wooden deck around the front
+      const out = [];
+      for (let a = -0.4; a < Math.PI / 2 + 0.6; a += 0.16) out.push(box(M(C.wood), Math.sin(a + Math.PI / 4) * (r + 0.25), -0.08, Math.cos(a + Math.PI / 4) * (r + 0.25), 0.5, 0.06, 0.2, 0, a + Math.PI / 4));
+      return out;
+    },
+    boats: true, glowRock: [C.neonPink, C.neonCyan],
+  },
+  meadow: {
+    name: 'Meadow farm', grass: 0xA8BF5E, grass2: 0x8FA84E, rock: 0xC2A57C, rock2: 0xA3865E, wobble: 0.8, stretch: 1.15,
+    kit: [
+      [cyl(M(0xE2C06A), 0, 0.2, 0, 0.35, 0.4, GEO.cyl14), cone(M(0xD4AE55), 0, 0.55, 0, 0.36, 0.3, GEO.cone12)],
+      [cyl(M(0xB88A5A), 0, 0.3, 0, 0.4, 0.6, GEO.cyl14), cone(M(C.straw), 0, 0.85, 0, 0.55, 0.55, GEO.cone12), box(M(C.dark), 0, 0.18, 0.4, 0.2, 0.36, 0.03)],
+      [box(M(0xB8463C), 0, 0.35, 0, 1, 0.7, 0.8), pt(GEO.prism, M(0x5A4636), 0, 0.85, 0, 1.25, 0.6, 0.9), box(M(C.white), 0, 0.25, 0.41, 0.36, 0.5, 0.02),
+        box(M(0xB8463C), 0, 0.25, 0.42, 0.3, 0.44, 0.02), box(glow(C.amber), 0, 0.9, 0.42, 0.18, 0.16, 0.02)],
+      [pt(GEO.frustum, M(C.cream), 0, 0.9, 0, 0.9, 1.8, 0.9), cone(M(C.wood), 0, 2.0, 0, 0.38, 0.45, GEO.cone12), box(M(C.dark), 0, 0.25, 0.43, 0.22, 0.4, 0.03), box(glow(C.amber), 0, 1.2, 0.37, 0.16, 0.18, 0.03)],
+    ],
+    blades: [box(M(C.wood), 0, 0, 0, 0.08, 1.7, 0.03), box(M(C.wood), 0, 0, 0, 1.7, 0.08, 0.03), box(M(C.cream), 0, 0.5, -0.01, 0.22, 0.7, 0.02), box(M(C.cream), 0, -0.5, -0.01, 0.22, 0.7, 0.02), box(M(C.cream), 0.5, 0, -0.01, 0.7, 0.22, 0.02), box(M(C.cream), -0.5, 0, -0.01, 0.7, 0.22, 0.02)],
+    props(i, n) {
+      const out = roundTree(-1.9, -1.3, 0.8, [0x8DB255, 0x9DBB62]);
+      for (let x = -1.2; x <= 2; x += 0.5) out.push(box(M(C.cream), x, 0.2, -2.1, 0.06, 0.4, 0.06), box(M(C.cream), x + 0.25, 0.3, -2.1, 0.5, 0.05, 0.04));
+      [[-0.6, -1.4], [-0.3, -1.6], [0.0, -1.3]].forEach(([x, z]) => out.push(cyl(M(0x6E9A45), x, 0.35, z, 0.02, 0.7), ball(M(0xF2C230), x, 0.75, z, 0.13, 0.5), ball(M(C.dark), x, 0.76, z + 0.04, 0.06, 0.5)));
+      if (i === Math.floor(n / 2)) out.push(...pond(1.4, -1.3, 0.6));
+      return out.concat(flowers(2.6, 14, [0xF2C230, C.white, 0xB58AD6]));
+    },
+    critter: [ball(M(C.white), 0, 0.22, 0, 0.22, 0.8, GEO.sph), ball(M(0x3A3A3A), 0, 0.28, 0.2, 0.1, 1, GEO.sph), ...[[-0.1, -0.1], [0.1, -0.1], [-0.1, 0.1], [0.1, 0.1]].map(([x, z]) => box(M(0x3A3A3A), x, 0.06, z, 0.05, 0.12, 0.05))],
+    balloon: true, glowRock: [C.amber, C.amber],
+  },
+  blossom: {
+    name: 'Blossom village', grass: 0xA6CF6A, grass2: 0x86B85A, rock: 0xB59A92, rock2: 0x957A74, wobble: 0.7,
+    kit: [
+      [box(M(C.pink), 0, 0.02, 0, 1, 0.04, 1), box(M(C.white), -0.25, 0.03, -0.25, 0.5, 0.04, 0.5), box(M(C.white), 0.25, 0.03, 0.25, 0.5, 0.04, 0.5),
+        cyl(M(C.wood), 0.2, 0.15, -0.2, 0.18, 0.25, GEO.cyl14), ball(M(0xE05A5A), -0.2, 0.1, 0.25, 0.1, 1, GEO.sph)],
+      [cyl(M(C.cream), 0, 0.35, 0, 0.45, 0.7, GEO.cyl14), cone(M(0xE89AA8), 0, 0.97, 0, 0.6, 0.55, GEO.cone12), box(M(C.wood), 0, 0.2, 0.45, 0.22, 0.4, 0.04), ball(glow(C.amber), 0.3, 0.45, 0.34, 0.08, 1, GEO.sph)],
+      [box(M(0xF6F0E4), 0, 0.4, 0, 1, 0.8, 0.85), cone(M(C.straw), 0, 1.1, 0, 0.85, 0.65), box(M(C.wood), 0.15, 0.25, 0.43, 0.25, 0.5, 0.03), box(glow(C.amber), -0.28, 0.5, 0.43, 0.2, 0.2, 0.03),
+        box(M(0x9C8B7A), 0.3, 1.15, -0.15, 0.15, 0.45, 0.15), ball(M(C.pink), -0.36, 0.3, 0.47, 0.08), ball(M(C.pink2), -0.22, 0.3, 0.47, 0.08)],
+      [box(M(C.red), 0, 0.3, 0, 1, 0.6, 1), cone(M(C.pink2), 0, 0.75, 0, 0.85, 0.35), box(M(C.red), 0, 1.05, 0, 0.75, 0.5, 0.75), cone(M(C.pink2), 0, 1.45, 0, 0.7, 0.3),
+        box(M(C.red), 0, 1.75, 0, 0.55, 0.45, 0.55), cone(M(C.pink2), 0, 2.15, 0, 0.55, 0.45), cyl(M(C.gold), 0, 2.5, 0, 0.04, 0.4), ball(glow(C.amber), 0.55, 0.55, 0.55, 0.09, 1, GEO.sph), ball(glow(C.amber), -0.55, 0.55, 0.55, 0.09, 1, GEO.sph)],
+    ],
+    props(i, n) {
+      const out = roundTree(-1.7, -1.3, 1.0, [C.pink, C.pink2, 0xF7C6CF]);
+      out.push(...roundTree(1.6, -1.6, 0.7, [C.pink, 0xF7C6CF]));
+      out.push(box(M(0xB9B3AA), 0.2, 0.15, -1.8, 0.3, 0.3, 0.3), box(M(0xB9B3AA), 0.2, 0.45, -1.8, 0.16, 0.3, 0.16), box(glow(C.amber), 0.2, 0.68, -1.8, 0.26, 0.16, 0.26), cone(M(0x8E8880), 0.2, 0.9, -1.8, 0.28, 0.25));
+      if (i === Math.floor(n / 2) || i === 0) out.push(...pond(-0.5, -1.4, 0.55));
+      return out.concat(flowers(2.6, 14, [C.white, C.pink, 0xFFE08A]));
+    },
+    critter: [ball(M(C.white), 0, 0.16, 0, 0.17, 0.9, GEO.sph), ball(M(C.white), 0, 0.3, 0.12, 0.11, 1, GEO.sph), box(M(C.white), -0.05, 0.46, 0.1, 0.05, 0.2, 0.03), box(M(C.white), 0.05, 0.46, 0.1, 0.05, 0.2, 0.03), ball(M(C.pink), 0, 0.3, 0.23, 0.03, 1, GEO.sph)],
+    petals: C.pink, falls: true, glowRock: [C.amber, C.pink],
+  },
+  hollow: {
+    name: 'Mushroom hollow', grass: 0x5E9A55, grass2: 0x4A8048, rock: 0x6E6A5E, rock2: 0x55524A, wobble: 1.2,
+    kit: [
+      [cyl(M(C.cream), -0.15, 0.1, 0, 0.05, 0.2), dome(M(0xD9823B), -0.15, 0.18, 0, 0.15, 0.8), cyl(M(C.cream), 0.15, 0.08, 0.1, 0.04, 0.16), dome(M(0xD64545), 0.15, 0.15, 0.1, 0.11, 0.8),
+        cyl(M(C.cream), 0, 0.12, -0.18, 0.05, 0.24), dome(M(0xC9A56E), 0, 0.22, -0.18, 0.16, 0.8)],
+      [cyl(M(C.cream), 0, 0.3, 0, 0.25, 0.6, GEO.cyl14), dome(M(0xD64545), 0, 0.55, 0, 0.6, 0.75), ...[[0.25, 0.75, 0.25], [-0.3, 0.7, 0.1], [0, 0.85, -0.2], [0.05, 0.72, 0.42]].map(([x, y, z]) => ball(M(C.white), x, y, z, 0.07)),
+        box(M(C.dark), 0, 0.15, 0.25, 0.14, 0.26, 0.02), ball(glow(C.amber), 0.17, 0.35, 0.19, 0.05, 1, GEO.sph)],
+      [cyl(M(0x8A5E3C), 0, 0.45, 0, 0.5, 0.9, GEO.cyl14), dome(M(0x6E9A45), 0, 0.88, 0, 0.56, 0.6), box(M(C.dark), 0, 0.25, 0.49, 0.25, 0.42, 0.03),
+        ball(glow(C.amber), 0.3, 0.55, 0.4, 0.08, 1, GEO.sph), ball(glow(C.amber), -0.32, 0.6, 0.38, 0.07, 1, GEO.sph), ...vine(0.45, 0.85, 0.2, 0.5)],
+      [cyl(M(0x7A5236), 0, 1.3, 0, 0.3, 2.6), ...[[0, 2.9, 0, 0.8], [0.6, 2.6, 0.2, 0.55], [-0.55, 2.65, -0.1, 0.6], [0.1, 3.3, -0.2, 0.55]].map(([x, y, z, r]) => ball(M(0x3F7A44), x, y, z, r, 0.75)),
+        cyl(M(C.wood), 0.15, 1.4, 0.15, 0.65, 0.08, GEO.cyl14), box(M(0xC9A56E), 0.3, 1.68, 0.3, 0.6, 0.45, 0.5), cone(M(0xD64545), 0.3, 2.05, 0.3, 0.5, 0.35),
+        box(glow(C.amber), 0.3, 1.7, 0.56, 0.18, 0.16, 0.02), box(M(C.wood), 0.75, 0.7, 0.55, 0.05, 1.4, 0.05)],
+    ],
+    props(i, n) {
+      const out = [...pine(-1.9, -1.2, 1.0, 0x3F7A44), ...pine(1.8, -1.6, 0.8, 0x4A8048)];
+      [[-0.6, -1.5, C.teal], [0.2, -1.8, C.neonPink], [0.9, -1.3, C.teal], [-0.2, -1.1, 0xB8F06B]].forEach(([x, z, c]) => out.push(cyl(M(C.cream), x, 0.12, z, 0.04, 0.24), dome(glow(c), x, 0.22, z, 0.14, 0.7)));
+      [[-1.1, -1.9], [1.2, -2.0], [0.5, -2.1]].forEach(([x, z]) => out.push(cone(M(0x5E9A55), x, 0.2, z, 0.25, 0.4, GEO.cone12)));
+      if (i === n - 1) out.push(cyl(M(C.cream), 0.6, 0.6, -1.6, 0.18, 1.2, GEO.cyl14), dome(glow(C.neonPink), 0.6, 1.15, -1.6, 0.75, 0.6));
+      return out;
+    },
+    rim(r, s) { // roots hanging under the rock
+      return Array.from({ length: 10 }, (_, k) => {
+        const a = (k / 10) * Math.PI * 2, rr = r * 0.6, len = 1 + rnd() * 1.6;
+        return box(M(0x5A4636), Math.sin(a) * rr, -1.8 - len / 2, Math.cos(a) * rr, 0.07, len, 0.07, 0, 0, (rnd() - 0.5) * 0.4);
+      });
+    },
+    fireflies: C.amber, falls: true, fallColor: '#8fe8d8', glowRock: [C.teal, C.neonPink],
+  },
+};
+const TIER_SCALE = [0.45, 0.45, 0.4, 0.34];
+for (const key in THEMES) {
+  const th = THEMES[key];
+  th.kinds = th.kit.map(kindGeo);
+  if (th.critter) th.critterGeo = kindGeo(th.critter);
+  if (th.blades) th.bladeGeo = kindGeo(th.blades);
+}
+const crateGeo = kindGeo([box(M(C.canvas), -0.2, 0.15, 0.2, 0.32, 0.3, 0.32), box(M(C.canvas), 0.2, 0.15, 0.1, 0.32, 0.3, 0.32), box(M(C.canvas), 0, 0.47, 0.15, 0.32, 0.3, 0.32)]);
+
+// Islet scenery
+const wob = (a, s, w = 1) => 1 + w * (0.07 * Math.sin(a * 3 + s) + 0.05 * Math.sin(a * 5 + s * 2.3) + 0.03 * Math.sin(a * 9 + s * 0.7));
+const shape = (geo, s, w, rough) => {
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    if (!x && !z) continue;
+    const a = Math.atan2(x, z);
+    let k = wob(a, s, w);
+    if (rough) { const h = Math.sin(a * 41.3 + y * 17.1 + s) * 43758.5; k += (h - Math.floor(h) - 0.5) * rough; }
+    p.setXYZ(i, x * k, y, z * k);
+  }
+  geo.computeVertexNormals();
+  return geo;
+};
+const isletParts = (r, s, th) => {
+  const w = th.wobble, st = th.stretch || 1;
+  const parts = [
+    pt(shape(new THREE.CylinderGeometry(r, r * 0.97, 0.35, 28, 1), s, w), M(th.grass), 0, -0.175, 0, st, 1, 1),
+    pt(shape(new THREE.CylinderGeometry(r * 0.97, r * 0.55, 1.4, 14, 2), s, w, 0.12), M(th.rock), 0, -1.05, 0, st, 1, 1),
+    pt(shape(new THREE.ConeGeometry(r * 0.55, 1.9, 10, 2).rotateX(Math.PI), s, w, 0.18), M(th.rock2), 0, -2.7, 0, st, 1, 1),
+  ];
+  for (let i = 0; i < 22; i++) {
+    const a = (i / 22) * Math.PI * 2 + rnd() * 0.2, rr = r * wob(a, s, w) * 0.99;
+    parts.push(ball(M(i % 3 ? th.grass2 : C.moss), Math.sin(a) * rr * st, -0.32, Math.cos(a) * rr, 0.16 + rnd() * 0.1, 1.4 + rnd()));
+  }
+  // a glowing window in the rock, facing the camera
+  const a = Math.PI / 4, y = -0.9, rr = r * (0.97 - (0.42 * 0.55) / 1.4) * wob(a, s, w) * 1.03;
+  parts.push(box(glow(th.glowRock[Math.floor(rnd() * 2)]), Math.sin(a) * rr * st, y, Math.cos(a) * rr, 0.6, 0.22, 0.04, 0, a));
+  if (th.rim) parts.push(...th.rim(r, s));
+  return parts;
+};
+
+// The archipelago: one Island per Tracker, each in its own Island theme
+const TRACKERS = [
+  { name: 'Job search 2027', theme: 'moss', stages: ['Wishlist', 'Applied', 'Interview', 'Offer'] },
+  { name: 'Side projects', theme: 'harbour', stages: ['Idea', 'Sketching', 'Building', 'Testing', 'Shipped'] },
+  { name: 'House hunt', theme: 'meadow', stages: ['Saved', 'Viewing booked', 'Viewed', 'Offer made', 'Survey', 'Moved in'] },
+  { name: 'Wedding planning', theme: 'blossom', stages: ['Ideas', 'Venue', 'Guests', 'Suppliers', 'Outfits', 'Final details', 'Big day'] },
+  { name: 'Reading list', theme: 'hollow', stages: ['To read', 'Borrowed', 'Started', 'Halfway', 'Nearly done', 'Finished', 'Reviewed', 'Lent out'] },
+];
+const islands = [];
+const hits = [];
+const itemsByMesh = new Map();
+const movers = []; // things that animate: (t, dt) => void
+const fallTex = color => {
+  const c = document.createElement('canvas'); c.width = 32; c.height = 64;
+  const x = c.getContext('2d'); x.fillStyle = color; x.fillRect(0, 0, 32, 64);
+  x.fillStyle = '#e4fbf8'; for (let i = 0; i < 9; i++) x.fillRect(rnd() * 30, rnd() * 64, 2, 10 + rnd() * 14);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+};
+const across = new THREE.Vector3(1, 0, -1).normalize(), down = new THREE.Vector3(1, 0, 1).normalize();
+const SPACING = 6.8;
+let objectCount = 0;
+const placeInstanced = (isl, geo, list) => geo.map(({ mat, geo: g }) => {
+  const im = new THREE.InstancedMesh(g, mat, list.length);
+  list.forEach((it, j) => im.setMatrixAt(j, it.m));
+  im.castShadow = im.receiveShadow = true;
+  isl.add(im);
+  return im;
+});
+const points = (isl, count, color, size, at, spread) => {
+  const pp = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) pp.set([at.x + (rnd() - 0.5) * spread, rnd() * 4, at.z + (rnd() - 0.5) * spread], i * 3);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pp, 3));
+  isl.add(new THREE.Points(g, new THREE.PointsMaterial({ color, size })));
+  return { pp, g };
+};
+
+TRACKERS.forEach((tr, k) => {
+  const th = THEMES[tr.theme], n = tr.stages.length;
+  const isl = new THREE.Group();
+  isl.position.copy(down).multiplyScalar((k - 2) * 15.5).addScaledVector(across, (k % 2 ? 1 : -1) * 3);
+  isl.userData.base = isl.position.y;
+  scene.add(isl);
+  const statics = new Map(), fallGeos = [], tiers = [[], [], [], []], crates = [], zones = [], centres = [];
+  const visible = Array.from({ length: n }, (_, i) => Math.floor(150 / n) + (i < 150 % n ? 1 : 0));
+  for (let i = 0; i < n; i++) {
+    const r = 2.8 + rnd() * 0.3, s = rnd() * 10;
+    const at = across.clone().multiplyScalar((i - (n - 1) / 2) * SPACING).addScaledVector(down, (i % 2 ? -1 : 1) * 0.9);
+    centres.push(at);
+    const outer = new THREE.Matrix4().makeTranslation(at.x, 0, at.z);
+    bake(isletParts(r, s, th), outer, statics);
+    bake(th.props(i, n), outer, statics);
+    if (i > 0) for (let st = 0; st < 3; st++) {
+      const p = centres[i - 1].clone().lerp(at, 0.4 + st * 0.1);
+      bake([cyl(M(C.path), 0, 0, 0, 0.3, 0.16, GEO.cyl)], new THREE.Matrix4().makeTranslation(p.x, -0.25, p.z), statics);
+    }
+    if (th.falls && (i === Math.floor(n / 2) || i === 0)) {
+      const a = Math.atan2(-0.6, 1), rr = r * wob(a, s, th.wobble) + 0.05;
+      fallGeos.push(new THREE.BoxGeometry(0.35, 5, 0.06).toNonIndexed().applyMatrix4(mat4(at.x + Math.sin(a) * rr, -2.5, at.z + Math.cos(a) * rr, 0, a)));
+    }
+    // Items on a jittered grid, clear of the props at the back
+    const spots = [];
+    for (let gx = -r; gx <= r; gx += 0.5) for (let gz = -r; gz <= r; gz += 0.5) {
+      const x = gx + (rnd() - 0.5) * 0.15, z = gz + (rnd() - 0.5) * 0.15;
+      if (Math.hypot(x, z) < r - 0.45 && !(z < -0.8 && z > -2.6 && x > -2.6 && x < 2.4)) spots.push([x, z]);
+    }
+    spots.sort(() => rnd() - 0.5);
+    const tier = Math.round((i / (n - 1)) * 3);
+    const count = Math.min(visible[i], spots.length - 1);
+    for (let j = 0; j < count; j++) {
+      const [x, z] = spots[j];
+      tiers[tier].push({ m: mat4(at.x + x * (th.stretch || 1), 0, at.z + z, 0, Math.floor(rnd() * 4) * (Math.PI / 2), 0, TIER_SCALE[tier]), stage: tr.stages[i], title: `${tr.stages[i]} Item ${j + 1}` });
+    }
+    objectCount += count;
+    const hidden = 5 + Math.floor(rnd() * 30);
+    const [cx, cz] = spots[count];
+    crates.push({ m: mat4(at.x + cx, 0, at.z + cz), stage: tr.stages[i], title: `${hidden} more Items`, cluster: hidden });
+    zones.push({ name: tr.stages[i], count: count + hidden, at: new THREE.Vector3(at.x, 2.4, at.z), cl: new THREE.Vector3(at.x + cx, 1, at.z + cz), hidden });
+  }
+  addMerged(statics, isl);
+  if (fallGeos.length) {
+    const tex = fallTex(th.fallColor || '#86d8d1');
+    isl.add(new THREE.Mesh(mergeGeos(fallGeos, true), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.9 })));
+    movers.push((t, dt) => (tex.offset.y += dt * 0.9));
+  }
+  tiers.forEach((list, tier) => {
+    if (!list.length) return;
+    placeInstanced(isl, th.kinds[tier], list).forEach(im => { hits.push(im); itemsByMesh.set(im, list); });
+    if (tier === 3 && th.bladeGeo) { // windmill sails turn
+      const hub = new THREE.Matrix4().makeTranslation(0, 1.55, 0.5), rot = new THREE.Matrix4(), tmp = new THREE.Matrix4();
+      const ims = placeInstanced(isl, th.bladeGeo, list);
+      movers.push(t => ims.forEach(im => { list.forEach((it, j) => im.setMatrixAt(j, tmp.multiplyMatrices(it.m, hub).multiply(rot.makeRotationZ(t * 1.2 + j)))); im.instanceMatrix.needsUpdate = true; }));
+    }
+  });
+  placeInstanced(isl, crateGeo, crates).forEach(im => { hits.push(im); itemsByMesh.set(im, crates); });
+  // Critters hop between the islets' props
+  if (th.critterGeo) {
+    const list = centres.flatMap(c => [0, 1].map(() => ({ x: c.x + (rnd() - 0.5) * 3, z: c.z - 1.2 + rnd() * 0.6, ry: rnd() * 6, ph: rnd() * 6 })));
+    const ims = placeInstanced(isl, th.critterGeo, list.map(c => ({ m: mat4(c.x, 0, c.z, 0, c.ry) })));
+    const m = new THREE.Matrix4();
+    movers.push(t => ims.forEach(im => { list.forEach((c, j) => im.setMatrixAt(j, m.compose(v3.set(c.x, Math.max(0, Math.sin(t * 5 + c.ph)) * 0.2, c.z), q.setFromEuler(e.set(0, c.ry, 0)), sc.set(1, 1, 1)))); im.instanceMatrix.needsUpdate = true; }));
+  }
+  if (th.boats) centres.forEach((c, i) => {
+    if (i % 2) return;
+    const g = new THREE.Group();
+    addMerged([box(M(0xC9764A), 0, 0, 0, 0.9, 0.22, 0.4), box(M(C.cream), 0.05, 0.2, 0, 0.4, 0.2, 0.3), cyl(M(C.wood), -0.15, 0.55, 0, 0.02, 0.9), box(M(C.white), -0.1, 0.6, 0.02, 0.02, 0.6, 0.4, 0, Math.PI / 2), ball(glow(C.neonCyan), 0.3, 0.2, 0.18, 0.04, 1, GEO.sph)], g);
+    g.position.set(c.x + 3.4, -0.6, c.z + 2.2);
+    isl.add(g);
+    movers.push(t => { g.position.y = -0.6 + Math.sin(t * 1.3 + i) * 0.08; g.rotation.z = Math.sin(t * 1.1 + i) * 0.08; });
+  });
+  if (th.balloon) {
+    const g = new THREE.Group();
+    addMerged([ball(M(0xE05A47), 0, 0, 0, 0.9, 1.1, GEO.sph), ball(M(0xF2C230), 0, 0, 0, 0.92, 0.5, GEO.sph), cone(M(0xE05A47), 0, -0.95, 0, 0.45, 0.6, GEO.cone12),
+      box(M(C.wood), 0, -1.6, 0, 0.4, 0.3, 0.4), ...[[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]].map(([x, z]) => box(M(0x5A4636), x, -1.35, z, 0.02, 0.4, 0.02))], g);
+    const home = centres[Math.floor(n / 2)].clone();
+    isl.add(g);
+    movers.push(t => g.position.set(home.x + Math.sin(t * 0.2) * 2, 6 + Math.sin(t * 0.7) * 0.4, home.z - 2 + Math.cos(t * 0.2) * 1.5));
+  }
+  if (th.petals) {
+    const p = points(isl, 70, th.petals, 0.12, centres[0].clone().lerp(centres[n - 1], 0.5), n * SPACING);
+    movers.push((t, dt) => { for (let j = 1; j < p.pp.length; j += 3) { p.pp[j] -= dt * 0.35; p.pp[j - 1] += Math.sin(t + j) * dt * 0.15; if (p.pp[j] < -0.2) p.pp[j] = 3.8; } p.g.attributes.position.needsUpdate = true; });
+  }
+  if (th.fireflies) {
+    const p = points(isl, 90, th.fireflies, 0.1, centres[0].clone().lerp(centres[n - 1], 0.5), n * SPACING);
+    const base = p.pp.slice();
+    movers.push(t => { for (let j = 0; j < p.pp.length; j += 3) { p.pp[j] = base[j] + Math.sin(t * 0.7 + j) * 0.3; p.pp[j + 1] = base[j + 1] + Math.sin(t * 1.3 + j * 0.5) * 0.3; } p.g.attributes.position.needsUpdate = true; });
+  }
+  islands.push({ g: isl, n, zones, name: tr.name, theme: th.name, width: n * SPACING });
+});
+
+// Place everything that moves once, so it sits right even with reduced motion
+movers.forEach(f => f(0, 0));
+
+// Clouds: one merged mesh
+{
+  const parts = [];
+  for (let i = 0; i < 26; i++) {
+    const x = (rnd() - 0.5) * 90, y = -8 - rnd() * 5, z = (rnd() - 0.5) * 90, s = 1 + rnd() * 1.5;
+    parts.push(...[[0, 0, 0, 1], [0.9, -0.1, 0.2, 0.75], [-0.85, -0.15, 0.1, 0.7], [0.3, 0.35, -0.3, 0.65]].map(([a, b, c, r]) => ball(M(C.cloud), x + a * s, y + b * s, z + c * s, r * s, 0.6, GEO.sph)));
+  }
+  const b = new Map(); bake(parts, new THREE.Matrix4(), b);
+  for (const [mat, geos] of b) scene.add(new THREE.Mesh(mergeGeos(geos), mat));
+}
+
+// Labels: Island names and themes, Zone names, Cluster counts
+const tagsEl = document.getElementById('tags');
+const tags = [];
+const tag = (cls, text, sub, at, obj) => {
+  const el = document.createElement('div'); el.className = 'tag ' + cls; el.textContent = text;
+  if (sub) { const s = document.createElement('small'); s.textContent = sub; el.append(s); }
+  tagsEl.append(el);
+  tags.push({ el, at, obj });
+};
+islands.forEach(isl => {
+  tag('isl', isl.name, `${isl.theme} · ${isl.n} Zones`, new THREE.Vector3(0, 4.4, 0).addScaledVector(across, -isl.width / 2 - 1.5), isl.g);
+  isl.zones.forEach(z => { tag('', `${z.name} ${z.count}`, '', z.at, isl.g); tag('cl', `+${z.hidden}`, '', z.cl, isl.g); });
+});
+
+// Hover
+const card = document.getElementById('card');
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+const marker = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.05, 6, 20).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xA4583D }));
+marker.visible = false; scene.add(marker);
+let pendingHover = null;
+const hoverLat = [];
+const pick = (x, y) => {
+  const t0 = performance.now();
+  ptr.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
+  ray.setFromCamera(ptr, cam);
+  const hit = ray.intersectObjects(hits)[0];
+  if (!hit) { marker.visible = false; card.classList.remove('on'); }
+  else {
+    const it = itemsByMesh.get(hit.object)[hit.instanceId];
+    const p = new THREE.Vector3().setFromMatrixPosition(it.m);
+    hit.object.parent.localToWorld(p);
+    marker.position.copy(p).y += 0.05; marker.visible = true;
+    card.textContent = `${it.stage}: ${it.title}`;
+    card.style.transform = `translate(${Math.min(x + 16, innerWidth - 200)}px,${y + 16}px)`;
+    card.classList.add('on');
+  }
+  pendingHover = t0;
+};
+renderer.domElement.addEventListener('pointermove', ev => pick(ev.clientX, ev.clientY));
+renderer.domElement.addEventListener('pointerleave', () => { marker.visible = false; card.classList.remove('on'); });
+
+// Size and framing
+let dprCap = 2;
+const home = { target: new THREE.Vector3(), half: 10 };
+const size = () => {
+  renderer.setPixelRatio(Math.min(devicePixelRatio, dprCap));
+  renderer.setSize(innerWidth, innerHeight);
+  const a = innerWidth / innerHeight;
+  cam.position.copy(home.target).add(OFFSET); cam.lookAt(home.target); cam.updateMatrixWorld();
+  let mx = 0, my = 0;
+  const inv = cam.matrixWorldInverse, c0 = home.target.clone().applyMatrix4(inv);
+  islands.forEach(isl => [-1, 1].forEach(sgn => [6, -4].forEach(h => {
+    const p = isl.g.position.clone().addScaledVector(across, (sgn * isl.width) / 2).setY(h).applyMatrix4(inv).sub(c0);
+    mx = Math.max(mx, Math.abs(p.x)); my = Math.max(my, Math.abs(p.y));
+  })));
+  home.half = Math.max(my * 1.1, (mx * 1.05) / a);
+  Object.assign(cam, { left: -home.half * a, right: home.half * a, top: home.half, bottom: -home.half });
+  cam.updateProjectionMatrix();
+};
+const resetView = () => { controls.target.copy(home.target); cam.position.copy(home.target).add(OFFSET); cam.zoom = 1; cam.updateProjectionMatrix(); };
+addEventListener('resize', size);
+size(); resetView();
+
+document.getElementById('shadows').addEventListener('change', ev => {
+  renderer.shadowMap.enabled = ev.target.checked;
+  Object.values(mats).forEach(m => (m.needsUpdate = true));
+});
+document.getElementById('dpr').addEventListener('change', ev => { dprCap = +ev.target.value; size(); });
+
+// Benchmark: scripted pan, zoom and hover; frame times from requestAnimationFrame
+const PHASES = [['Pan', 8000], ['Zoom', 7000], ['Hover', 5000]];
+let bench = null;
+const pct = (arr, p) => { const s = [...arr].sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor((p / 100) * s.length))] : 0; };
+const gpuName = () => {
+  const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
+  return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+};
+const runBtn = document.getElementById('run'), out = document.getElementById('out');
+runBtn.addEventListener('click', () => {
+  if (bench) return;
+  resetView();
+  controls.enabled = false;
+  runBtn.disabled = true;
+  hoverLat.length = 0;
+  out.textContent = 'Running… keep this tab in front.';
+  bench = { start: performance.now(), last: 0, frames: PHASES.map(() => []), calls: 0, tris: 0, samples: 0 };
+});
+const drive = now => {
+  const t = now - bench.start;
+  let acc = 0;
+  const idx = PHASES.findIndex(([, d]) => (acc += d) > t);
+  if (idx < 0) return finish();
+  const start = PHASES.slice(0, idx).reduce((s, [, d]) => s + d, 0), u = (t - start) / PHASES[idx][1];
+  const span = home.half * 0.9;
+  if (idx === 0) {
+    const off = across.clone().multiplyScalar(Math.sin(u * Math.PI * 2) * span).addScaledVector(down, Math.sin(u * Math.PI * 4) * span * 0.5);
+    controls.target.copy(home.target).add(off);
+    cam.position.copy(controls.target).add(OFFSET);
+  } else if (idx === 1) {
+    cam.zoom = 1 + (2.2 * (1 - Math.cos(u * Math.PI * 4))) / 2;
+    cam.updateProjectionMatrix();
+  } else {
+    if (cam.zoom !== 2) { cam.zoom = 2; cam.updateProjectionMatrix(); controls.target.copy(islands[2].g.position); cam.position.copy(controls.target).add(OFFSET); }
+    const im = hits[Math.floor(rnd() * hits.length)], list = itemsByMesh.get(im), it = list[Math.floor(rnd() * list.length)];
+    const p = new THREE.Vector3().setFromMatrixPosition(it.m); im.parent.localToWorld(p); p.project(cam);
+    // a real pointer event at a random moment, so the wait for the next frame counts
+    const x = ((p.x + 1) / 2) * innerWidth, y = ((1 - p.y) / 2) * innerHeight;
+    setTimeout(() => renderer.domElement.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, bubbles: true })), rnd() * 16);
+  }
+  if (bench.last) bench.frames[idx].push(now - bench.last);
+  bench.last = now;
+};
+const finish = () => {
+  const all = bench.frames.flat(), secs = all.reduce((a, b) => a + b, 0) / 1000;
+  const r = {
+    date: new Date().toLocaleString(), gpu: gpuName(), browser: navigator.userAgent,
+    screen: `${innerWidth}×${innerHeight} CSS px, pixel ratio ${+renderer.getPixelRatio().toFixed(2)}`, shadows: renderer.shadowMap.enabled,
+    objects: objectCount, drawCalls: Math.round(bench.calls / bench.samples), triangles: Math.round(bench.tris / bench.samples),
+    avgFps: +(all.length / secs).toFixed(1), p50ms: +pct(all, 50).toFixed(1), p95ms: +pct(all, 95).toFixed(1), p99ms: +pct(all, 99).toFixed(1), maxMs: +Math.max(...all).toFixed(1),
+    phases: Object.fromEntries(PHASES.map(([name], i) => [name, { fps: +(bench.frames[i].length / (bench.frames[i].reduce((a, b) => a + b, 0) / 1000)).toFixed(1), p95ms: +pct(bench.frames[i], 95).toFixed(1) }])),
+    hoverP95ms: +pct(hoverLat, 95).toFixed(1),
+  };
+  bench = null; controls.enabled = true; runBtn.disabled = false; resetView();
+  const mark = ok => `<span class="${ok ? 'ok' : 'bad'}">${ok ? 'pass' : 'fail'}</span>`;
+  out.innerHTML = `<table>
+<tr><td>Average fps (laptop target about 60, phone about 30)</td><td>${r.avgFps}</td></tr>
+<tr><td>Slowest frames, p95 (laptop target under 33 ms) ${mark(r.p95ms < 33)}</td><td>${r.p95ms} ms</td></tr>
+<tr><td>Hover, p95 (target under 100 ms) ${mark(r.hoverP95ms < 100)}</td><td>${r.hoverP95ms} ms</td></tr>
+<tr><td>Pan / Zoom / Hover fps</td><td>${r.phases.Pan.fps} / ${r.phases.Zoom.fps} / ${r.phases.Hover.fps}</td></tr>
+<tr><td>Draw calls · triangles</td><td>${r.drawCalls} · ${r.triangles.toLocaleString()}</td></tr>
+</table><div class="row"><button id="copy">Copy results</button></div><pre id="json"></pre>`;
+  const json = JSON.stringify(r, null, 2);
+  document.getElementById('json').textContent = json;
+  document.getElementById('copy').addEventListener('click', ev => {
+    navigator.clipboard.writeText(json).then(() => (ev.target.textContent = 'Copied'), () => (ev.target.textContent = 'Copy failed: select the text below'));
+  });
+  window.benchResult = r;
+};
+
+// Loop
+const hud = document.getElementById('hud');
+const v = new THREE.Vector3();
+let prev = performance.now(), hudAt = 0, hudFrames = 0, hudSum = 0;
+renderer.setAnimationLoop(() => {
+  const now = performance.now(), dt = (now - prev) / 1000, t = now / 1000;
+  prev = now;
+  if (bench) drive(now);
+  if (!calm) {
+    islands.forEach((isl, i) => (isl.g.position.y = isl.g.userData.base + Math.sin(t * 0.6 + i * 1.3) * 0.15));
+    movers.forEach(f => f(t, dt));
+  }
+  if (!bench) controls.update();
+  renderer.render(scene, cam);
+  if (bench) { bench.calls += renderer.info.render.calls; bench.tris += renderer.info.render.triangles; bench.samples++; }
+  for (const tg of tags) {
+    v.copy(tg.at); tg.obj.localToWorld(v); v.project(cam);
+    const off = Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1;
+    tg.el.style.display = off ? 'none' : '';
+    if (!off) tg.el.style.transform = `translate(${((v.x + 1) / 2) * innerWidth}px,${((1 - v.y) / 2) * innerHeight}px) translate(-50%,-100%)`;
+  }
+  if (pendingHover !== null) { hoverLat.push(performance.now() - pendingHover); pendingHover = null; }
+  hudFrames++; hudSum += dt;
+  if (now - hudAt > 500) {
+    hud.innerHTML = `${(hudFrames / hudSum).toFixed(0)} fps<br><span>${((hudSum / hudFrames) * 1000).toFixed(1)} ms · ${renderer.info.render.calls} calls</span>`;
+    hudAt = now; hudFrames = 0; hudSum = 0;
+  }
+});
+}
+</script>
+</body>
+</html>

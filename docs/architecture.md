@@ -106,17 +106,17 @@ tracking data + Milestones
 2. World description       pure, render-ready data: Islands, Zones, objects, positions, tiers
         │
         ▼
-3. Theme assets            the theme definition: which pre-rendered images and design tokens each kind of element uses
+3. Theme                   the theme definition: the palette and the shapes each kind of element is built from
         │
         ▼
-4. DOM/CSS renderer        React components that draw the description, using the assets
+4. three.js renderer       draws the description in WebGL, using the theme
 ```
 
 - Parts 1 and 2 never import rendering code, and get unit tests.
 - The renderer (part 4) never reads Trackers, Items or Milestones directly. It only receives a world description.
-- To switch to PixiJS, only part 4 is replaced. No renderer interface is built in advance: the world description is the contract, and that's enough.
+- To switch renderers, only part 4 is replaced. No renderer interface is built in advance: the world description is the contract, and that's enough.
 
-Whether the renderer is DOM/CSS is still provisional until the performance prototype (#21) is decided.
+Why three.js, with art built in code: [ADR-0006](adr/0006-three-js-world-with-art-in-code.md).
 
 ## Engineering principles
 
