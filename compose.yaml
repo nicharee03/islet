@@ -21,6 +21,9 @@ services:
     environment:
       DJANGO_DEBUG: "true"
       POSTGRES_HOST: db
+      # From a git-ignored .env next to this file; see .env.example.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
     ports:
       - "8000:8000"
     volumes:

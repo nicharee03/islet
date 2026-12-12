@@ -4,6 +4,7 @@ import { useAuth } from './authContext'
 import styles from '../../shared/forms/Form.module.css'
 import { FormErrors } from '../../shared/forms/FormParts'
 import { text, useSubmit } from '../../shared/forms/useSubmit'
+import { GmailConnection } from '../email/GmailConnection'
 
 export function ProfilePage() {
   const { user, setUser } = useAuth()
@@ -44,6 +45,7 @@ export function ProfilePage() {
         </button>
         {saved && <p role="status">Saved.</p>}
       </form>
+      <GmailConnection />
     </section>
   )
 }

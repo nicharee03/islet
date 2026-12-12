@@ -72,6 +72,20 @@ Settings come from environment variables:
 | `DJANGO_EMAIL_BACKEND` | console backend       | Production sets SMTP (#10)                |
 | `DJANGO_DEFAULT_FROM_EMAIL` | `Islet <noreply@localhost>` |                     |
 | `DJANGO_AUTH_THROTTLE_RATE` | `20/min`         | Per-IP limit on sign-in, sign-up and password reset |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | empty | Gmail for Email import. Empty means it's off |
+| `GOOGLE_REDIRECT_URI` | `http://localhost:5173/api/email/gmail/callback/` | Must match the OAuth client |
+
+### Connecting Gmail locally
+
+Email import reads Gmail through your own Google OAuth client in Testing mode (see ADR-0005).
+
+1. In the Google Cloud console, create a project and enable the **Gmail API**.
+2. Set up the **OAuth consent screen**: External, publishing status **Testing**, add the scope `https://www.googleapis.com/auth/gmail.readonly`, and add each Gmail address that may connect as a **test user** (at most 100).
+3. Create an **OAuth client ID** of type **Web application**, with the authorised redirect URI `http://localhost:5173/api/email/gmail/callback/`.
+4. Copy `.env.example` to `.env` (git-ignored) and fill in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, then restart with `docker compose up -d --build`.
+5. In Islet, open **Profile → Email import**, agree to the notice and choose **Connect Gmail**.
+
+In Testing mode, Google expires the connection after 7 days. Islet then shows **Reconnect Gmail**.
 
 ## Quality checks
 
