@@ -1,0 +1,12 @@
+# Development image: runs the Vite dev server.
+FROM node:26-alpine
+
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+RUN npm ci
+
+COPY . .
+
+EXPOSE 5173
+CMD ["npm", "run", "dev"]
