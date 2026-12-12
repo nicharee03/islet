@@ -12,6 +12,7 @@ const tracker = {
   template: 'job-applications',
   created_at: '2026-12-12T00:00:00Z',
   archived_at: null,
+  milestones: 3,
   stages: [
     { id: 1, name: 'Wishlist', position: 0 },
     { id: 2, name: 'Interview', position: 1 },
@@ -60,6 +61,7 @@ describe('Closing Items', () => {
     const user = userEvent.setup()
 
     expect(await screen.findByText('Globex')).toBeInTheDocument()
+    expect(screen.getByText('3 Milestones')).toBeInTheDocument()
     expect(screen.queryByText('Acme')).toBeNull()
 
     await user.click(screen.getByLabelText('Closed Items'))
