@@ -23,6 +23,8 @@ class SignUpSerializer(serializers.ModelSerializer[User]):
     class Meta:
         model = User
         fields = ["email", "password", "time_zone"]
+        # validate_email checks uniqueness after normalizing; the model's check would run first.
+        extra_kwargs: dict[str, dict[str, Any]] = {"email": {"validators": []}}
 
     def validate_email(self, value: str) -> str:
         email = User.objects.normalize_email(value)
