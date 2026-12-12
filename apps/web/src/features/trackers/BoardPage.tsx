@@ -1,44 +1,105 @@
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { api, type Schemas } from '../../shared/api/client'
+import form from '../../shared/forms/Form.module.css'
+import { Field, FormErrors } from '../../shared/forms/FormParts'
+import { text, useSubmit } from '../../shared/forms/useSubmit'
 import styles from './BoardPage.module.css'
 
-/** A Tracker's Board: one column per Stage, in order. */
+type Loaded = { tracker: Schemas['TrackerDetail']; items: Schemas['Item'][] }
+
+/** A Tracker's Board: one column per Stage, in order, holding its Items. */
 export function BoardPage() {
   const id = Number(useParams().id)
-  const [tracker, setTracker] = useState<
-    Schemas['TrackerDetail'] | 'missing' | null
-  >(null)
+  const navigate = useNavigate()
+  const [loaded, setLoaded] = useState<Loaded | 'missing' | null>(null)
 
   useEffect(() => {
     let cancelled = false
-    api
-      .GET('/api/trackers/{id}/', { params: { path: { id } } })
-      .then(({ data }) => data ?? 'missing')
+    Promise.all([
+      api.GET('/api/trackers/{id}/', { params: { path: { id } } }),
+      api.GET('/api/items/', { params: { query: { tracker: id } } }),
+    ])
+      .then(([tracker, items]) =>
+        tracker.data && items.data
+          ? { tracker: tracker.data, items: items.data }
+          : 'missing',
+      )
       .catch(() => 'missing' as const)
       .then((result) => {
-        if (!cancelled) setTracker(result)
+        if (!cancelled) setLoaded(result)
       })
     return () => {
       cancelled = true
     }
   }, [id])
 
-  if (tracker === null) return <p role="status">Loading Board…</p>
-  if (tracker === 'missing')
+  const { errors, pending, onSubmit } = useSubmit(async (data) => {
+    const result = await api.POST('/api/items/', {
+      body: {
+        tracker: id,
+        title: text(data, 'title'),
+        stage: Number(text(data, 'stage')),
+      },
+    })
+    if (result.data) navigate(`/items/${result.data.id}`)
+    return result
+  })
+
+  if (loaded === null) return <p role="status">Loading Board…</p>
+  if (loaded === 'missing')
     return <p role="alert">This Tracker doesn&apos;t exist.</p>
 
+  const { tracker, items } = loaded
   return (
     <section>
       <h2>{tracker.name}</h2>
       <ol className={styles.board} aria-label="Stages">
-        {tracker.stages.map((stage) => (
-          <li key={stage.id} className={styles.column}>
-            <h3 className={styles.stage}>{stage.name}</h3>
-            <p className={styles.empty}>No Items</p>
-          </li>
-        ))}
+        {tracker.stages.map((stage) => {
+          const here = items.filter((item) => item.stage === stage.id)
+          return (
+            <li key={stage.id} className={styles.column}>
+              <h3 className={styles.stage}>{stage.name}</h3>
+              {here.length === 0 ? (
+                <p className={styles.empty}>No Items</p>
+              ) : (
+                <ul className={styles.items} aria-label={stage.name}>
+                  {here.map((item) => (
+                    <li key={item.id} className={styles.item}>
+                      <Link to={`/items/${item.id}`}>{item.title}</Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          )
+        })}
       </ol>
+
+      <h3>New Item</h3>
+      <form className={form.form} onSubmit={onSubmit} noValidate>
+        <FormErrors errors={errors.form ?? errors.stage ?? errors.tracker} />
+        <Field
+          label="Title"
+          name="title"
+          required
+          maxLength={200}
+          errors={errors.title}
+        />
+        <div className={form.field}>
+          <label htmlFor="stage">Stage</label>
+          <select id="stage" name="stage">
+            {tracker.stages.map((stage) => (
+              <option key={stage.id} value={stage.id}>
+                {stage.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <button className={form.button} disabled={pending}>
+          Add Item
+        </button>
+      </form>
     </section>
   )
 }

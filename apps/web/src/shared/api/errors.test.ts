@@ -17,6 +17,15 @@ describe('fieldErrors', () => {
     })
   })
 
+  it('keys nested messages by their path', () => {
+    expect(
+      fieldErrors({
+        values: { '3': ['Must be a link.'] },
+        title: ['Required.'],
+      }),
+    ).toEqual({ 'values.3': ['Must be a link.'], title: ['Required.'] })
+  })
+
   it('falls back to a generic message for a body it cannot read', () => {
     expect(fieldErrors('<html>Bad gateway</html>')).toEqual({
       form: ['Something went wrong. Please try again.'],
