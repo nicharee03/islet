@@ -52,7 +52,7 @@ How the numbers are taken:
 |---|---|---|---|---|---|---|---|---|---|
 | 2026-12-12 | Laptop, i7-13700H (automated check, one theme) | Intel Iris Xe (integrated) | Chromium 160 (Playwright) | Above 60 Hz | 1 | 102.6 | 11.8 ms | 8.5 ms | Yes |
 | 2026-12-12 | Laptop, i7-13700H (automated check, 5 themes, middle of 3 runs: 75.0, 84.6, 89.5 fps) | Intel Iris Xe (integrated) | Chromium 160 (Playwright) | Above 60 Hz | 1 | 84.6 | 12.4 ms | 9.0 ms | Yes |
-| | Laptop | | Chrome | | | | | | |
+| 2026-12-12 | Laptop, i7-13700H (by hand, middle of 3 runs: 50.2, 96.0, 98.5 fps) | Intel Iris Xe (integrated) | Chrome 158 | Above 60 Hz | 1.25 | 96.0 | 12.4 ms | 10.9 ms | Yes |
 | | Laptop | | Firefox | | | | | | |
 | | Phone | | | | | | | | |
 
