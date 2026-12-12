@@ -104,7 +104,7 @@ def test_a_task_created_already_completed_earns_its_milestone(
     assert kinds().count("task_completed") == 1
 
 
-@pytest.mark.parametrize("outcome", ["Rejected", "Offer accepted", "Withdrew"])
+@pytest.mark.parametrize("outcome", ["Rejected", "Offer accepted", "Withdrawn"])
 def test_closing_writes_one_milestone_whatever_the_outcome(
     api: APIClient, tracker: Tracker, outcome: str
 ) -> None:
