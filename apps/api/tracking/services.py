@@ -23,6 +23,7 @@ from tracking.models import (
     Outcome,
     OutcomeKind,
     Stage,
+    StageChange,
     Tracker,
 )
 
@@ -289,20 +290,45 @@ def clean_values(fields: Iterable[Field], values: dict[str, Any]) -> dict[str, A
     return cleaned
 
 
+@transaction.atomic
 def create_item(
     tracker: Tracker, title: str, values: dict[str, Any], stage: Stage | None = None
 ) -> Item:
-    """Creates an Item, in the first Stage unless another of the Tracker's Stages is given."""
+    """Creates an Item, in the first Stage unless another of the Tracker's Stages is given.
+
+    Its Stage history starts with a Stage change into that Stage.
+    """
     if stage is None:
         stage = tracker.stages.all()[0]  # Stages are ordered, and a Tracker always has one.
     elif stage.tracker_id != tracker.pk:
         raise ValidationError({"stage": ["This Stage belongs to another Tracker."]})
-    return Item.objects.create(
+    item = Item.objects.create(
         tracker=tracker,
         stage=stage,
         title=title,
         values=clean_values(tracker.fields.all(), values),
     )
+    StageChange.objects.create(item=item, to_stage=stage, at=item.created_at)
+    return item
+
+
+@transaction.atomic
+def move_item(item: Item, stage: Stage) -> Item:
+    """Moves an Item to any Stage of its Tracker, and appends a Stage change.
+
+    Moving it to the Stage it's already in changes nothing.
+    """
+    item = Item.objects.select_for_update().get(pk=item.pk)
+    if stage.tracker_id != item.tracker_id:
+        raise ValidationError({"stage": ["This Stage belongs to another Tracker."]})
+    if stage.pk == item.stage_id:
+        return item
+    StageChange.objects.create(
+        item=item, from_stage_id=item.stage_id, to_stage=stage, at=timezone.now()
+    )
+    item.stage = stage
+    item.save(update_fields=["stage", "updated_at"])
+    return item
 
 
 def archive_tracker(tracker: Tracker) -> Tracker:

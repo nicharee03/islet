@@ -4,7 +4,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import QuerySet
 from rest_framework import serializers
 
-from tracking.models import Field, Item, Note, Outcome, Stage, Tracker
+from tracking.models import Field, Item, Note, Outcome, Stage, StageChange, Tracker
 from tracking.services import clean_values, create_item, template_slugs
 
 
@@ -135,3 +135,13 @@ class NoteSerializer(serializers.ModelSerializer[Note]):
 
 class NoteUpdateSerializer(NoteSerializer):
     item = serializers.PrimaryKeyRelatedField(read_only=True)  # type: ignore[assignment,var-annotated]
+
+
+class ItemMoveSerializer(serializers.Serializer[None]):
+    stage = serializers.PrimaryKeyRelatedField(queryset=Stage.objects.all())
+
+
+class StageChangeSerializer(serializers.ModelSerializer[StageChange]):
+    class Meta:
+        model = StageChange
+        fields = ["id", "from_stage", "to_stage", "at"]

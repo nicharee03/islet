@@ -1,5 +1,6 @@
 from typing import Any
 
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import QuerySet
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import mixins, status, viewsets
@@ -11,10 +12,12 @@ from rest_framework.serializers import BaseSerializer
 
 from tracking.models import Item, Note, Tracker
 from tracking.serializers import (
+    ItemMoveSerializer,
     ItemSerializer,
     ItemUpdateSerializer,
     NoteSerializer,
     NoteUpdateSerializer,
+    StageChangeSerializer,
     TemplateSerializer,
     TrackerCreateSerializer,
     TrackerDetailSerializer,
@@ -24,6 +27,7 @@ from tracking.services import (
     archive_tracker,
     create_tracker,
     load_template,
+    move_item,
     restore_tracker,
     template_slugs,
 )
@@ -115,6 +119,26 @@ class ItemViewSet(viewsets.ModelViewSet[Item]):
 
     def get_serializer_class(self) -> type[BaseSerializer[Item]]:
         return ItemUpdateSerializer if self.action == "partial_update" else ItemSerializer
+
+    @extend_schema(request=ItemMoveSerializer, responses=ItemSerializer)
+    @action(detail=True, methods=["post"])
+    def move(self, request: Request, pk: str) -> Response:
+        """Moves the Item to another Stage of its Tracker, recording a Stage change."""
+        item = self.get_object()
+        serializer = ItemMoveSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            item = move_item(item, serializer.validated_data["stage"])
+        except DjangoValidationError as e:
+            raise ValidationError(e.message_dict) from e
+        return Response(ItemSerializer(item).data)
+
+    @extend_schema(responses=StageChangeSerializer(many=True))
+    @action(detail=True, methods=["get"], url_path="stage-changes")
+    def stage_changes(self, request: Request, pk: str) -> Response:
+        """The Item's Stage history, oldest first."""
+        changes = self.get_object().stage_changes.all()
+        return Response(StageChangeSerializer(changes, many=True).data)
 
 
 @extend_schema_view(list=extend_schema(parameters=[_id_param("item", "Notes on the Item")]))

@@ -291,6 +291,65 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/items/{id}/move/:
+    post:
+      operationId: items_move_create
+      description: Moves the Item to another Stage of its Tracker, recording a Stage
+        change.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this item.
+        required: true
+      tags:
+      - items
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemMoveRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ItemMoveRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ItemMoveRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+          description: ''
+  /api/items/{id}/stage-changes/:
+    get:
+      operationId: items_stage_changes_list
+      description: The Item's Stage history, oldest first.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this item.
+        required: true
+      tags:
+      - items
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StageChange'
+          description: ''
   /api/notes/:
     get:
       operationId: notes_list
@@ -620,6 +679,13 @@ components:
       - title
       - tracker
       - updated_at
+    ItemMoveRequest:
+      type: object
+      properties:
+        stage:
+          type: integer
+      required:
+      - stage
     ItemRequest:
       type: object
       description: 'An Item. When creating one, its Stage is optional: it starts in
@@ -872,6 +938,24 @@ components:
       - id
       - name
       - position
+    StageChange:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        from_stage:
+          type: integer
+          nullable: true
+        to_stage:
+          type: integer
+        at:
+          type: string
+          format: date-time
+      required:
+      - at
+      - id
+      - to_stage
     StatusEnum:
       enum:
       - ok
