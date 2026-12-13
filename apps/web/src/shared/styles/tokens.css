@@ -27,12 +27,16 @@
   --world-glow: #ffd96a;
   --world-path: #e6c98f;
   --world-gold: #f0c63e;
-  --world-flower: #b493d6;
+  --world-flower: #f29bb5;
   --world-cloud: #f6f9fc;
   --world-tech: #f2a23a;
   --world-moss: #2f6e3b;
   --world-leaf: #4f9c48;
   --world-lime: #cfe070;
+  --world-teal: #3c8c7c;
+  --world-olive: #7f9450;
+  --world-panel: #2f4f7d;
+  --world-tank: #9b86c4;
 
   /* Typography */
   --font-family-base: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
