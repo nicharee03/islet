@@ -4,7 +4,7 @@ import styles from '../../shared/forms/Form.module.css'
 import { Field, FormErrors } from '../../shared/forms/FormParts'
 import { text, useSubmit } from '../../shared/forms/useSubmit'
 import { useAuth } from '../auth/authContext'
-import { formatDue, toLocalInput } from './due'
+import { formatDue, toLocalInput } from '../../shared/due'
 import tasks from './Tasks.module.css'
 
 type Task = Schemas['Task']

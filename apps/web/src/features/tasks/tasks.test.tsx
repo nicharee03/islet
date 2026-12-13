@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { App } from '../../app/App'
 import { stubApi } from '../../test/stubApi'
-import { formatDate } from './due'
+import { formatDate } from '../../shared/due'
 
 const me = (time_zone = 'UTC') => ({
   status: 200,

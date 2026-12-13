@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { api, type Schemas } from '../../shared/api/client'
 import styles from '../../shared/forms/Form.module.css'
 import { useAuth } from '../auth/authContext'
-import { formatDate, formatTime } from './due'
+import { formatDate, formatTime } from '../../shared/due'
 import upcoming from './UpcomingPage.module.css'
 
 type Upcoming = Schemas['UpcomingTask']
