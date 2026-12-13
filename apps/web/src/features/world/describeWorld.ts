@@ -156,6 +156,7 @@ export function describeWorld(
       const along = (i - (n - 1) / 2) * ZONE_SPACING
       const aside = i % 2 ? -ZIG : ZIG
       const y = isletHeight(stage.id)
+      const things = (open.get(stage.id) ?? []).length
       const centre =
         layout === 'across'
           ? { x: anchor.x + along, y, z: anchor.z + aside }
@@ -181,7 +182,7 @@ export function describeWorld(
             outcome: outcome?.label ?? 'Closed',
             kind: outcomeFeature(outcome?.kind ?? 'neutral'),
             x: centre.x + dx,
-            y,
+            y: y + levelAt(stage.id, things, dx, dz),
             z: centre.z + dz,
           }
         }),
@@ -199,7 +200,18 @@ export function describeWorld(
         (_, k) => {
           const zone = zones[k % zones.length]
           const [dx, dz] = NOOKS[Math.floor(k / zones.length) % NOOKS.length]
-          return { x: zone.x + dx, y: zone.y, z: zone.z + dz }
+          return {
+            x: zone.x + dx,
+            y:
+              zone.y +
+              levelAt(
+                zone.stageId,
+                zone.objects.length + (zone.cluster ? 1 : 0),
+                dx,
+                dz,
+              ),
+            z: zone.z + dz,
+          }
         },
       ),
       zones,
@@ -276,12 +288,14 @@ function place(
   const shown = crowded ? items.slice(0, CLUSTER_THRESHOLD - 1) : items
   // One thing stands in the middle; two stand side by side
   const first = Math.min(items.length, 2) - 1
-  const raised = raisedSpot(stageId, Math.min(items.length, 2))
-  const at = (k: number) => ({
-    x: centre.x + SPOTS[first + k][0],
-    y: centre.y + (first + k === raised ? PLATFORM : 0),
-    z: centre.z + SPOTS[first + k][1],
-  })
+  const at = (k: number) => {
+    const [dx, dz] = SPOTS[first + k]
+    return {
+      x: centre.x + dx,
+      y: centre.y + levelAt(stageId, items.length, dx, dz),
+      z: centre.z + dz,
+    }
+  }
   return {
     objects: shown.map((item, k) => ({
       itemId: item.id,
@@ -296,8 +310,31 @@ function place(
   }
 }
 
-/** How high a raised platform lifts what stands on it. */
+/** How high an islet's upper level stands above its lower one. */
 export const PLATFORM = 0.55
+
+/**
+ * The upper level of an islet: a round of land one step up, relative to the islet's centre.
+ * Every islet has one, so the land is terraced. It takes in the raised spot (see raisedSpot)
+ * when there is one, and otherwise sits at the back, clear of the middle.
+ */
+export function upperLevel(stageId: number, things: number) {
+  const spot = raisedSpot(stageId, things)
+  if (spot < 0) return { x: -0.7, z: -1.2, r: 0.95 }
+  if (spot === 0) return { x: -0.3, z: -0.4, r: 1.3 }
+  return { x: spot === 1 ? -0.9 : 0.9, z: -0.3, r: 1.15 }
+}
+
+/** How high the land is at a place on an islet: PLATFORM on its upper level, 0 elsewhere. */
+export function levelAt(
+  stageId: number,
+  things: number,
+  dx: number,
+  dz: number,
+) {
+  const u = upperLevel(stageId, things)
+  return Math.hypot(dx - u.x, dz - u.z) < u.r ? PLATFORM : 0
+}
 
 /**
  * Which spot on an islet stands on a raised platform, so things sit at different levels: an
