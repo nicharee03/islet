@@ -677,8 +677,8 @@ export function createTheme(palette: Palette) {
   }
 
   /**
-   * A lotus leaf: a thin leaf that dips to its middle and curls in slow waves at the edge, with
-   * a few drops of dew. Each one waves its own way.
+   * A lily pad: a flat round leaf with a smooth edge and one slit cut in to its middle, its rim
+   * lifting a little, with a few drops of dew. Each one turns its slit its own way.
    */
   function pad(
     x: number,
@@ -689,17 +689,22 @@ export function createTheme(palette: Palette) {
   ): THREE.Object3D[] {
     const turn = x * 7 + z * 13 + r * 5
     // How high the leaf's surface sits at a point, above its middle
-    const lift = (a: number, t: number) =>
-      r * (0.26 * t * t + 0.1 * Math.sin(3 * a + turn) * t * t)
-    const geo = new THREE.CylinderGeometry(r, r, r * 0.05, 18, 2)
+    const lift = (_a: number, t: number) => r * 0.06 * t * t
+    // The slit is the wedge left out of the round, centred on `turn`
+    const geo = new THREE.CylinderGeometry(
+      r,
+      r * 0.93,
+      r * 0.07,
+      22,
+      2,
+      false,
+      turn + 0.15,
+      Math.PI * 2 - 0.3,
+    )
     const at = geo.attributes.position
     for (let i = 0; i < at.count; i++) {
-      const [px, pz] = [at.getX(i), at.getZ(i)]
-      const a = Math.atan2(px, pz)
-      const t = Math.hypot(px, pz) / r
-      // A wavy outline, not a perfect circle
-      const wide = 1 + 0.08 * Math.sin(5 * a + turn * 2) * t
-      at.setXYZ(i, px * wide, at.getY(i) + lift(a, t), pz * wide)
+      const t = Math.hypot(at.getX(i), at.getZ(i)) / r
+      at.setY(i, at.getY(i) + lift(0, t))
     }
     geo.computeVertexNormals()
     const out: THREE.Object3D[] = [mesh(geo, mat(key), [x, y, z])]
