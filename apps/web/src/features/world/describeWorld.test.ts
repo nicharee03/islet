@@ -3,6 +3,7 @@ import { ISLAND_TIER_THRESHOLDS, islandTier } from './tiers'
 import {
   CLUSTER_THRESHOLD,
   describeWorld,
+  HOME,
   ISLAND_SPACING,
   SPOTS,
   ZONE_SPACING,
@@ -104,8 +105,13 @@ describe('describeWorld', () => {
     (n) => {
       for (const layout of ['across', 'down'] as const) {
         const [island] = world([tracker(1, stages(n))], [], layout).islands
-        const along = island.zones.map((z) => (layout === 'across' ? z.x : z.z))
-        const aside = island.zones.map((z) => (layout === 'across' ? z.z : z.x))
+        // Measured from the Island's own spot, wherever the layout put it
+        const along = island.zones.map((z) =>
+          layout === 'across' ? z.x - island.x : z.z - island.z,
+        )
+        const aside = island.zones.map((z) =>
+          layout === 'across' ? z.z - island.z : z.x - island.x,
+        )
 
         expect(along[0]).toBeCloseTo(-along[n - 1])
         along
@@ -116,6 +122,7 @@ describe('describeWorld', () => {
     },
   )
 
+  // Two Islands sit either side of Home, so they're two rows apart
   it('stacks Islands the other way from their Zones, without overlap', () => {
     const trackers = [tracker(1, stages(3)), tracker(2, stages(8))]
 
@@ -125,16 +132,38 @@ describe('describeWorld', () => {
     const rowOf = (zones: { z: number }[]) =>
       zones.reduce((s, z) => s + z.z, 0) / zones.length
     expect(rowOf(across[1].zones) - rowOf(across[0].zones)).toBeCloseTo(
-      ISLAND_SPACING,
+      2 * ISLAND_SPACING,
       0,
     )
     const colOf = (zones: { x: number }[]) =>
       zones.reduce((s, z) => s + z.x, 0) / zones.length
     expect(colOf(down[1].zones) - colOf(down[0].zones)).toBeCloseTo(
-      ISLAND_SPACING,
+      2 * ISLAND_SPACING,
       0,
     )
   })
+
+  it('has Home at the centre, even with no Trackers', () => {
+    expect(world([]).home).toEqual(HOME)
+    expect(world([tracker(1, stages(3))], [], 'down').home).toEqual(HOME)
+  })
+
+  it.each(['across', 'down'] as const)(
+    'lays Islands out on both sides of Home, leaving the centre free (%s)',
+    (layout) => {
+      const w = world(
+        [1, 2, 3, 4].map((id) => tracker(id, stages(5))),
+        [],
+        layout,
+      )
+      const rows = w.islands.map((i) => (layout === 'across' ? i.z : i.x))
+
+      expect(rows.filter((r) => r < 0)).toHaveLength(2)
+      expect(rows.filter((r) => r > 0)).toHaveLength(2)
+      for (const r of rows)
+        expect(Math.abs(r)).toBeGreaterThanOrEqual(ISLAND_SPACING)
+    },
+  )
 
   it('puts a moved Island where it was saved, with its Zones around it', () => {
     const w = describeWorld(

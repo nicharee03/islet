@@ -9,7 +9,8 @@ export type Label = {
   x: number
   y: number
   z: number
-  trackerId: number
+  /** Left out for a label on Home, which never moves. */
+  trackerId?: number
   /** Pixels to lift the label on screen, so stacked labels stay apart from any angle. */
   lift?: number
 }
@@ -80,6 +81,12 @@ export function renderWorld(
     islands.push(g)
     scene.add(g)
   })
+
+  // Home stays put: it isn't dragged and doesn't bob, so it's never in the way.
+  const homeIslet = theme.islet('last', 0, 0)
+  homeIslet.scale.setScalar(1.3)
+  homeIslet.position.set(world.home.x, world.home.y, world.home.z)
+  scene.add(homeIslet)
 
   // Every Item object, and every Cluster, in one draw call per Island. Each sits on its islet,
   // so it bobs with its Island.
@@ -156,12 +163,10 @@ export function renderWorld(
   })
 
   // Frame the whole World
-  const box = new THREE.Box3()
+  const box = new THREE.Box3().setFromObject(homeIslet)
   islands.forEach((g) => box.expandByObject(g))
-  if (!box.isEmpty()) scene.add(theme.clouds(box))
-  const centre = box.isEmpty()
-    ? new THREE.Vector3()
-    : box.getCenter(new THREE.Vector3())
+  scene.add(theme.clouds(box))
+  const centre = box.getCenter(new THREE.Vector3())
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 500)
   const controls = new OrbitControls(camera, renderer.domElement)
   Object.assign(controls, {
@@ -185,9 +190,7 @@ export function renderWorld(
     const w = container.clientWidth
     const h = container.clientHeight
     renderer.setSize(w, h)
-    const span = box.isEmpty()
-      ? new THREE.Vector3(10, 0, 10)
-      : box.getSize(new THREE.Vector3())
+    const span = box.getSize(new THREE.Vector3())
     // Tilted 45°, so depth shrinks on screen by about 0.7
     const half = Math.max((span.z * 0.75 + 6) / 2, (span.x + 4) / 2 / (w / h))
     Object.assign(camera, {
@@ -294,9 +297,11 @@ export function renderWorld(
 
   return {
     /** Centres the view on one Island and zooms in on it. */
-    focus(trackerId: number) {
+    focus(trackerId: number | 'home') {
       const g =
-        islands[world.islands.findIndex((i) => i.trackerId === trackerId)]
+        trackerId === 'home'
+          ? homeIslet
+          : islands[world.islands.findIndex((i) => i.trackerId === trackerId)]
       if (!g) return
       const c = new THREE.Box3().setFromObject(g).getCenter(new THREE.Vector3())
       controls.target.copy(c)

@@ -96,40 +96,48 @@ export function WorldPage() {
   useEffect(() => {
     if (!world || !stage.current) return
     const container = stage.current
-    const placed: Label[] = world.islands.flatMap((island) =>
-      [
-        {
-          el: labels.current.get(`island-${island.trackerId}`)!,
-          x: island.zones[0]?.x ?? 0,
-          y: ZONE_LABEL_Y + (island.zones[0]?.y ?? 0),
-          z: island.zones[0]?.z ?? 0,
-          // Sits right above the first Zone's label, on screen rather than in the World
-          lift: 40,
-        },
-        ...island.zones.flatMap((zone) => [
+    const homeLabel: Label = {
+      el: labels.current.get('home')!,
+      ...world.home,
+      y: world.home.y + ZONE_LABEL_Y,
+    }
+    const placed: Label[] = [
+      homeLabel,
+      ...world.islands.flatMap((island) =>
+        [
           {
-            el: labels.current.get(`zone-${zone.stageId}`)!,
-            x: zone.x,
-            y: ZONE_LABEL_Y + zone.y,
-            z: zone.z,
+            el: labels.current.get(`island-${island.trackerId}`)!,
+            x: island.zones[0]?.x ?? 0,
+            y: ZONE_LABEL_Y + (island.zones[0]?.y ?? 0),
+            z: island.zones[0]?.z ?? 0,
+            // Sits right above the first Zone's label, on screen rather than in the World
+            lift: 40,
           },
-          ...[...zone.objects, ...zone.features].map((o) => ({
-            el: labels.current.get(`item-${o.itemId}`)!,
-            x: o.x,
-            y: o.y,
-            z: o.z,
-          })),
-          ...(zone.cluster
-            ? [
-                {
-                  el: labels.current.get(`cluster-${zone.stageId}`)!,
-                  ...zone.cluster,
-                },
-              ]
-            : []),
-        ]),
-      ].map((label) => ({ ...label, trackerId: island.trackerId })),
-    )
+          ...island.zones.flatMap((zone) => [
+            {
+              el: labels.current.get(`zone-${zone.stageId}`)!,
+              x: zone.x,
+              y: ZONE_LABEL_Y + zone.y,
+              z: zone.z,
+            },
+            ...[...zone.objects, ...zone.features].map((o) => ({
+              el: labels.current.get(`item-${o.itemId}`)!,
+              x: o.x,
+              y: o.y,
+              z: o.z,
+            })),
+            ...(zone.cluster
+              ? [
+                  {
+                    el: labels.current.get(`cluster-${zone.stageId}`)!,
+                    ...zone.cluster,
+                  },
+                ]
+              : []),
+          ]),
+        ].map((label) => ({ ...label, trackerId: island.trackerId })),
+      ),
+    ]
     let cancelled = false
     // three.js loads only here, so the other views never pay for it.
     import('./renderer').then(({ renderWorld }) => {
@@ -199,179 +207,179 @@ export function WorldPage() {
   return (
     <section className={styles.page} data-fill>
       <h2 className={styles.hidden}>World</h2>
-      {world.islands.length === 0 ? (
-        <p>No Trackers yet. Create one, and its Island appears here.</p>
-      ) : (
-        <>
-          {saveFailed && (
-            <p role="alert">
-              Couldn&apos;t save where the Island was moved. Try again.
-            </p>
-          )}
-          <div className={styles.frame}>
-            <div className={styles.tools}>
-              <button
-                type="button"
-                aria-label="Zoom in"
-                title="Zoom in"
-                onClick={() => view.current?.zoom(1.25)}
-              >
-                +
-              </button>
-              <button
-                type="button"
-                aria-label="Zoom out"
-                title="Zoom out"
-                onClick={() => view.current?.zoom(0.8)}
-              >
-                −
-              </button>
-              <button
-                type="button"
-                aria-label="Show all"
-                title="Show all"
-                onClick={() => view.current?.home()}
-              >
-                ⤢
-              </button>
-            </div>
-            <div
-              ref={stage}
-              className={styles.stage}
-              tabIndex={0}
-              role="region"
-              aria-label="World. Drag to turn it, right-drag to pan. Arrow keys pan, plus and minus zoom, 0 shows all. Drag an Island, or arrow keys on its name, to move it."
-              onKeyDown={onKey}
-            >
-              {world.islands.map((island) => (
-                <div
-                  key={island.trackerId}
-                  role="group"
-                  aria-label={island.name}
+      {world.islands.length === 0 && (
+        <p>No Trackers yet. Create one, and its Island appears beside Home.</p>
+      )}
+      {saveFailed && (
+        <p role="alert">
+          Couldn&apos;t save where the Island was moved. Try again.
+        </p>
+      )}
+      <div className={styles.frame}>
+        <div className={styles.tools}>
+          <button
+            type="button"
+            aria-label="Zoom in"
+            title="Zoom in"
+            onClick={() => view.current?.zoom(1.25)}
+          >
+            +
+          </button>
+          <button
+            type="button"
+            aria-label="Zoom out"
+            title="Zoom out"
+            onClick={() => view.current?.zoom(0.8)}
+          >
+            −
+          </button>
+          <button
+            type="button"
+            aria-label="Show all"
+            title="Show all"
+            onClick={() => view.current?.home()}
+          >
+            ⤢
+          </button>
+        </div>
+        <div
+          ref={stage}
+          className={styles.stage}
+          tabIndex={0}
+          role="region"
+          aria-label="World. Drag to turn it, right-drag to pan. Arrow keys pan, plus and minus zoom, 0 shows all. Drag an Island, or arrow keys on its name, to move it."
+          onKeyDown={onKey}
+        >
+          <button
+            type="button"
+            className={`${styles.label} ${styles.island}`}
+            ref={(el) => {
+              if (el) labels.current.set('home', el)
+            }}
+            onClick={() => view.current?.focus('home')}
+            aria-label="Focus on Home, your own Island"
+          >
+            Home
+          </button>
+          {world.islands.map((island) => (
+            <div key={island.trackerId} role="group" aria-label={island.name}>
+              {island.dormant ? (
+                <button
+                  type="button"
+                  className={`${styles.label} ${styles.island} ${styles.dormant}`}
+                  ref={(el) => {
+                    if (el) labels.current.set(`island-${island.trackerId}`, el)
+                  }}
+                  onClick={() => restore(island.trackerId)}
+                  onKeyDown={(e) => nudge(e, island.trackerId)}
+                  aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
+                  aria-label={`Restore ${island.name}, a Dormant Island`}
                 >
-                  {island.dormant ? (
+                  {island.name} · Dormant. Restore?
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className={`${styles.label} ${styles.island}`}
+                  ref={(el) => {
+                    if (el) labels.current.set(`island-${island.trackerId}`, el)
+                  }}
+                  onClick={() => view.current?.focus(island.trackerId)}
+                  onKeyDown={(e) => nudge(e, island.trackerId)}
+                  aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
+                  aria-label={`Focus on ${island.name}`}
+                >
+                  {island.name}
+                </button>
+              )}
+              {island.zones.map((zone) => (
+                <div key={zone.stageId} role="group" aria-label={zone.name}>
+                  <button
+                    type="button"
+                    className={styles.label}
+                    ref={(el) => {
+                      if (el) labels.current.set(`zone-${zone.stageId}`, el)
+                    }}
+                    onClick={() => navigate(`/trackers/${island.trackerId}`)}
+                  >
+                    {zone.name}
+                  </button>
+                  {zone.objects.map((o) => (
+                    // Sits over the Item's object, so clicking the object clicks this
+                    <button
+                      key={o.itemId}
+                      type="button"
+                      className={styles.object}
+                      aria-label={o.title}
+                      aria-describedby={
+                        active?.object === o ? 'world-summary' : undefined
+                      }
+                      ref={(el) => {
+                        if (el) labels.current.set(`item-${o.itemId}`, el)
+                      }}
+                      onClick={() => navigate(`/items/${o.itemId}`)}
+                      onPointerEnter={(e) => show(o, e.currentTarget)}
+                      onFocus={(e) => show(o, e.currentTarget)}
+                      onPointerLeave={() => setActive(null)}
+                      onBlur={() => setActive(null)}
+                    />
+                  ))}
+                  {zone.features.map((f) => (
+                    <button
+                      key={f.itemId}
+                      type="button"
+                      className={styles.object}
+                      aria-label={`${f.title}, ${f.outcome}`}
+                      ref={(el) => {
+                        if (el) labels.current.set(`item-${f.itemId}`, el)
+                      }}
+                      onClick={() => navigate(`/items/${f.itemId}`)}
+                    />
+                  ))}
+                  {zone.cluster && (
                     <button
                       type="button"
-                      className={`${styles.label} ${styles.island} ${styles.dormant}`}
+                      className={`${styles.label} ${styles.cluster}`}
+                      aria-label={`${zone.cluster.count} more Items in ${zone.name}`}
                       ref={(el) => {
                         if (el)
-                          labels.current.set(`island-${island.trackerId}`, el)
+                          labels.current.set(`cluster-${zone.stageId}`, el)
                       }}
-                      onClick={() => restore(island.trackerId)}
-                      onKeyDown={(e) => nudge(e, island.trackerId)}
-                      aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
-                      aria-label={`Restore ${island.name}, a Dormant Island`}
+                      onClick={() =>
+                        navigate(
+                          `/trackers/${island.trackerId}?stage=${zone.stageId}`,
+                        )
+                      }
                     >
-                      {island.name} · Dormant. Restore?
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className={`${styles.label} ${styles.island}`}
-                      ref={(el) => {
-                        if (el)
-                          labels.current.set(`island-${island.trackerId}`, el)
-                      }}
-                      onClick={() => view.current?.focus(island.trackerId)}
-                      onKeyDown={(e) => nudge(e, island.trackerId)}
-                      aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
-                      aria-label={`Focus on ${island.name}`}
-                    >
-                      {island.name}
+                      +{zone.cluster.count}
                     </button>
                   )}
-                  {island.zones.map((zone) => (
-                    <div key={zone.stageId} role="group" aria-label={zone.name}>
-                      <button
-                        type="button"
-                        className={styles.label}
-                        ref={(el) => {
-                          if (el) labels.current.set(`zone-${zone.stageId}`, el)
-                        }}
-                        onClick={() =>
-                          navigate(`/trackers/${island.trackerId}`)
-                        }
-                      >
-                        {zone.name}
-                      </button>
-                      {zone.objects.map((o) => (
-                        // Sits over the Item's object, so clicking the object clicks this
-                        <button
-                          key={o.itemId}
-                          type="button"
-                          className={styles.object}
-                          aria-label={o.title}
-                          aria-describedby={
-                            active?.object === o ? 'world-summary' : undefined
-                          }
-                          ref={(el) => {
-                            if (el) labels.current.set(`item-${o.itemId}`, el)
-                          }}
-                          onClick={() => navigate(`/items/${o.itemId}`)}
-                          onPointerEnter={(e) => show(o, e.currentTarget)}
-                          onFocus={(e) => show(o, e.currentTarget)}
-                          onPointerLeave={() => setActive(null)}
-                          onBlur={() => setActive(null)}
-                        />
-                      ))}
-                      {zone.features.map((f) => (
-                        <button
-                          key={f.itemId}
-                          type="button"
-                          className={styles.object}
-                          aria-label={`${f.title}, ${f.outcome}`}
-                          ref={(el) => {
-                            if (el) labels.current.set(`item-${f.itemId}`, el)
-                          }}
-                          onClick={() => navigate(`/items/${f.itemId}`)}
-                        />
-                      ))}
-                      {zone.cluster && (
-                        <button
-                          type="button"
-                          className={`${styles.label} ${styles.cluster}`}
-                          aria-label={`${zone.cluster.count} more Items in ${zone.name}`}
-                          ref={(el) => {
-                            if (el)
-                              labels.current.set(`cluster-${zone.stageId}`, el)
-                          }}
-                          onClick={() =>
-                            navigate(
-                              `/trackers/${island.trackerId}?stage=${zone.stageId}`,
-                            )
-                          }
-                        >
-                          +{zone.cluster.count}
-                        </button>
-                      )}
-                    </div>
-                  ))}
                 </div>
               ))}
-              {active && (
-                <div
-                  id="world-summary"
-                  role="tooltip"
-                  className={styles.summary}
-                  style={{ transform: active.at }}
-                >
-                  <strong>{active.object.title}</strong>
-                  {active.object.summary.fields.map((f) => (
-                    <span key={f.name}>
-                      {f.name}: {f.value}
-                    </span>
-                  ))}
-                  <span>
-                    {active.object.summary.nextTask
-                      ? `Next: ${active.object.summary.nextTask.title}, ${formatDate(active.object.summary.nextTask.day)}`
-                      : 'No dated Tasks'}
-                  </span>
-                </div>
-              )}
             </div>
-          </div>
-        </>
-      )}
+          ))}
+          {active && (
+            <div
+              id="world-summary"
+              role="tooltip"
+              className={styles.summary}
+              style={{ transform: active.at }}
+            >
+              <strong>{active.object.title}</strong>
+              {active.object.summary.fields.map((f) => (
+                <span key={f.name}>
+                  {f.name}: {f.value}
+                </span>
+              ))}
+              <span>
+                {active.object.summary.nextTask
+                  ? `Next: ${active.object.summary.nextTask.title}, ${formatDate(active.object.summary.nextTask.day)}`
+                  : 'No dated Tasks'}
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
     </section>
   )
 }
