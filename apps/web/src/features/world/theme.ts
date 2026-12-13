@@ -599,75 +599,69 @@ export function createTheme(palette: Palette) {
     return [g]
   }
 
-  /** One of three trees: a giant lotus leaf, a cloud tree in tiers, or a weeping tree. */
+  /**
+   * The tall plant at the back of an islet, slim so it covers nothing: a lily pad held up like
+   * a parasol, a lotus seed head beside a tall bud, or a stand of bulrushes.
+   */
   function tree(x: number, z: number, rnd: (slot: number) => number) {
     const kind = Math.floor(rnd(90) * 3)
+    const stalk = (dx: number, tall: number, dz: number, thick = 0.06) =>
+      mesh(
+        new THREE.CylinderGeometry(thick * 0.7, thick, tall, 6),
+        mat('moss'),
+        [x + dx, tall / 2, z + dz],
+      )
     if (kind === 0)
       return [
-        mesh(new THREE.CylinderGeometry(0.08, 0.13, 1.95, 6), mat('moss'), [
-          x,
-          0.97,
-          z,
-        ]),
-        ...pad(x, 1.98, z, 1.15),
-        mesh(new THREE.CylinderGeometry(0.05, 0.08, 1.2, 6), mat('moss'), [
-          x + 0.75,
-          0.6,
-          z + 0.35,
-        ]),
-        ...pad(x + 0.75, 1.24, z + 0.35, 0.7, 'lime'),
+        stalk(0, 2.25, 0, 0.08),
+        ...pad(x, 2.25, z, 0.85, 'leaf'),
+        stalk(0.45, 1.3, 0.3),
+        ...pad(x + 0.45, 1.3, z + 0.3, 0.5, 'lime'),
         ...(rnd(95) < 0.5
-          ? lotus(x - 0.75, 2.02, z + 0.45, 0.6, 'flower', 0.8)
+          ? lotus(x - 0.5, 2.3, z + 0.35, 0.5, 'flower', 0.8)
           : []),
       ]
-    if (kind === 1)
-      return [
-        mesh(new THREE.CylinderGeometry(0.1, 0.16, 1.5, 7), mat('wood'), [
+    if (kind === 1) {
+      // A seed head: a flat-topped cup dotted with seeds
+      const out: THREE.Object3D[] = [
+        stalk(0, 2.0, 0, 0.07),
+        mesh(new THREE.CylinderGeometry(0.42, 0.14, 0.4, 10), mat('lime'), [
           x,
-          0.75,
+          2.15,
           z,
         ]),
-        mesh(
-          new THREE.IcosahedronGeometry(0.85, 0).scale(1, 0.42, 1),
-          mat('moss'),
-          [x, 1.3, z],
-        ),
-        mesh(
-          new THREE.IcosahedronGeometry(0.62, 0).scale(1, 0.45, 1),
-          mat('leaf'),
-          [x + 0.25, 1.75, z + 0.1],
-        ),
-        mesh(
-          new THREE.IcosahedronGeometry(0.42, 0).scale(1, 0.5, 1),
-          mat('lime'),
-          [x - 0.1, 2.15, z],
-        ),
+        stalk(0.4, 1.5, 0.25),
+        ...lotus(x + 0.4, 1.5, z + 0.25, 0.7, 'cream', 0),
+        stalk(-0.35, 0.8, 0.3),
+        ...pad(x - 0.35, 0.8, z + 0.3, 0.45),
       ]
-    const out = [
-      mesh(new THREE.CylinderGeometry(0.1, 0.15, 1.6, 7), mat('wood'), [
-        x,
-        0.8,
-        z,
-      ]),
-      mesh(
-        new THREE.IcosahedronGeometry(0.72, 0).scale(1, 0.8, 1),
-        mat('leaf'),
-        [x, 1.8, z],
-      ),
-    ]
-    // Long strands hanging from the crown
-    for (let k = 0; k < 9; k++) {
-      const a = (k / 9) * Math.PI * 2
-      const long = 0.6 + 0.6 * rnd(91 + k)
-      const [sx, sz] = [x + Math.sin(a) * 0.62, z + Math.cos(a) * 0.62]
-      out.push(
-        mesh(
-          new THREE.BoxGeometry(0.07, long, 0.07),
-          mat(k % 2 ? 'moss' : 'lime'),
-          [sx, 1.75 - long / 2, sz],
-        ),
-      )
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2
+        out.push(
+          mesh(new THREE.SphereGeometry(0.06, 6, 5), mat('moss'), [
+            x + Math.sin(a) * 0.24,
+            2.36,
+            z + Math.cos(a) * 0.24,
+          ]),
+        )
+      }
+      return out
     }
+    const out: THREE.Object3D[] = []
+    for (let k = 0; k < 6; k++) {
+      const [dx, dz] = [(rnd(91 + k) - 0.5) * 0.7, (rnd(97 + k) - 0.5) * 0.5]
+      const tall = k ? 1.2 + 1.0 * rnd(103 + k) : 2.2
+      out.push(stalk(k ? dx : 0, tall, k ? dz : 0))
+      if (k % 2 === 0)
+        out.push(
+          mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.4, 6), mat('wood'), [
+            x + (k ? dx : 0),
+            tall,
+            z + (k ? dz : 0),
+          ]),
+        )
+    }
+    out.push(stalk(0.4, 0.5, 0.35), ...pad(x + 0.4, 0.5, z + 0.35, 0.4, 'lime'))
     return out
   }
 
