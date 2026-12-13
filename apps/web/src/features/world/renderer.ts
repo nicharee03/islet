@@ -83,7 +83,8 @@ export function renderWorld(
   })
 
   // Home stays put: it isn't dragged and doesn't bob, so it's never in the way.
-  const homeIslet = theme.islet('last', 0, 0)
+  const homeIslet = theme.islet(null, 0, 0)
+  homeIslet.add(theme.home())
   homeIslet.scale.setScalar(1.3)
   homeIslet.position.set(world.home.x, world.home.y, world.home.z)
   scene.add(homeIslet)
@@ -167,7 +168,7 @@ export function renderWorld(
   islands.forEach((g) => box.expandByObject(g))
   scene.add(theme.clouds(box))
 
-  // Koi fly round every other islet. They ride on the Island, so they move and bob with it.
+  // Koi swim round every other islet, just below its grass. They ride on the Island, so they move and bob with it.
   const koi: {
     fish: THREE.Group
     x: number
@@ -184,7 +185,7 @@ export function renderWorld(
       koi.push({
         fish,
         x: zone.x,
-        y: zone.y + 1.5,
+        y: zone.y - 1.1,
         z: zone.z,
         phase: zone.stageId * 2.4,
       })
