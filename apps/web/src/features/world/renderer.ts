@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { World } from './describeWorld'
-import { createTheme, readPalette } from './theme'
+import { createTheme, readPalette, type Part } from './theme'
 
 /** A label drawn as HTML over the canvas, kept over its point in the World. */
 export type Label = { el: HTMLElement; x: number; y: number; z: number }
@@ -74,29 +74,42 @@ export function renderWorld(
   // so it bobs with its Island.
   const instanced = (
     parent: THREE.Object3D,
-    {
-      geometry,
-      material,
-    }: { geometry: THREE.BufferGeometry; material: THREE.Material },
+    parts: Part[],
     at: { x: number; z: number }[],
   ) => {
     if (!at.length) return
-    const mesh = new THREE.InstancedMesh(geometry, material, at.length)
     const m = new THREE.Matrix4()
-    at.forEach((p, k) => mesh.setMatrixAt(k, m.makeTranslation(p.x, 0, p.z)))
-    mesh.castShadow = mesh.receiveShadow = true
-    parent.add(mesh)
+    for (const { geometry, material } of parts) {
+      const mesh = new THREE.InstancedMesh(geometry, material, at.length)
+      at.forEach((p, k) => mesh.setMatrixAt(k, m.makeTranslation(p.x, 0, p.z)))
+      mesh.castShadow = mesh.receiveShadow = true
+      parent.add(mesh)
+    }
   }
   world.islands.forEach((island, i) => {
-    instanced(
-      islands[i],
-      theme.object,
-      island.zones.flatMap((z) => z.objects),
+    const zones = island.zones
+    theme.tiers.forEach((parts, tier) =>
+      instanced(
+        islands[i],
+        parts,
+        zones.flatMap((z) => z.objects.filter((o) => o.tier === tier)),
+      ),
     )
     instanced(
       islands[i],
       theme.cluster,
-      island.zones.flatMap((z) => (z.cluster ? [z.cluster] : [])),
+      zones.flatMap((z) => (z.cluster ? [z.cluster] : [])),
+    )
+    const features = zones.flatMap((z) => z.features)
+    instanced(
+      islands[i],
+      theme.landmark,
+      features.filter((f) => f.kind === 'landmark'),
+    )
+    instanced(
+      islands[i],
+      theme.garden,
+      features.filter((f) => f.kind === 'garden'),
     )
   })
 

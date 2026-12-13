@@ -18,6 +18,11 @@ const tracker = (id: number, stageNames: string[], archived = false) => ({
     choices: string[]
     position: number
   }[],
+  outcomes: [
+    { id: 1, label: 'Offer accepted', kind: 'positive' as const, position: 0 },
+    { id: 2, label: 'Rejected', kind: 'negative' as const, position: 1 },
+    { id: 3, label: 'Withdrawn', kind: 'neutral' as const, position: 2 },
+  ],
   stages: stageNames.map((name, position) => ({
     id: id * 100 + position,
     name,
@@ -25,11 +30,12 @@ const tracker = (id: number, stageNames: string[], archived = false) => ({
   })),
 })
 const stages = (n: number) => Array.from({ length: n }, (_, i) => `Stage ${i}`)
-const item = (id: number, stage: number, closed = false) => ({
+const item = (id: number, stage: number, closed = false, outcome = 2) => ({
   id,
   title: `Item ${id}`,
   stage,
   closed_at: closed ? '2026-12-12T00:00:00Z' : null,
+  outcome: closed ? outcome : null,
   values: {} as Record<string, unknown>,
 })
 const world = (
@@ -187,5 +193,41 @@ describe('describeWorld', () => {
       ],
       nextTask: { title: 'Send CV', day: '2027-01-05' },
     })
+  })
+
+  it('builds each Item up by its Stage: lowest tier first, highest last', () => {
+    const t = tracker(1, stages(5))
+    const items = t.stages.map((stage, k) => item(k + 1, stage.id))
+
+    const tiers = world([t], items).islands[0].zones.map(
+      (z) => z.objects[0].tier,
+    )
+
+    expect(tiers).toEqual([0, 1, 2, 2, 3])
+  })
+
+  it('turns each closed Item into a feature by its Outcome, at the Stage it reached', () => {
+    const t = tracker(1, ['Wishlist', 'Interview', 'Offer'])
+    const items = [
+      item(1, 102, true, 1), // accepted at Offer
+      item(2, 101, true, 2), // rejected at Interview
+      item(3, 100, true, 3), // withdrawn at Wishlist
+      item(4, 101),
+    ]
+
+    const zones = world([t], items).islands[0].zones
+
+    expect(
+      zones.map((z) => z.features.map((f) => [f.itemId, f.kind, f.outcome])),
+    ).toEqual([
+      [[3, 'garden', 'Withdrawn']],
+      [[2, 'garden', 'Rejected']],
+      [[1, 'landmark', 'Offer accepted']],
+    ])
+    expect(zones[1].objects.map((o) => o.itemId)).toEqual([4])
+    for (const zone of zones)
+      for (const f of zone.features)
+        for (const o of zone.objects)
+          expect(Math.hypot(f.x - o.x, f.z - o.z)).toBeGreaterThan(0.1)
   })
 })
