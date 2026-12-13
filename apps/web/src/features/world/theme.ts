@@ -677,8 +677,8 @@ export function createTheme(palette: Palette) {
   }
 
   /**
-   * A lily pad: a flat round leaf with a smooth edge and one slit cut in to its middle, its rim
-   * lifting a little, with a few drops of dew. Each one turns its slit its own way.
+   * A lotus leaf: a round leaf that dips to its middle and curls in slow waves at its rim, with
+   * one slit cut in to the middle and a few drops of dew. Each one waves and turns its own way.
    */
   function pad(
     x: number,
@@ -689,7 +689,8 @@ export function createTheme(palette: Palette) {
   ): THREE.Object3D[] {
     const turn = x * 7 + z * 13 + r * 5
     // How high the leaf's surface sits at a point, above its middle
-    const lift = (_a: number, t: number) => r * 0.06 * t * t
+    const lift = (a: number, t: number) =>
+      r * (0.24 * t * t + 0.1 * Math.sin(3 * a + turn) * t * t)
     // The slit is the wedge left out of the round, centred on `turn`
     const geo = new THREE.CylinderGeometry(
       r,
@@ -703,8 +704,12 @@ export function createTheme(palette: Palette) {
     )
     const at = geo.attributes.position
     for (let i = 0; i < at.count; i++) {
-      const t = Math.hypot(at.getX(i), at.getZ(i)) / r
-      at.setY(i, at.getY(i) + lift(0, t))
+      const [px, pz] = [at.getX(i), at.getZ(i)]
+      const a = Math.atan2(px, pz)
+      const t = Math.hypot(px, pz) / r
+      // A wavy outline, not a perfect circle
+      const wide = 1 + 0.07 * Math.sin(5 * a + turn * 2) * t
+      at.setXYZ(i, px * wide, at.getY(i) + lift(a, t), pz * wide)
     }
     geo.computeVertexNormals()
     const out: THREE.Object3D[] = [mesh(geo, mat(key), [x, y, z])]
@@ -751,7 +756,7 @@ export function createTheme(palette: Palette) {
       key: keyof Palette = 'moss',
     ) => {
       const m = mesh(
-        new THREE.CylinderGeometry(0.03, 0.045, tall, 5),
+        new THREE.CylinderGeometry(0.02, 0.028, tall, 5),
         mat(key),
         [dx, tall / 2, dz],
       )
@@ -852,7 +857,7 @@ export function createTheme(palette: Palette) {
       r: number,
       key: 'leaf' | 'lime' | 'moss',
     ) => [
-      mesh(new THREE.CylinderGeometry(r * 0.07, r * 0.1, tall, 6), mat(key), [
+      mesh(new THREE.CylinderGeometry(0.022, 0.03, tall, 6), mat(key), [
         x + dx,
         tall / 2,
         z + dz,
@@ -872,8 +877,16 @@ export function createTheme(palette: Palette) {
       ...(rnd(96) < 0.5
         ? leaf(-0.4, 0.6 + 0.3 * rnd(97), 0.3, 0.38, 'leaf')
         : []),
+      // A flower on its own thin stem, held above the leaves
       ...(rnd(95) < 0.5
-        ? lotus(x - 0.5, tall + 0.05, z + 0.35, 0.5, 'flower', 0.8)
+        ? [
+            mesh(
+              new THREE.CylinderGeometry(0.018, 0.025, tall + 0.35, 6),
+              mat('leaf'),
+              [x - 0.5, (tall + 0.35) / 2, z + 0.35],
+            ),
+            ...lotus(x - 0.5, tall + 0.35, z + 0.35, 0.5, 'flower', 0.8),
+          ]
         : []),
     ]
   }
