@@ -234,7 +234,7 @@ export function createTheme(palette: Palette) {
     // The tree keeps its own size; only its place moves in with the land
     const tall = tree(-1.5, -1.45, rnd)
     g.add(...tall)
-    decor.push(...whimsy(rnd), ...props(role), ...growth(tier))
+    decor.push(...salvage(rnd), ...props(role), ...growth(tier))
     // Smaller land, larger things on it, so each islet reads as a few big, different pieces
     base.scale.x *= LAND
     base.scale.z *= LAND
@@ -440,115 +440,75 @@ export function createTheme(palette: Palette) {
     new THREE.SphereGeometry(r, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2)
 
   /**
-   * One extra per islet, picked from a pool, so islets differ:
-   * a giant flower, mushrooms, a bunny, a bird or crystals.
+   * One piece of salvage per islet, picked by seed, so islets differ: rusty barrels, a broken
+   * pillar with its rebar showing, or old tyres gone to moss.
    */
-  function whimsy(rnd: (slot: number) => number): THREE.Object3D[] {
-    const out: THREE.Object3D[] = []
-    const around = (slot: number, spread: number, d: number) => {
-      const a = Math.PI + (rnd(slot) - 0.5) * spread
-      return [Math.sin(a) * d, Math.cos(a) * d] as const
-    }
-    const pool: (() => void)[] = []
-    pool.push(() => {
-      // Spotted mushrooms around the edge
-      for (let i = 0; i < 1 + Math.floor(rnd(110) * 2); i++) {
-        const [x, z] = around(111 + i, 4, 2.2 + 0.2 * rnd(115 + i))
-        const size = 0.12 + 0.1 * rnd(118 + i)
-        out.push(
-          mesh(
-            new THREE.CylinderGeometry(size * 0.35, size * 0.45, size * 1.4, 6),
-            mat('cream'),
-            [x, size * 0.7, z],
-          ),
-          mesh(hemisphere(size), mat('flower'), [x, size * 1.3, z]),
-          mesh(new THREE.SphereGeometry(size * 0.18, 5, 4), mat('cream'), [
-            x + size * 0.4,
-            size * 1.55,
-            z,
-          ]),
-          mesh(new THREE.SphereGeometry(size * 0.15, 5, 4), mat('cream'), [
-            x - size * 0.3,
-            size * 1.62,
-            z + size * 0.3,
-          ]),
-        )
-      }
-    })
-    pool.push(() => {
-      // A bunny sitting near the back
-      const [x, z] = around(121, 3, 1.75)
-      out.push(
-        mesh(
-          new THREE.SphereGeometry(0.16, 10, 8).scale(1, 0.85, 1.2),
-          mat('cream'),
-          [x, 0.14, z],
-        ),
-        mesh(new THREE.SphereGeometry(0.11, 10, 8), mat('cream'), [
-          x,
-          0.3,
-          z + 0.13,
-        ]),
-        mesh(new THREE.BoxGeometry(0.04, 0.2, 0.03), mat('cream'), [
-          x - 0.05,
-          0.47,
-          z + 0.1,
-        ]),
-        mesh(new THREE.BoxGeometry(0.04, 0.2, 0.03), mat('cream'), [
-          x + 0.05,
-          0.47,
-          z + 0.1,
-        ]),
-        mesh(new THREE.SphereGeometry(0.025, 5, 4), mat('flower'), [
-          x,
-          0.3,
-          z + 0.24,
-        ]),
-        mesh(new THREE.SphereGeometry(0.05, 6, 4), mat('cream'), [
-          x,
-          0.16,
-          z - 0.2,
-        ]),
+  function salvage(rnd: (slot: number) => number): THREE.Object3D[] {
+    const a = Math.PI + (rnd(121) - 0.5) * 3
+    const x = Math.sin(a) * 1.8
+    const z = Math.cos(a) * 1.8
+    const pick = Math.floor(rnd(200) * 3)
+    if (pick === 0) {
+      const tipped = mesh(
+        new THREE.CylinderGeometry(0.13, 0.13, 0.34, 10),
+        mat('cloud'),
+        [x + 0.34, 0.13, z + 0.1],
       )
-    })
-    pool.push(() =>
-      // A little bird on the tree
-      out.push(
+      tipped.rotation.set(0, 0.6, Math.PI / 2)
+      return [
+        mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.38, 10), mat('roof'), [
+          x,
+          0.19,
+          z,
+        ]),
         mesh(
-          new THREE.SphereGeometry(0.1, 8, 6).scale(1, 0.9, 1.2),
-          mat('gold'),
-          [-1.5, (2.38 + TERRACE) / DECOR, -1.45],
-        ),
-        mesh(
-          new THREE.ConeGeometry(0.03, 0.08, 5).rotateX(Math.PI / 2),
-          mat('roof'),
-          [-1.5, (2.4 + TERRACE) / DECOR, -1.36],
-        ),
-      ),
-    )
-    pool.push(() => {
-      // Glowing crystals growing from the grass
-      const [x, z] = around(150, 3, 1.85)
-      out.push(
-        mesh(
-          new THREE.OctahedronGeometry(0.16, 0).scale(1, 1.8, 1),
-          mat('water', true),
+          new THREE.CylinderGeometry(0.145, 0.145, 0.04, 10),
+          mat('rockDark'),
           [x, 0.26, z],
         ),
+        tipped,
+      ]
+    }
+    if (pick === 1) {
+      const fallen = mesh(new THREE.BoxGeometry(0.2, 0.5, 0.2), mat('path'), [
+        x + 0.38,
+        0.1,
+        z + 0.05,
+      ])
+      fallen.rotation.set(0, 0.4, 1.35)
+      return [
+        mesh(new THREE.BoxGeometry(0.24, 0.5, 0.24), mat('path'), [x, 0.25, z]),
+        ...[-0.05, 0.06].map((d, k) => {
+          const bar = mesh(
+            new THREE.CylinderGeometry(0.012, 0.012, 0.26, 5),
+            mat('roof'),
+            [x + d, 0.6, z + d * 0.6],
+          )
+          bar.rotation.z = k ? -0.35 : 0.25
+          return bar
+        }),
+        fallen,
         mesh(
-          new THREE.OctahedronGeometry(0.1, 0).scale(1, 1.6, 1),
-          mat('water', true),
-          [x + 0.18, 0.15, z + 0.08],
+          new THREE.IcosahedronGeometry(0.12, 0).scale(1, 0.4, 1),
+          mat('moss'),
+          [x - 0.03, 0.5, z + 0.03],
         ),
-      )
-    })
-    // Shuffle by seed, then take three
-    pool
-      .map((add, i) => ({ add, key: rnd(200 + i) }))
-      .sort((a, b) => a.key - b.key)
-      .slice(0, 1)
-      .forEach(({ add }) => add())
-    return out
+      ]
+    }
+    return [
+      ...[0, 1].map((k) =>
+        mesh(
+          new THREE.TorusGeometry(0.15, 0.07, 6, 12).rotateX(Math.PI / 2),
+          mat('rockDark'),
+          [x + k * 0.04, 0.07 + k * 0.13, z],
+        ),
+      ),
+      mesh(
+        new THREE.IcosahedronGeometry(0.13, 0).scale(1, 0.5, 1),
+        mat('moss'),
+        [x + 0.04, 0.28, z],
+      ),
+    ]
   }
 
   /**
@@ -843,22 +803,27 @@ export function createTheme(palette: Palette) {
 
   function props(role: ZoneRole): THREE.Object3D[] {
     if (role === 'first')
-      // A notice board: where things start
+      // A rusted signboard with one strip still lit: where things start
       return [
         mesh(
           new THREE.BoxGeometry(0.08, 1.2, 0.08),
-          mat('wood'),
+          mat('roof'),
           [0.2, 0.6, -1.6],
         ),
         mesh(
           new THREE.BoxGeometry(0.08, 1.2, 0.08),
-          mat('wood'),
+          mat('roof'),
           [1.1, 0.6, -1.6],
         ),
         mesh(
           new THREE.BoxGeometry(1.05, 0.7, 0.08),
-          mat('cream'),
+          mat('rock'),
           [0.65, 0.85, -1.6],
+        ),
+        mesh(
+          new THREE.BoxGeometry(0.8, 0.07, 0.1),
+          mat('water', true),
+          [0.65, 1.05, -1.6],
         ),
       ]
     if (role === 'middle')
@@ -929,10 +894,21 @@ export function createTheme(palette: Palette) {
   /**
    * One Item object. The World is what grew back after the cities: buildings are salvaged and
    * weathered, never new. The Item tier makes them bigger and taller. The style picks the kind:
-   * a nature Island keeps overgrown concrete ruins, a tech Island keeps patched-up round pods.
+   * a nature Island keeps overgrown concrete ruins, an old windmill and a scrap house on stilts;
+   * a tech Island keeps patched-up round pods, a bell tower and a hangar.
    */
   const house = (style: BuildingStyle, tier: number, variant: number) =>
-    style === 'nature' ? ruin(tier, variant) : pod(tier, variant)
+    style === 'nature'
+      ? variant < 2
+        ? ruin(tier, variant)
+        : variant === 2
+          ? mill(tier)
+          : stilt(tier)
+      : variant < 2
+        ? pod(tier, variant)
+        : variant === 2
+          ? bell(tier)
+          : hangar(tier)
 
   /**
    * A concrete ruin somebody moved back into: flat-roofed blocks stepped up to one side, so each
@@ -970,16 +946,73 @@ export function createTheme(palette: Palette) {
           y + h - 0.05,
           front,
         ]),
+        // Age: a damp stain at the foot of the wall, a crack, a broken parapet, a longer vine
+        part(box(w * 0.34, h * 0.3, 0.012), 'rock', [
+          x - w * 0.02,
+          y + h * 0.17,
+          front,
+        ]),
+        part(box(0.01, h * 0.45, 0.014).rotateZ(0.45), 'rockDark', [
+          x - w * 0.36,
+          y + h * 0.5,
+          front,
+        ]),
+        part(box(w * 0.3, 0.05, 0.03), 'path', [
+          x - w * 0.3,
+          y + h + 0.055,
+          -d / 2,
+        ]),
+        part(box(0.05, 0.03, 0.03), 'path', [
+          x + w * 0.2,
+          y + h + 0.045,
+          -d / 2,
+        ]),
+        part(box(0.022, 0.2, 0.012), k % 2 ? 'lime' : 'moss', [
+          x + w * 0.42,
+          y + h - 0.085,
+          front,
+        ]),
       )
       if (k === 0)
         out.push(
           part(box(w + 0.06, 0.04, d + 0.06), 'rock', [x, 0.02, 0]),
           part(box(0.1, 0.16, 0.025), 'roof', [x - w * 0.2, 0.1, front]),
           // Tall glass with a neon strip beside it
+          part(box(0.13, h * 0.55 + 0.03, 0.014), 'rockDark', [
+            x + w * 0.2,
+            h * 0.55,
+            front,
+          ]),
           part(box(0.1, h * 0.55, 0.02), 'water', [
             x + w * 0.2,
             h * 0.55,
             front,
+          ]),
+          // A rust run under the neon, a vent on the wall, rubble by the corner
+          part(box(0.03, h * 0.22, 0.013), 'roof', [
+            x + w * 0.2 + 0.08,
+            h * 0.16,
+            front,
+          ]),
+          part(box(0.09, 0.06, 0.03), 'cloud', [
+            x - w * 0.2,
+            h * 0.8,
+            front + 0.01,
+          ]),
+          part(box(0.07, 0.01, 0.035), 'rockDark', [
+            x - w * 0.2,
+            h * 0.8,
+            front + 0.012,
+          ]),
+          part(new THREE.IcosahedronGeometry(0.045, 0), 'rock', [
+            left - 0.05,
+            0.03,
+            front + 0.03,
+          ]),
+          part(new THREE.IcosahedronGeometry(0.03, 0), 'path', [
+            left + 0.02,
+            0.02,
+            front + 0.08,
           ]),
           part(
             box(0.016, h * 0.55, 0.025),
@@ -1008,6 +1041,17 @@ export function createTheme(palette: Palette) {
             [x, y + h * 0.55, front],
             true,
           ),
+          // Half boarded up
+          part(box(w * 0.3, 0.022, 0.03).rotateZ(0.2), 'wood', [
+            x - w * 0.14,
+            y + h * 0.6,
+            front,
+          ]),
+          part(box(w * 0.3, 0.022, 0.03).rotateZ(-0.12), 'wood', [
+            x - w * 0.14,
+            y + h * 0.48,
+            front,
+          ]),
           part(box(below - w, 0.012, 0.012), 'roof', [
             left + (below + w) / 2,
             y + 0.09,
@@ -1049,6 +1093,14 @@ export function createTheme(palette: Palette) {
         h0 - 0.02,
         d0 / 2,
       ]),
+      // Rebar left sticking out of the top, and ivy up one wall
+      part(rod(0.14).rotateZ(0.3), 'roof', [x - 0.1, y + 0.06, -0.09]),
+      part(rod(0.1).rotateZ(-0.25), 'roof', [x - 0.06, y + 0.04, -0.1]),
+      part(
+        new THREE.IcosahedronGeometry(0.08, 0).scale(1.2, 1.5, 0.3),
+        'grass',
+        [left + 0.07, h0 * 0.45, d0 / 2],
+      ),
     )
     if (variant === 0)
       out.push(
@@ -1119,6 +1171,49 @@ export function createTheme(palette: Palette) {
         on(2.4, 0.8),
       ),
     ]
+    // Age: a rusted belly, rust blooms and a bolted patch on the hull, a second seam, props
+    // under the hull and vines off the moss
+    const plate = (
+      geo: THREE.BufferGeometry,
+      key: keyof Palette,
+      a: number,
+      up: number,
+    ) => part(geo.rotateY(a), key, on(a, up))
+    out.push(
+      part(
+        new THREE.SphereGeometry(
+          r * 1.012,
+          12,
+          5,
+          0,
+          Math.PI * 2,
+          Math.PI * 0.7,
+          Math.PI * 0.3,
+        ).scale(1, sy, 1),
+        'roof',
+        [0, cy, 0],
+      ),
+      part(
+        ring(r * 1.004, 0.008)
+          .scale(1, sy, 1)
+          .rotateY(1.25),
+        'rockDark',
+        [0, cy, 0],
+      ),
+      plate(disc(0.045), 'roof', -0.15, 0.55),
+      plate(disc(0.03), 'roof', 1.5, -0.15),
+      plate(disc(0.035), 'roof', -1.7, 0.2),
+      plate(box(0.09, 0.075, 0.016), 'rock', 1.25, 0.3),
+      plate(box(0.02, 0.11, 0.014), 'moss', -1.3, 0.45),
+      plate(box(0.02, 0.07, 0.014), 'lime', 2.0, 0.5),
+      ...[-1, 1].map((side) =>
+        part(box(0.022, 0.16, 0.022).rotateZ(side * 0.55), 'roof', [
+          side * r * 0.85,
+          0.07,
+          r * 0.2,
+        ]),
+      ),
+    )
     let top = cy + r * sy - 0.02
     if (tier > 1) {
       const h = top + 0.1
@@ -1158,13 +1253,203 @@ export function createTheme(palette: Palette) {
     return out
   }
 
+  /** Bigger with the Item tier, for the kinds built at one size. */
+  const sized = (parts: Part[], tier: number, turn = 0) => {
+    const k = [0.8, 0.95, 1.1, 1.25][tier]
+    for (const { geometry } of parts) geometry.rotateY(turn).scale(k, k, k)
+    return parts
+  }
+  const tube = (r: number, h: number, sides = 10) =>
+    new THREE.CylinderGeometry(r, r, h, sides)
+  const tuft = (r: number, sy = 0.45) =>
+    new THREE.IcosahedronGeometry(r, 0).scale(1, sy, 1)
+
+  /**
+   * An old windmill: a stone tower held up by timber braces, a walkway, a mossy dome for a
+   * cabin, and five patched red sails.
+   */
+  function mill(tier: number): Part[] {
+    const out: Part[] = [
+      part(
+        new THREE.CylinderGeometry(0.12, 0.2, 0.42, 8),
+        'rock',
+        [0, 0.21, 0],
+      ),
+      part(box(0.07, 0.12, 0.02), 'wood', [0, 0.06, 0.195]),
+      part(tube(0.25, 0.025), 'wood', [0, 0.43, 0]),
+      part(ring(0.24, 0.008).rotateX(Math.PI / 2), 'roof', [0, 0.5, 0]),
+      part(tube(0.15, 0.1), 'cream', [0, 0.49, 0]),
+      part(dome(0.165), 'moss', [0, 0.54, 0]),
+      part(disc(0.035), 'glow', [0, 0.49, 0.15], true),
+      part(tuft(0.06), 'lime', [0.07, 0.68, -0.02]),
+      part(rod(0.14), 'rockDark', [0, 0.76, 0.02]),
+      part(ball(0.03), 'rockDark', [0, 0.82, 0.07]),
+      // Ivy up the stone, a stain, and a rust band
+      part(tuft(0.08, 1.5).scale(1, 1, 0.35), 'grass', [-0.09, 0.2, 0.15]),
+      part(box(0.02, 0.14, 0.012), 'moss', [0.1, 0.36, 0.14]),
+      part(ring(0.165, 0.012).rotateX(Math.PI / 2), 'roof', [0, 0.2, 0]),
+    ]
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2 + Math.PI / 4
+      out.push(
+        part(box(0.025, 0.46, 0.025).rotateX(-0.3).rotateY(a), 'wood', [
+          Math.sin(a) * 0.22,
+          0.21,
+          Math.cos(a) * 0.22,
+        ]),
+      )
+    }
+    for (let i = 0; i < 5; i++)
+      out.push(
+        part(
+          box(0.07, 0.2, 0.008)
+            .translate(0, 0.13, 0)
+            .rotateZ((i / 5) * Math.PI * 2 + 0.3),
+          i === 3 ? 'tech' : 'roof',
+          [0, 0.82, 0.08],
+        ),
+      )
+    if (tier > 1) out.push(part(disc(0.03), 'glow', [0, 0.3, 0.165], true))
+    return sized(out, tier)
+  }
+
+  /**
+   * A scrap house on stilts: a rust-red cabin under a green rounded roof, a big solar panel, two
+   * chimneys, an orange awning and plank stairs down from the deck.
+   */
+  function stilt(tier: number): Part[] {
+    const out: Part[] = [
+      part(box(0.5, 0.03, 0.4), 'wood', [0, 0.235, 0]),
+      part(box(0.36, 0.2, 0.3), 'roof', [-0.03, 0.35, -0.03]),
+      part(ball(0.21).scale(0.95, 0.5, 0.82), 'leaf', [-0.03, 0.46, -0.03]),
+      part(tuft(0.09), 'moss', [0.04, 0.565, -0.06]),
+      part(box(0.22, 0.012, 0.2).rotateX(0.75), 'cloud', [-0.1, 0.5, 0.13]),
+      part(box(0.24, 0.008, 0.012), 'rockDark', [-0.1, 0.43, 0.2]),
+      part(tube(0.025, 0.2, 8), 'cloud', [0.1, 0.62, -0.1]),
+      part(tube(0.025, 0.16, 8), 'cloud', [0.16, 0.6, -0.08]),
+      part(tube(0.03, 0.02, 8), 'rockDark', [0.1, 0.72, -0.1]),
+      part(tube(0.03, 0.02, 8), 'rockDark', [0.16, 0.68, -0.08]),
+      part(box(0.1, 0.08, 0.02), 'glow', [0.08, 0.36, 0.125], true),
+      part(box(0.16, 0.012, 0.1).rotateX(0.35), 'tech', [0.08, 0.43, 0.17]),
+      part(box(0.07, 0.13, 0.02), 'rockDark', [-0.12, 0.315, 0.125]),
+      // Stored under the deck: a crate and a lantern; a brace; vines off the edge
+      part(box(0.12, 0.1, 0.1), 'cloud', [-0.06, 0.05, -0.02]),
+      part(ball(0.025), 'glow', [0.1, 0.17, 0.05], true),
+      part(box(0.38, 0.02, 0.02).rotateZ(0.5), 'wood', [0, 0.11, 0.165]),
+      part(box(0.02, 0.12, 0.012), 'moss', [-0.2, 0.19, 0.2]),
+      part(box(0.02, 0.08, 0.012), 'lime', [-0.15, 0.21, 0.2]),
+      part(box(0.1, 0.07, 0.012), 'rock', [-0.14, 0.4, 0.122]),
+    ]
+    for (const x of [-0.2, 0.2])
+      for (const z of [-0.16, 0.16])
+        out.push(part(box(0.03, 0.22, 0.03), 'wood', [x, 0.11, z]))
+    for (let i = 0; i < 4; i++)
+      out.push(
+        part(box(0.1, 0.02, 0.05), 'wood', [
+          0.2,
+          0.2 - i * 0.055,
+          0.225 + i * 0.05,
+        ]),
+      )
+    return sized(out, tier)
+  }
+
+  /**
+   * A green bell of a tower on a timber deck: a cream belly, a flared skirt, hooded orange
+   * windows and bent pipes on top.
+   */
+  function bell(tier: number): Part[] {
+    const out: Part[] = [
+      part(box(0.56, 0.03, 0.46), 'wood', [0, 0.1, 0]),
+      part(dome(0.22).rotateX(Math.PI).scale(1, 0.75, 1), 'cream', [0, 0.3, 0]),
+      part(
+        new THREE.CylinderGeometry(0.13, 0.27, 0.1, 12),
+        'moss',
+        [0, 0.35, 0],
+      ),
+      part(
+        new THREE.CylinderGeometry(0.09, 0.14, 0.36, 10),
+        'moss',
+        [0, 0.58, 0],
+      ),
+      part(dome(0.09), 'moss', [0, 0.76, 0]),
+      part(box(0.07, 0.035, 0.02), 'glow', [-0.06, 0.25, 0.2], true),
+      part(box(0.05, 0.035, 0.02), 'tech', [0.06, 0.25, 0.2]),
+      // Rust runs, a grime band, a ladder and a lamp on the deck
+      part(box(0.02, 0.16, 0.012), 'roof', [0.03, 0.56, 0.115]),
+      part(box(0.03, 0.07, 0.012), 'roof', [-0.12, 0.22, 0.165]),
+      part(ring(0.2, 0.01).rotateX(Math.PI / 2), 'rockDark', [0, 0.29, 0]),
+      part(box(0.05, 0.13, 0.012), 'cloud', [0.24, 0.18, 0.08]),
+      part(rod(0.14), 'rockDark', [-0.24, 0.18, 0.18]),
+      part(ball(0.025), 'tech', [-0.24, 0.26, 0.18], true),
+      part(tuft(0.07), 'lime', [-0.2, 0.13, -0.15]),
+    ]
+    for (const a of [-0.8, 0.15, 1.1])
+      out.push(
+        part(ball(0.04).scale(1, 0.8, 0.7).rotateY(a), 'tech', [
+          Math.sin(a) * 0.115,
+          0.53,
+          Math.cos(a) * 0.115,
+        ]),
+        part(
+          disc(0.022).rotateY(a),
+          'glow',
+          [Math.sin(a) * 0.135, 0.515, Math.cos(a) * 0.135],
+          true,
+        ),
+      )
+    for (const [x, z, h] of [
+      [-0.05, 0, 0.14],
+      [0.05, 0.01, 0.1],
+      [0, -0.05, 0.18],
+    ])
+      out.push(
+        part(tube(0.014, h, 6), 'cloud', [x, 0.82 + h / 2, z]),
+        part(box(0.05, 0.022, 0.022), 'cloud', [x + 0.02, 0.82 + h, z]),
+      )
+    for (const x of [-0.24, 0.24])
+      for (const z of [-0.19, 0.19])
+        out.push(part(box(0.03, 0.1, 0.03), 'wood', [x, 0.05, z]))
+    return sized(out, tier)
+  }
+
+  /**
+   * A hangar under a patchwork shell: arched roof plates of mismatched scrap, stepping down
+   * to the back, over an open, lit mouth with a timber lattice.
+   */
+  function hangar(tier: number): Part[] {
+    const arch = (r: number, len: number) =>
+      new THREE.CylinderGeometry(r, r, len, 10, 1, false, 0, Math.PI)
+        .rotateZ(Math.PI / 2)
+        .scale(1, 0.85, 1)
+    const out: Part[] = [
+      part(box(0.56, 0.05, 0.46), 'rock', [0, 0.025, 0]),
+      part(arch(0.2, 0.14), 'wood', [-0.19, 0.05, 0]),
+      part(arch(0.225, 0.14), 'cloud', [-0.06, 0.05, 0]),
+      part(arch(0.2, 0.13), 'roof', [0.07, 0.05, 0]),
+      part(arch(0.165, 0.12), 'water', [0.19, 0.05, 0]),
+      // The lit mouth and its lattice
+      part(box(0.02, 0.13, 0.26), 'glow', [-0.255, 0.115, 0], true),
+      part(box(0.02, 0.26, 0.018).rotateX(0.6), 'wood', [-0.27, 0.12, 0.05]),
+      part(box(0.02, 0.26, 0.018).rotateX(-0.6), 'wood', [-0.27, 0.12, -0.05]),
+      part(box(0.02, 0.018, 0.4), 'wood', [-0.27, 0.06, 0]),
+      // One orange plate, rust, moss on the shell and a vine
+      part(box(0.09, 0.06, 0.014), 'tech', [0.07, 0.1, 0.2]),
+      part(box(0.05, 0.08, 0.014), 'roof', [-0.08, 0.1, 0.225]),
+      part(tuft(0.08), 'moss', [-0.02, 0.24, -0.04]),
+      part(box(0.02, 0.1, 0.012), 'moss', [-0.17, 0.12, 0.2]),
+      part(rod(0.12), 'rockDark', [0.2, 0.24, 0]),
+      part(ball(0.02), 'water', [0.2, 0.31, 0], true),
+    ]
+    return sized(out, tier, -0.9)
+  }
+
   /** Item objects by building style, Item tier and design. */
   const buildings = Object.fromEntries(
     (['nature', 'tech'] as const).map((style) => [
       style,
       Array.from({ length: ITEM_TIERS }, (_, tier) => [
-        house(style, tier, 0),
-        house(style, tier, 1),
+        ...[0, 1, 2, 3].map((variant) => house(style, tier, variant)),
       ]),
     ]),
   ) as Record<BuildingStyle, Part[][][]>
@@ -1273,23 +1558,34 @@ export function createTheme(palette: Palette) {
     return out
   }
 
-  /** A detail earned beyond the top tier: a small glowing mushroom. */
+  /** A detail earned beyond the top tier: a small salvaged lantern on a rusty post. */
   const detail: Part[] = [
-    part(new THREE.CylinderGeometry(0.04, 0.05, 0.2, 6), 'cream', [0, 0.1, 0]),
     part(
-      new THREE.SphereGeometry(0.12, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2),
-      'water',
-      [0, 0.18, 0],
-      true,
+      new THREE.CylinderGeometry(0.02, 0.025, 0.24, 6),
+      'roof',
+      [0, 0.12, 0],
+    ),
+    part(new THREE.SphereGeometry(0.06, 8, 6), 'glow', [0, 0.28, 0], true),
+    part(
+      new THREE.CylinderGeometry(0.05, 0.07, 0.03, 6),
+      'rockDark',
+      [0, 0.345, 0],
     ),
   ]
 
-  /** A Cluster: a stack of two lidded parcels, in the houses' colours, for the Items that don't fit. */
+  /** A Cluster: two rusted containers stacked and gone to moss, for the Items that don't fit. */
   const cluster: Part[] = [
-    part(box(0.5, 0.36, 0.5), 'cream', [0, 0.18, 0]),
-    part(box(0.54, 0.05, 0.54), 'water', [0, 0.38, 0]),
-    part(box(0.36, 0.28, 0.36), 'path', [0.04, 0.54, -0.02]),
-    part(box(0.4, 0.05, 0.4), 'flower', [0.04, 0.7, -0.02]),
+    part(box(0.5, 0.36, 0.5), 'roof', [0, 0.18, 0]),
+    part(box(0.52, 0.04, 0.52), 'rockDark', [0, 0.38, 0]),
+    part(box(0.04, 0.3, 0.02), 'rockDark', [0, 0.18, 0.25]),
+    part(box(0.36, 0.28, 0.36), 'cloud', [0.04, 0.54, -0.02]),
+    part(box(0.38, 0.04, 0.38), 'rockDark', [0.04, 0.7, -0.02]),
+    part(
+      new THREE.IcosahedronGeometry(0.14, 0).scale(1, 0.4, 1),
+      'moss',
+      [-0.04, 0.74, 0.04],
+    ),
+    part(box(0.04, 0.2, 0.02), 'moss', [0.16, 0.3, 0.25]),
   ]
 
   /** Soft clouds drifting around and below the Islands, as one mesh. */
@@ -1489,6 +1785,21 @@ export function createTheme(palette: Palette) {
       b(0.06, 0.4, 0.05, 'lime', [1.08, 1.3, 0.52]),
       b(0.06, 0.45, 0.05, 'moss', [-0.85, 0.58, 0.57]),
       ...lotus(-0.75, 0.02, 0.85, 0.5),
+      // Aged: rust plates, a damp stain, a crack, and rubble by the wall
+      b(0.03, 0.9, 0.5, 'roof', [1.21, 0.6, -0.1]),
+      b(0.4, 0.22, 0.03, 'rock', [-0.7, 0.12, 0.56]),
+      turned(b(0.02, 0.4, 0.03, 'rockDark', [0.3, 0.5, 0.56]), 0, 0, 0.4),
+      b(0.35, 0.2, 0.03, 'roof', [-0.55, 1.15, 0.41]),
+      mesh(
+        new THREE.IcosahedronGeometry(0.1, 0),
+        mat('rock'),
+        [-1.05, 0.07, 0.5],
+      ),
+      mesh(
+        new THREE.IcosahedronGeometry(0.06, 0),
+        mat('path'),
+        [-0.95, 0.04, 0.7],
+      ),
     )
     g.position.set(0, 0, 0.1)
     const baked = bake(g)
