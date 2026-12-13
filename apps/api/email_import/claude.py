@@ -99,7 +99,7 @@ def read(email: Email, fields: Sequence[Field], open_items: list[dict[str, Any]]
     )
     client = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY)
     try:
-        response = client.beta.messages.create(
+        response = client.messages.create(
             model=settings.EMAIL_IMPORT_MODEL,
             max_tokens=16000,
             system=SYSTEM,
@@ -108,8 +108,6 @@ def read(email: Email, fields: Sequence[Field], open_items: list[dict[str, Any]]
                 "effort": "low",
                 "format": {"type": "json_schema", "schema": _schema(fields)},
             },
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
         )
     except anthropic.APIConnectionError as e:
         raise ClaudeUnavailable("Claude couldn't be reached. Try again later.") from e
