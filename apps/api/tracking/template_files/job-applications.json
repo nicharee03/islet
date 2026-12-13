@@ -27,6 +27,16 @@
   "email": {
     "search": "subject:(application OR applying OR applied OR interview OR \"thank you for your interest\") -category:promotions",
     "skip_if_contains": ["job alert", "jobs you may like", "recommended jobs", "newsletter"],
-    "match_fields": ["Company", "Role"]
+    "match_fields": ["Company", "Role"],
+    "stage_signals": [
+      { "signal": "a phone or video screening call is arranged", "stage": "Screening" },
+      { "signal": "an online assessment or test is set", "stage": "Screening" },
+      { "signal": "an interview is offered or arranged", "stage": "Interview" },
+      { "signal": "a final-round interview is offered or arranged", "stage": "Final round" },
+      { "signal": "a job offer is made", "stage": "Offer" }
+    ],
+    "outcome_signals": [
+      { "signal": "the application is rejected or not taken forward", "outcome": "Rejected" }
+    ]
   }
 }

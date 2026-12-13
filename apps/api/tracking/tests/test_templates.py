@@ -57,6 +57,14 @@ def broken(change: Any) -> dict[str, Any]:
         (broken(lambda d: d["email"].pop("match_fields")), "email is missing match_fields"),
         (broken(lambda d: d["email"].update(match_fields=["Pay"])), "no Field called 'Pay'"),
         (broken(lambda d: d["email"].update(skip_if_contains="x")), "skip_if_contains must be"),
+        (
+            broken(lambda d: d["email"]["stage_signals"][0].update(stage="Lunch")),
+            "no Stage called 'Lunch'",
+        ),
+        (
+            broken(lambda d: d["email"]["outcome_signals"][0].update(outcome="Yay")),
+            "no Outcome called 'Yay'",
+        ),
     ],
 )
 def test_a_malformed_template_fails_clearly(data: Any, message: str) -> None:
@@ -71,6 +79,8 @@ def test_email_hints_load_and_name_real_fields() -> None:
     assert hints.search.strip()
     assert set(hints.match_fields) <= {f.name for f in load_template("job-applications").fields}
     assert all(phrase == phrase.lower() for phrase in hints.skip_if_contains)
+    assert {s.stage for s in hints.stage_signals} <= set(load_template("job-applications").stages)
+    assert "Rejected" in {s.outcome for s in hints.outcome_signals}
 
 
 def test_a_template_without_email_hints_has_none() -> None:

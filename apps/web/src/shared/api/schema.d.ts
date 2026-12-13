@@ -664,12 +664,16 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @description Optional edits: a new title, and Field values that replace the suggested ones. */
+        /**
+         * @description Optional edits for a new Item: a title, and Field values that replace the suggested
+         *     ones. For a move or close Claude wasn't sure about: the Item it's about.
+         */
         AcceptRequest: {
             title?: string;
             values?: {
                 [key: string]: unknown;
             };
+            item?: number;
         };
         ConnectUrl: {
             /** Format: uri */
@@ -770,13 +774,6 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
-        /**
-         * @description * `positive` - Positive
-         *     * `negative` - Negative
-         *     * `neutral` - Neutral
-         * @enum {string}
-         */
-        KindEnum: "positive" | "negative" | "neutral";
         Note: {
             readonly id: number;
             item: number;
@@ -802,9 +799,16 @@ export interface components {
         Outcome: {
             readonly id: number;
             label: string;
-            kind: components["schemas"]["KindEnum"];
+            kind: components["schemas"]["OutcomeKindEnum"];
             position: number;
         };
+        /**
+         * @description * `positive` - Positive
+         *     * `negative` - Negative
+         *     * `neutral` - Neutral
+         * @enum {string}
+         */
+        OutcomeKindEnum: "positive" | "negative" | "neutral";
         PasswordResetConfirmRequest: {
             uid: string;
             token: string;
@@ -886,6 +890,7 @@ export interface components {
         Suggestion: {
             readonly id: number;
             readonly tracker: number;
+            readonly kind: components["schemas"]["SuggestionKindEnum"];
             readonly subject: string;
             readonly sender: string;
             /** Format: date-time */
@@ -894,7 +899,24 @@ export interface components {
             readonly values: {
                 [key: string]: unknown;
             };
+            readonly item: number | null;
+            item_title?: string | null;
+            readonly stage: number | null;
+            stage_name?: string | null;
+            readonly outcome: number | null;
+            outcome_label?: string | null;
+            /** @description A move or close Claude wasn't sure about: the user picks the Item on accept. */
+            readonly needs_item: boolean;
+            /** @description Why it can only be dismissed now, or null. */
+            readonly no_longer_applies: string | null;
         };
+        /**
+         * @description * `new_item` - New Item
+         *     * `move` - Move
+         *     * `close` - Close
+         * @enum {string}
+         */
+        SuggestionKindEnum: "new_item" | "move" | "close";
         /**
          * @description A Task. Give `due_at` (a moment) or `due_date` (a calendar date), not both.
          *

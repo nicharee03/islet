@@ -73,12 +73,33 @@ class FailedEmail(models.Model):
         return f"{self.gmail_id} ({self.attempts} attempts)"
 
 
+class SuggestionKind(models.TextChoices):
+    NEW_ITEM = "new_item"
+    MOVE = "move"  # Move an open Item to a Stage
+    CLOSE = "close"  # Close an open Item with an Outcome
+
+
 class Suggestion(models.Model):
     """A change Islet proposes from an email. Nothing changes until the user accepts it.
 
     Keeps only the email's Gmail ID, subject, sender and date, never its body.
     """
 
+    kind = models.CharField(
+        max_length=20, choices=SuggestionKind.choices, default=SuggestionKind.NEW_ITEM
+    )
+    # For a move or close: the open Item Claude matched. When Claude wasn't sure, `matched`
+    # is False and the user picks the Item; a matched Item that's gone was deleted.
+    item = models.ForeignKey(
+        "tracking.Item", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    matched = models.BooleanField(default=False)
+    stage = models.ForeignKey(
+        "tracking.Stage", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    outcome = models.ForeignKey(
+        "tracking.Outcome", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
     tracker = models.ForeignKey(
         "tracking.Tracker", on_delete=models.CASCADE, related_name="suggestions"
     )
@@ -87,8 +108,8 @@ class Suggestion(models.Model):
     subject = models.CharField(max_length=500, blank=True)
     sender = models.CharField(max_length=500, blank=True)
     email_date = models.DateTimeField()
-    title = models.CharField(max_length=200)
-    values = models.JSONField(default=dict)  # Checked Field values, keyed by Field ID
+    title = models.CharField(max_length=200, blank=True)  # For a new Item
+    values = models.JSONField(default=dict)  # For a new Item: checked values by Field ID
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

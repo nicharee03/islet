@@ -21,6 +21,15 @@ const tracker = (emailImport = true) => ({
 const suggestion = {
   id: 9,
   tracker: 7,
+  kind: 'new_item',
+  item: null,
+  item_title: null,
+  stage: null,
+  stage_name: null,
+  outcome: null,
+  outcome_label: null,
+  needs_item: false,
+  no_longer_applies: null,
   subject: 'Thanks for applying',
   sender: 'jobs@acme.example',
   email_date: '2026-12-01T09:30:00Z',
@@ -67,7 +76,7 @@ describe('Email Suggestions', () => {
     const user = userEvent.setup()
 
     const card = await screen.findByRole('form', {
-      name: 'Suggestion: Acme - Backend engineer',
+      name: 'Suggestion: New Item: Acme - Backend engineer',
     })
     expect(screen.getByText('1 pending')).toBeInTheDocument()
     expect(within(card).getByText(/Thanks for applying/)).toBeInTheDocument()
@@ -90,7 +99,7 @@ describe('Email Suggestions', () => {
     })
     const user = userEvent.setup()
     const card = await screen.findByRole('form', {
-      name: 'Suggestion: Acme - Backend engineer',
+      name: 'Suggestion: New Item: Acme - Backend engineer',
     })
 
     await user.click(within(card).getByText('Edit before accepting'))
@@ -115,7 +124,7 @@ describe('Email Suggestions', () => {
     })
     const user = userEvent.setup()
     const card = await screen.findByRole('form', {
-      name: 'Suggestion: Acme - Backend engineer',
+      name: 'Suggestion: New Item: Acme - Backend engineer',
     })
 
     await user.click(within(card).getByRole('button', { name: 'Accept' }))
@@ -130,7 +139,7 @@ describe('Email Suggestions', () => {
     })
     const user = userEvent.setup()
     const card = await screen.findByRole('form', {
-      name: 'Suggestion: Acme - Backend engineer',
+      name: 'Suggestion: New Item: Acme - Backend engineer',
     })
 
     await user.click(within(card).getByRole('button', { name: 'Reject' }))
@@ -167,6 +176,97 @@ describe('Email Suggestions', () => {
 
     expect(
       await screen.findByText('Connect Gmail before importing email.'),
+    ).toBeInTheDocument()
+  })
+
+  it('accepts a move of a matched Item', async () => {
+    const sent = renderBoard({
+      'GET /api/email/trackers/7/suggestions/': {
+        status: 200,
+        body: [
+          {
+            ...suggestion,
+            kind: 'move',
+            item: 4,
+            item_title: 'Acme',
+            stage: 2,
+            stage_name: 'Interview',
+          },
+        ],
+      },
+      'POST /api/email/suggestions/9/accept/': { status: 201, body: { id: 4 } },
+    })
+    const user = userEvent.setup()
+    const card = await screen.findByRole('form', {
+      name: 'Suggestion: Move Acme to Interview',
+    })
+
+    expect(within(card).queryByText('Edit before accepting')).toBeNull()
+    await user.click(within(card).getByRole('button', { name: 'Accept' }))
+
+    expect(sent['POST /api/email/suggestions/9/accept/']).toEqual({})
+    expect(await screen.findByText('0 pending')).toBeInTheDocument()
+  })
+
+  it('asks which Item when Claude was unsure', async () => {
+    const sent = renderBoard({
+      'GET /api/email/trackers/7/suggestions/': {
+        status: 200,
+        body: [
+          {
+            ...suggestion,
+            kind: 'close',
+            outcome: 11,
+            outcome_label: 'Rejected',
+            needs_item: true,
+          },
+        ],
+      },
+      'GET /api/items/': {
+        status: 200,
+        body: [{ id: 4, tracker: 7, stage: 1, title: 'Acme', values: {} }],
+      },
+      'POST /api/email/suggestions/9/accept/': { status: 201, body: { id: 4 } },
+    })
+    const user = userEvent.setup()
+    const card = await screen.findByRole('form', {
+      name: 'Suggestion: Close an Item as Rejected',
+    })
+
+    await user.selectOptions(
+      await within(card).findByLabelText('Which Item?'),
+      'Acme',
+    )
+    await user.click(within(card).getByRole('button', { name: 'Accept' }))
+
+    expect(sent['POST /api/email/suggestions/9/accept/']).toEqual({ item: 4 })
+  })
+
+  it('only lets a Suggestion that no longer applies be dismissed', async () => {
+    renderBoard({
+      'GET /api/email/trackers/7/suggestions/': {
+        status: 200,
+        body: [
+          {
+            ...suggestion,
+            kind: 'move',
+            item_title: 'Acme',
+            stage_name: 'Interview',
+            no_longer_applies: 'Its Item is already closed.',
+          },
+        ],
+      },
+    })
+    const card = await screen.findByRole('form', {
+      name: 'Suggestion: Move Acme to Interview',
+    })
+
+    expect(
+      within(card).getByText('No longer applies. Its Item is already closed.'),
+    ).toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: 'Accept' })).toBeNull()
+    expect(
+      within(card).getByRole('button', { name: 'Dismiss' }),
     ).toBeInTheDocument()
   })
 })

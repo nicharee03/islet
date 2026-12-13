@@ -20,6 +20,7 @@ from email_import.models import (
     GmailConnection,
     HandledEmail,
     Suggestion,
+    SuggestionKind,
     TrackerEmailImport,
 )
 from tracking import services as tracking
@@ -163,16 +164,35 @@ def check_email(tracker: Tracker) -> ImportResult:
 
     fields = list(tracker.fields.all())
     shown = [f for f in fields if f.name in hints.match_fields]
-    open_items = [
-        {"title": item.title} | {f.name: item.values.get(str(f.pk)) for f in shown}
-        for item in tracker.items.filter(closed_at=None).order_by("-updated_at")[:MAX_OPEN_ITEMS]
-    ]
+    items = list(
+        tracker.items.filter(closed_at=None)
+        .select_related("stage")
+        .order_by("-updated_at")[:MAX_OPEN_ITEMS]
+    )
+    # Signals name Stages and Outcomes as the Template did; ones since renamed are skipped.
+    stages = {s.name: s for s in tracker.stages.all()}
+    outcomes = {o.label: o for o in tracker.outcomes.all()}
+    context = claude.Context(
+        fields=fields,
+        open_items=[
+            {"number": n, "title": item.title, "stage": item.stage.name}
+            | {f.name: item.values.get(str(f.pk)) for f in shown}
+            for n, item in enumerate(items, 1)
+        ],
+        item_ids=[item.pk for item in items],
+        stage_signals=[
+            (s.signal, stages[s.stage]) for s in hints.stage_signals if s.stage in stages
+        ],
+        outcome_signals=[
+            (s.signal, outcomes[s.outcome]) for s in hints.outcome_signals if s.outcome in outcomes
+        ],
+    )
 
     def read(gmail_id: str) -> tuple[google.Email, claude.Reading | None]:
         email = google.message(token, gmail_id)
         if _skipped(hints.skip_if_contains, email):
             return email, None
-        return email, claude.read(email, fields, open_items)
+        return email, claude.read(email, context)
 
     suggested = failed = 0
     unavailable: claude.ClaudeUnavailable | None = None
@@ -201,8 +221,13 @@ def check_email(tracker: Tracker) -> ImportResult:
                             subject=email.subject,
                             sender=email.sender,
                             email_date=email.date,
+                            kind=reading.kind,
                             title=reading.title,
                             values=_checked(fields, reading.values),
+                            item_id=reading.item_id,
+                            matched=reading.item_id is not None,
+                            stage_id=reading.stage_id,
+                            outcome_id=reading.outcome_id,
                         )
                         suggested += 1
             except IntegrityError:
@@ -243,19 +268,65 @@ def gmail_link(account: str, gmail_id: str) -> str:
 
 
 @transaction.atomic
-def accept(
-    suggestion: Suggestion, title: str | None = None, values: dict[str, Any] | None = None
-) -> Item:
-    """Creates the suggested Item, with any edits, and a Note linking to its email.
+def stale_reason(suggestion: Suggestion, item: Item | None = None) -> str | None:
+    """Why a move or close no longer applies to its Item, or None if it still does.
 
-    Raises Suggestion.DoesNotExist if it was accepted or rejected meanwhile.
+    `item` is the one the user picked, when Claude wasn't sure.
+    """
+    if suggestion.kind == SuggestionKind.NEW_ITEM:
+        return None
+    if suggestion.matched:
+        item = suggestion.item
+        if item is None:
+            return "Its Item was deleted."
+    if item is None:
+        return None  # Waiting for the user to pick one
+    if item.closed_at is not None:
+        return "Its Item is already closed."
+    if suggestion.kind == SuggestionKind.MOVE:
+        stage = suggestion.stage
+        if stage is None or stage.hidden_at is not None:
+            return "Its Stage was deleted."
+        if item.stage.position >= stage.position:
+            return f"Its Item has already reached {stage.name}."
+    elif suggestion.outcome is None:
+        return "Its Outcome was deleted."
+    return None
+
+
+def accept(
+    suggestion: Suggestion,
+    title: str | None = None,
+    values: dict[str, Any] | None = None,
+    item: Item | None = None,
+) -> Item:
+    """Accepts a Suggestion, with any edits, and adds a Note linking to its email.
+
+    A new Item is created; a move or close changes the matched Item, or the one the user
+    picked if Claude wasn't sure. Raises Suggestion.DoesNotExist if it was accepted or
+    rejected meanwhile, and ValidationError if it no longer applies.
     """
     suggestion = Suggestion.objects.select_for_update().get(pk=suggestion.pk)
     tracker = suggestion.tracker
-    if values is None:
-        # Fields may have changed since the Suggestion was made.
-        values = _checked(list(tracker.fields.all()), suggestion.values)
-    item = tracking.create_item(tracker, title or suggestion.title, values)
+    if suggestion.kind == SuggestionKind.NEW_ITEM:
+        if values is None:
+            # Fields may have changed since the Suggestion was made.
+            values = _checked(list(tracker.fields.all()), suggestion.values)
+        item = tracking.create_item(tracker, title or suggestion.title, values)
+    else:
+        if suggestion.matched:
+            item = suggestion.item
+        elif item is None:
+            raise ValidationError({"item": ["Pick the Item this email is about."]})
+        elif item.tracker_id != tracker.pk:
+            raise ValidationError({"item": ["This Item belongs to another Tracker."]})
+        reason = stale_reason(suggestion, item)
+        if reason or item is None:  # A gone Item always has a reason
+            raise ValidationError({"detail": [f"This Suggestion no longer applies. {reason}"]})
+        if suggestion.kind == SuggestionKind.MOVE and suggestion.stage:
+            item = tracking.move_item(item, suggestion.stage, at=suggestion.email_date)
+        elif suggestion.outcome:
+            item = tracking.close_item(item, suggestion.outcome)
     received = timezone.localtime(suggestion.email_date).strftime("%d %b %Y")
     Note.objects.create(
         item=item,

@@ -10,6 +10,7 @@ import { readValues } from '../trackers/readValues'
 
 type Tracker = Schemas['TrackerDetail']
 type Suggestion = Schemas['Suggestion']
+type Item = Schemas['Item']
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
@@ -22,6 +23,7 @@ export function Suggestions({
   onAccepted: () => void
 }) {
   const [suggestions, setSuggestions] = useState<Suggestion[]>([])
+  const [openItems, setOpenItems] = useState<Item[]>([]) // to pick from, when Claude was unsure
   const [checks, setChecks] = useState(0) // reloads the list after a check
   const [checking, setChecking] = useState(false)
   const [message, setMessage] = useState<string>()
@@ -36,6 +38,14 @@ export function Suggestions({
       })
       .then(({ data }) => {
         if (!cancelled && data) setSuggestions(data)
+      })
+      .catch(() => {})
+    api
+      .GET('/api/items/', {
+        params: { query: { tracker: tracker.id, closed: false } },
+      })
+      .then(({ data }) => {
+        if (!cancelled && data) setOpenItems(data)
       })
       .catch(() => {})
     return () => {
@@ -103,6 +113,7 @@ export function Suggestions({
             key={s.id}
             suggestion={s}
             tracker={tracker}
+            openItems={openItems}
             onDone={(accepted) => {
               remove(s.id)
               if (accepted) onAccepted()
@@ -114,26 +125,39 @@ export function Suggestions({
   )
 }
 
+function headline(s: Suggestion) {
+  const item = s.item_title ?? 'an Item'
+  if (s.kind === 'move') return `Move ${item} to ${s.stage_name}`
+  if (s.kind === 'close') return `Close ${item} as ${s.outcome_label}`
+  return `New Item: ${s.title}`
+}
+
 function SuggestionCard({
   suggestion,
   tracker,
+  openItems,
   onDone,
 }: {
   suggestion: Suggestion
   tracker: Tracker
+  openItems: Item[]
   onDone: (accepted: boolean) => void
 }) {
   const [rejectFailed, setRejectFailed] = useState(false)
+  const isNew = suggestion.kind === 'new_item'
+  const stale = suggestion.no_longer_applies
   const { errors, pending, onSubmit } = useSubmit(async (form) => {
-    const result = await api.POST(
-      '/api/email/suggestions/{suggestion_id}/accept/',
-      {
-        params: { path: { suggestion_id: suggestion.id } },
-        body: {
+    const body = isNew
+      ? {
           title: text(form, 'title'),
           values: readValues(form, tracker.fields),
-        },
-      },
+        }
+      : suggestion.needs_item
+        ? { item: Number(text(form, 'item')) || undefined }
+        : {}
+    const result = await api.POST(
+      '/api/email/suggestions/{suggestion_id}/accept/',
+      { params: { path: { suggestion_id: suggestion.id } }, body },
     )
     if (result.data) onDone(true)
     return result
@@ -157,47 +181,74 @@ function SuggestionCard({
         className={styles.form}
         onSubmit={onSubmit}
         noValidate
-        aria-label={`Suggestion: ${suggestion.title}`}
+        aria-label={`Suggestion: ${headline(suggestion)}`}
       >
         <p>
-          <strong>New Item: {suggestion.title}</strong>
+          <strong>{headline(suggestion)}</strong>
           <br />
           <span className={styles.muted}>
             From “{suggestion.subject || '(no subject)'}”, {suggestion.sender},{' '}
             {received}
           </span>
         </p>
-        <FormErrors errors={errors.form ?? errors.values} />
-        <details>
-          <summary>Edit before accepting</summary>
-          <Field
-            label="Title"
-            name="title"
-            required
-            maxLength={200}
-            defaultValue={suggestion.title}
-            errors={errors.title}
-          />
-          {tracker.fields.map((field) => (
-            <FieldInput
-              key={field.id}
-              field={field}
-              value={suggestion.values?.[field.id]}
-              errors={errors[`values.${field.id}`]}
+        <FormErrors errors={errors.form ?? errors.values ?? errors.detail} />
+        {stale && (
+          <p role="status" className={styles.muted}>
+            No longer applies. {stale}
+          </p>
+        )}
+        {suggestion.needs_item && !stale && (
+          <div className={styles.field}>
+            <label htmlFor={`item-${suggestion.id}`}>Which Item?</label>
+            <select
+              id={`item-${suggestion.id}`}
+              name="item"
+              aria-invalid={errors.item ? true : undefined}
+            >
+              <option value="">Pick an Item</option>
+              {openItems.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.title}
+                </option>
+              ))}
+            </select>
+            {errors.item && <p className={styles.errors}>{errors.item[0]}</p>}
+          </div>
+        )}
+        {isNew && (
+          <details>
+            <summary>Edit before accepting</summary>
+            <Field
+              label="Title"
+              name="title"
+              required
+              maxLength={200}
+              defaultValue={suggestion.title}
+              errors={errors.title}
             />
-          ))}
-        </details>
+            {tracker.fields.map((field) => (
+              <FieldInput
+                key={field.id}
+                field={field}
+                value={suggestion.values?.[field.id]}
+                errors={errors[`values.${field.id}`]}
+              />
+            ))}
+          </details>
+        )}
         {rejectFailed && (
           <p role="alert" className={styles.errors}>
             The Suggestion couldn&apos;t be rejected. Please try again.
           </p>
         )}
         <div className={styles.links}>
-          <button className={styles.button} disabled={pending}>
-            Accept
-          </button>
+          {!stale && (
+            <button className={styles.button} disabled={pending}>
+              Accept
+            </button>
+          )}
           <button type="button" onClick={reject}>
-            Reject
+            {stale ? 'Dismiss' : 'Reject'}
           </button>
         </div>
       </form>
