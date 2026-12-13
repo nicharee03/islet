@@ -74,7 +74,12 @@ export type WorldIsland = {
   zones: WorldZone[]
 }
 
-export type World = { layout: Layout; islands: WorldIsland[] }
+/** The Home Island: the user's own, fixed at the World's centre, there even with no Trackers. */
+export type WorldHome = { x: number; y: number; z: number }
+
+export type World = { layout: Layout; home: WorldHome; islands: WorldIsland[] }
+
+export const HOME: WorldHome = { x: 0, y: 0, z: 0 }
 
 export const ZONE_SPACING = 6
 /** A Zone with more open Items than this shows one fewer objects and a Cluster for the rest. */
@@ -194,7 +199,7 @@ export function describeWorld(
       zones,
     }
   })
-  return { layout, islands }
+  return { layout, home: HOME, islands }
 }
 
 /** An islet's reach from its centre, with a strip of sea, so Islands never touch. */
@@ -202,7 +207,8 @@ const ISLET_REACH = 2.6
 
 /**
  * Moved Islands stay where the user put them. Each other Island takes its row, or the next row
- * down whose space is free, so a new Island never overlaps one that was moved.
+ * down whose space is free, so a new Island never overlaps one that was moved. Home holds the
+ * middle row, so Islands sit on both sides of it.
  * shortcut: saved positions don't turn with the layout, so a phone turned sideways may overlap
  * moved Islands; fine while arranging is mostly done on one screen.
  */
@@ -220,10 +226,13 @@ function anchors(
       : { rx: aside, rz: along }
   }
   type Box = { x: number; z: number; rx: number; rz: number }
-  const taken: Box[] = trackers.flatMap((t) => {
-    const p = saved.get(t.id)
-    return p ? [{ x: p.x, z: p.z, ...reach(t) }] : []
-  })
+  const taken: Box[] = [
+    { x: HOME.x, z: HOME.z, rx: ISLET_REACH, rz: ISLET_REACH },
+    ...trackers.flatMap((t) => {
+      const p = saved.get(t.id)
+      return p ? [{ x: p.x, z: p.z, ...reach(t) }] : []
+    }),
+  ]
   const free = (b: Box) =>
     taken.every(
       (o) =>
@@ -231,11 +240,12 @@ function anchors(
         Math.abs(o.z - b.z) >= o.rz + b.rz,
     )
   const result = new Map<number, { x: number; z: number }>()
+  const middle = Math.floor(trackers.length / 2)
   trackers.forEach((t, row) => {
     const p = saved.get(t.id)
     if (p) return result.set(t.id, { x: p.x, z: p.z })
-    for (let r = row; ; r++) {
-      const offset = (r - (trackers.length - 1) / 2) * ISLAND_SPACING
+    for (let r = row < middle ? row : row + 1; ; r++) {
+      const offset = (r - middle) * ISLAND_SPACING
       const box = {
         ...(layout === 'across' ? { x: 0, z: offset } : { x: offset, z: 0 }),
         ...reach(t),

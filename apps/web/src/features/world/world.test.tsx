@@ -191,6 +191,25 @@ describe('World', () => {
     ).toBeVisible()
   })
 
+  it('shows Home for a new user with no Trackers yet', async () => {
+    stubApi({
+      'GET /api/accounts/me/': me,
+      'GET /api/trackers/': { status: 200, body: [] },
+      'GET /api/trackers/?archived=true': { status: 200, body: [] },
+      'GET /api/world/islands/': { status: 200, body: [] },
+      'GET /api/items/': { status: 200, body: [] },
+      'GET /api/tasks/upcoming/': { status: 200, body: [] },
+    })
+    renderWorld()
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Focus on Home, your own Island',
+      }),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/appears beside Home/)).toBeInTheDocument()
+  })
+
   it('moves the focused Island with the arrow keys and saves where it went', async () => {
     const replies = {
       'GET /api/accounts/me/': me,

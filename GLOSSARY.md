@@ -66,6 +66,10 @@ _Avoid_: Map, game, scene
 The World's representation of one Tracker.
 _Avoid_: Level, world (for a single island)
 
+**Home Island**:
+The user's own Island at the fixed centre of the World, present from sign-up before any Tracker exists. It represents no Tracker and holds no Items. Stepping stones join it to every Island, Dormant ones included. It grows through the same five tiers as an Island, counted over every Milestone in every Tracker, archived ones included. Suggestions waiting and upcoming Tasks from all Trackers are reached from it. Called Home in the interface.
+_Avoid_: Hub, base, centre, dashboard, central islet
+
 **Zone**:
 The part of an Island that represents one Stage, drawn as its own floating islet. An Island's Zones are joined by stepping stones in Stage order. Items in that Stage appear in its Zone.
 _Avoid_: District, region, area
@@ -78,8 +82,12 @@ _Avoid_: Stack, group, pile
 The Island of an Archived Tracker. It keeps its growth but no longer changes.
 _Avoid_: Dead island, ruin, memorial
 
+**World theme**:
+The visual family a user chooses for their whole World, such as overgrown or neon. Every Island theme belongs to one World theme, and the World theme also decides how the Home Island looks. Changing the World theme moves every Island to the matching Island theme in the new family.
+_Avoid_: Global theme, skin
+
 **Island theme**:
-The visual style a user chooses for an Island, such as overgrown megacity or neon harbour. It doesn't affect the Island's growth. It also decides the props on the first, middle and last Zones, by position rather than Stage name, so Stages a user adds or renames still fit.
+The visual style a user chooses for an Island, as one variant within their World theme, such as overgrown megacity within overgrown. A new Island starts on the variant the fewest other Islands use. It doesn't affect the Island's growth. It also decides the props on the first, middle and last Zones, by position rather than Stage name, so Stages a user adds or renames still fit.
 _Avoid_: Skin, biome, style
 
 **Item tier**:
