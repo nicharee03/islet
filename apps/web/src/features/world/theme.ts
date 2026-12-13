@@ -260,17 +260,31 @@ export function createTheme(palette: Palette) {
     const out: THREE.Object3D[] = []
     // The terrace the tall plant stands on
     const [tx, tz] = TERRACE_AT
+    const [t1, t2] = [rnd(233) * 6.3, rnd(234) * 6.3]
+    const T = (a: number) =>
+      0.68 + 0.07 * Math.sin(2 * a + t1) + 0.05 * Math.sin(3 * a + t2)
+
     out.push(
-      mesh(new THREE.CylinderGeometry(0.72, 0.8, TERRACE, 9), mat('rock'), [
-        tx,
-        lift + TERRACE / 2,
-        tz,
-      ]),
-      mesh(new THREE.CylinderGeometry(0.76, 0.72, 0.1, 9), mat('grass'), [
-        tx,
-        lift + TERRACE,
-        tz,
-      ]),
+      mesh(
+        bank(
+          TERRACE,
+          12,
+          (a) => T(a) - 0.03,
+          (a) => T(a) + 0.08,
+        ),
+        mat('rock'),
+        [tx, lift + TERRACE / 2, tz],
+      ),
+      mesh(
+        bank(
+          0.1,
+          12,
+          (a) => T(a) + 0.02,
+          (a) => T(a) - 0.03,
+        ),
+        mat('grass'),
+        [tx, lift + TERRACE, tz],
+      ),
     )
     for (let k = 0; k < 3; k++)
       out.push(
@@ -325,28 +339,6 @@ export function createTheme(palette: Palette) {
     const { x, z, r } = upperLevel(seed, things)
     const spot = raisedSpot(seed, things)
     const top = PLATFORM
-    const turn = rnd(230) * Math.PI
-    const round = (
-      rt: number,
-      rb: number,
-      h: number,
-      key: keyof Palette,
-      y: number,
-    ) => {
-      const m = mesh(new THREE.CylinderGeometry(rt, rb, h, 11), mat(key), [
-        x,
-        y,
-        z,
-      ])
-      m.rotation.y = turn
-      return m
-    }
-    // Rock runs down into the islet, so where the level overhangs the rim it has a cliff
-    const out: THREE.Object3D[] = [
-      round(r - 0.03, r + 0.05, top + 0.3, 'rock', (top - 0.5) / 2),
-      round(r + 0.01, r - 0.02, 0.07, 'wood', top - 0.115),
-      round(r + 0.05, r, 0.08, 'grass', top - 0.04),
-    ]
     // The way down: towards the building on it, or off to the side when the middle is taken
     const [fx, fz] = spot < 0 ? [-0.9, 0.6] : SPOTS[spot]
     const front = Math.atan2(fx - x, fz - z)
@@ -354,31 +346,64 @@ export function createTheme(palette: Palette) {
       x + Math.sin(a) * d,
       z + Math.cos(a) * d,
     ]
-    for (let k = 0; k < 3; k++) {
-      const h = top * (1 - (k + 1) / 4)
-      const [sx, sz] = along(front, r + 0.1 + k * 0.19)
-      const step = mesh(new THREE.BoxGeometry(0.5, h, 0.2), mat('path'), [
-        sx,
-        h / 2,
-        sz,
-      ])
-      step.rotation.y = front
-      out.push(step)
-    }
+    // An uneven outline, different on every islet, never smaller than the building needs
+    const [p1, p2] = [rnd(230) * 6.3, rnd(232) * 6.3]
+    const R = (a: number) =>
+      r *
+      (0.94 +
+        0.08 * (1 + Math.sin(2 * a + p1)) +
+        0.05 * (1 + Math.sin(3 * a + p2)))
+    // On half the islets the way down is a grassy slope; the rest have stairs, and slope
+    // away somewhere else
+    const sloped = rnd(231) < 0.5
+    const lean = sloped ? front : front + grove * 2.3
+    const slope = (a: number) =>
+      (sloped ? 0.6 : 0.4) * Math.max(0, Math.cos(a - lean)) ** 4
+    const out: THREE.Object3D[] = [
+      // Rock runs down into the islet, so where the level overhangs the rim it has a cliff
+      mesh(
+        bank(
+          top + 0.24,
+          18,
+          (a) => R(a) - 0.02,
+          (a) => R(a) + 0.07,
+        ),
+        mat('rock'),
+        [x, (top - 0.36) / 2, z],
+      ),
+      // Grass over the top, tucked in behind the rock except where it runs down as a slope
+      mesh(
+        bank(top, 18, R, (a) => R(a) - 0.06 + slope(a)),
+        mat('grass'),
+        [x, top / 2, z],
+      ),
+    ]
+    if (!sloped)
+      for (let k = 0; k < 3; k++) {
+        const h = top * (1 - (k + 1) / 4)
+        const [sx, sz] = along(front, R(front) + 0.1 + k * 0.17)
+        const step = mesh(new THREE.BoxGeometry(0.5, h, 0.2), mat('path'), [
+          sx,
+          h / 2,
+          sz,
+        ])
+        step.rotation.y = front
+        out.push(step)
+      }
     // Moss at the foot of the wall and vines over its edge, beside the stairs
     const away = grove
     for (const a of [front + away * 0.75, front + away * 1.5]) {
-      const [mx, mz] = along(a, r + 0.08)
-      const [vx, vz] = along(a + away * 0.3, r + 0.07)
+      const [mx, mz] = along(a, R(a) + 0.08)
+      const [vx, vz] = along(a + away * 0.3, R(a + away * 0.3) + 0.07)
       const moss = mesh(new THREE.IcosahedronGeometry(0.17, 0), mat('moss'), [
         mx,
         0.1,
         mz,
       ])
       moss.scale.y = 0.6
-      const vine = mesh(new THREE.BoxGeometry(0.07, 0.3, 0.07), mat('leaf'), [
+      const vine = mesh(new THREE.BoxGeometry(0.07, 0.22, 0.07), mat('leaf'), [
         vx,
-        top - 0.18,
+        top - 0.13,
         vz,
       ])
       vine.rotation.y = a
@@ -405,8 +430,9 @@ export function createTheme(palette: Palette) {
       m.castShadow = false
       return m
     }
-    const [px, pz] = along(w, r - 0.32)
-    const [cx, cz] = along(w, r - 0.12)
+    const rw = R(w)
+    const [px, pz] = along(w, rw - 0.32)
+    const [cx, cz] = along(w, rw - 0.12)
     const channel = mesh(new THREE.BoxGeometry(0.2, 0.02, 0.34), mat('water'), [
       cx,
       top + 0.012,
@@ -414,8 +440,8 @@ export function createTheme(palette: Palette) {
     ])
     channel.rotation.y = w
     channel.castShadow = false
-    const [ex, ez] = along(w, r + 0.07)
-    const [lx, lz] = along(w, r + 0.3)
+    const [ex, ez] = along(w, rw + 0.07)
+    const [lx, lz] = along(w, rw + 0.3)
     const landed = Math.hypot(lx, lz) < 1.55
     const drop = landed ? top : 3.3
     const fall = mesh(new THREE.BoxGeometry(0.2, drop, 0.05), mat('water'), [
@@ -448,7 +474,7 @@ export function createTheme(palette: Palette) {
         ...pad(lx - 0.1, 0.06, lz + 0.08, 0.12, 'lime'),
       )
     else {
-      const [bx, bz] = along(w, r + 0.5)
+      const [bx, bz] = along(w, rw + 0.5)
       out.push(
         mesh(new THREE.CylinderGeometry(0.6, 0.52, 0.12, 14), mat('water'), [
           bx,
@@ -1923,7 +1949,7 @@ export function createTheme(palette: Palette) {
 /** How much an islet's land shrinks, and how much the things standing on it grow. */
 const LAND = 0.7
 /** How high the terrace at the back of an islet stands. */
-const TERRACE = 0.6
+const TERRACE = 0.4
 /** Where the top terrace stands on an islet, in its final size. */
 const TERRACE_AT = [-1.05, -1.0] as const
 const DECOR = 1.5
@@ -1969,6 +1995,28 @@ function edge(a: number, seed: number) {
     0.05 * Math.sin(a * 5 + seed * 2.3) +
     0.03 * Math.sin(a * 9 + seed * 0.7)
   )
+}
+
+/**
+ * A round of land with its own outline: `top(a)` and `bottom(a)` give its radius at each angle,
+ * so it can bulge, lean out as a slope or tuck in as a cliff.
+ */
+function bank(
+  h: number,
+  sides: number,
+  top: (a: number) => number,
+  bottom: (a: number) => number,
+) {
+  const geo = new THREE.CylinderGeometry(1, 1, h, sides)
+  const p = geo.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)]
+    if (!x && !z) continue
+    const k = (y > 0 ? top : bottom)(Math.atan2(x, z))
+    p.setXYZ(i, x * k, y, z * k)
+  }
+  geo.computeVertexNormals()
+  return geo
 }
 
 /** Gives a round shape an uneven, hand-made edge. The same seed always gives the same edge. */
