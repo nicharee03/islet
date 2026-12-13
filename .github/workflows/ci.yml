@@ -109,6 +109,8 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: End-to-end tests against Docker Compose
         run: npx playwright test
+        env:
+          DJANGO_AUTH_THROTTLE_RATE: 1000/min
       - name: Docker Compose logs
         if: failure()
         working-directory: .
