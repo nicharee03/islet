@@ -44,7 +44,8 @@ export function readPalette(el: Element = document.documentElement): Palette {
 }
 
 /** The greens, mixed through all the growth so no two clumps match. */
-const GREENS = ['grass', 'moss', 'lime', 'leaf', 'grassDark'] as const
+// Plant greens only: nothing that grows shares the ground's grass colours
+const GREENS = ['moss', 'lime', 'leaf'] as const
 
 // Cel shading: four flat tones instead of smooth light.
 const ramp = new THREE.DataTexture(
@@ -146,7 +147,7 @@ export function createTheme(palette: Palette) {
       const k = edge(a, seed)
       const tuft = mesh(
         new THREE.IcosahedronGeometry(0.32, 0),
-        mat(GREENS[(i * 2) % 5]),
+        mat(GREENS[i % 3]),
         [Math.sin(a) * r * k, -0.3, Math.cos(a) * r * k],
       )
       tuft.scale.y = 1.6
@@ -223,7 +224,7 @@ export function createTheme(palette: Palette) {
           -3.45,
           z,
         ]),
-        mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.03, 10), mat('grassDark'), [
+        mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.03, 10), mat('moss'), [
           x + side * 0.75,
           -3.17,
           z + 0.3,
@@ -398,7 +399,7 @@ export function createTheme(palette: Palette) {
       out.push(m)
     }
     flat(-0.9 + 0.4 * rnd(180), 0.9, 0.55, 'grassDark')
-    flat(1.0, -0.2 + 0.5 * rnd(181), 0.5, 'lime')
+    flat(1.0, -0.2 + 0.5 * rnd(181), 0.5, 'grassDark')
     // The path: flat stones winding in from the front edge
     for (let k = 0; k < 4; k++)
       flat(
@@ -417,7 +418,7 @@ export function createTheme(palette: Palette) {
       for (let b = 0; b < 3; b++) {
         const blade = mesh(
           new THREE.ConeGeometry(0.035, 0.2 + 0.1 * rnd(210 + k + b), 4),
-          mat(GREENS[(k + b) % 5]),
+          mat(GREENS[(k + b) % 3]),
           [x + (b - 1) * 0.06, 0.1, z + (b % 2) * 0.05],
         )
         blade.rotation.z = (b - 1) * 0.35
@@ -949,7 +950,7 @@ export function createTheme(palette: Palette) {
       out.push(
         part(box(w, h, d), 'path', [x, y + h / 2, 0]),
         part(box(w + 0.05, 0.03, d + 0.05), 'rock', [x, y + h + 0.015, 0]),
-        part(box(0.025, 0.13, 0.012), 'grass', [
+        part(box(0.025, 0.13, 0.012), 'leaf', [
           x - w * 0.38,
           y + h - 0.05,
           front,
@@ -1106,7 +1107,7 @@ export function createTheme(palette: Palette) {
       part(rod(0.1).rotateZ(-0.25), 'roof', [x - 0.06, y + 0.04, -0.1]),
       part(
         new THREE.IcosahedronGeometry(0.08, 0).scale(1.2, 1.5, 0.3),
-        'grass',
+        'leaf',
         [left + 0.07, h0 * 0.45, d0 / 2],
       ),
     )
@@ -1293,7 +1294,7 @@ export function createTheme(palette: Palette) {
       part(rod(0.14), 'rockDark', [0, 0.76, 0.02]),
       part(ball(0.03), 'rockDark', [0, 0.82, 0.07]),
       // Ivy up the stone, a stain, and a rust band
-      part(tuft(0.08, 1.5).scale(1, 1, 0.35), 'grass', [-0.09, 0.2, 0.15]),
+      part(tuft(0.08, 1.5).scale(1, 1, 0.35), 'leaf', [-0.09, 0.2, 0.15]),
       part(box(0.02, 0.14, 0.012), 'moss', [0.1, 0.36, 0.14]),
       part(ring(0.165, 0.012).rotateX(Math.PI / 2), 'roof', [0, 0.2, 0]),
     ]
@@ -1500,11 +1501,7 @@ export function createTheme(palette: Palette) {
 
   /** A closed Item with any other Outcome: a small flower bed. */
   const garden: Part[] = [
-    part(
-      new THREE.CylinderGeometry(0.3, 0.3, 0.1, 12),
-      'grassDark',
-      [0, 0.05, 0],
-    ),
+    part(new THREE.CylinderGeometry(0.3, 0.3, 0.1, 12), 'moss', [0, 0.05, 0]),
     ...[
       [-0.1, -0.08],
       [0.12, -0.05],
