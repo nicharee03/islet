@@ -1852,127 +1852,166 @@ export function createTheme(palette: Palette) {
   }
 
   /**
-   * The Home building, standing in the middle of the Home Island: a rounded cream and teal house
-   * with neon signs, lit rooms, a roof tank, a solar panel and a dish, half taken back by plants.
+   * The world tree, standing in the middle of the Home Island: a twisted trunk with a round door
+   * and a lit window, roots over the grass and down into the sky, lanterns under a great canopy.
    */
   function home(): THREE.Group {
     const g = new THREE.Group()
-    const b = (
-      w: number,
-      h: number,
-      d: number,
+    const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
+    const tube = (
+      a: THREE.Vector3,
+      b: THREE.Vector3,
+      c: THREE.Vector3,
+      r: number,
       key: keyof Palette,
-      at: [number, number, number],
-      glow = false,
-    ) => mesh(new THREE.BoxGeometry(w, h, d), mat(key, glow), at)
-    const turned = (o: THREE.Mesh, x: number, y: number, z: number) => {
-      o.rotation.set(x, y, z)
-      return o
+    ) =>
+      mesh(
+        new THREE.TubeGeometry(
+          new THREE.QuadraticBezierCurve3(a, b, c),
+          10,
+          r,
+          6,
+        ),
+        mat(key),
+        [0, 0, 0],
+      )
+    // The trunk: wide at the foot, twisting as it rises, never quite round
+    const trunk = new THREE.CylinderGeometry(0.34, 0.62, 2.4, 10, 6)
+    const p = trunk.attributes.position
+    for (let i = 0; i < p.count; i++) {
+      const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)]
+      const twist = (y + 1.2) * 0.45
+      const knot = 1 + 0.08 * Math.sin(Math.atan2(x, z) * 3 + y * 2)
+      p.setXYZ(
+        i,
+        (x * Math.cos(twist) - z * Math.sin(twist)) * knot,
+        y,
+        (x * Math.sin(twist) + z * Math.cos(twist)) * knot,
+      )
     }
+    trunk.computeVertexNormals()
+    g.add(mesh(trunk, mat('wood'), [0, 1.2, 0]))
+    const around = (k: number, n: number, turn = 0) => {
+      const a = (k / n) * Math.PI * 2 + turn
+      return [Math.sin(a), Math.cos(a)]
+    }
+    for (let k = 0; k < 6; k++) {
+      const [sx, sz] = around(k, 6, 0.3)
+      // Roots flaring over the grass, and a few reaching down past the rock into the sky
+      g.add(
+        tube(
+          v(sx * 0.3, 0.5, sz * 0.3),
+          v(sx * 0.9, 0.05, sz * 0.9),
+          v(sx * 1.6, -0.08, sz * 1.6),
+          0.13,
+          'wood',
+        ),
+      )
+      if (k % 2 === 0)
+        g.add(
+          tube(
+            v(sx * 2.4, -0.3, sz * 2.4),
+            v(sx * 2.6, -1.4, sz * 2.6),
+            v(sx * 1.7, -2.9, sz * 1.7),
+            0.07,
+            'wood',
+          ),
+        )
+      // Branches out to the canopy
+      const [bx, bz] = around(k, 6)
+      g.add(
+        tube(
+          v(0, 2.0, 0),
+          v(bx * 0.6, 2.3, bz * 0.6),
+          v(bx * 1.25, 2.85, bz * 1.25),
+          0.1,
+          'wood',
+        ),
+      )
+    }
+    // The canopy: one great crown and a ring of smaller ones, in the World's greens
+    const greens: (keyof Palette)[] = [
+      'leaf',
+      'moss',
+      'lime',
+      'grassDark',
+      'olive',
+      'leaf',
+    ]
     g.add(
-      // Ground floor, the teal wing and the upper room with its rounded roof
-      b(1.5, 0.8, 1.1, 'cream', [-0.2, 0.4, 0]),
-      b(0.7, 1.5, 1.0, 'water', [0.85, 0.75, 0]),
-      b(1.0, 0.6, 0.9, 'cream', [-0.3, 1.1, -0.05]),
-      turned(
-        mesh(
-          new THREE.CylinderGeometry(0.45, 0.45, 1.0, 12, 1, false, 0, Math.PI),
-          mat('cream'),
-          [-0.3, 1.4, -0.05],
-        ),
-        0,
-        0,
-        Math.PI / 2,
-      ),
-      // Lit rooms, a door and a pink awning
-      b(0.5, 0.36, 0.04, 'glow', [-0.5, 0.45, 0.56], true),
-      b(0.6, 0.3, 0.04, 'glow', [-0.3, 1.12, 0.41], true),
-      b(0.26, 0.5, 0.04, 'wood', [0.15, 0.25, 0.56]),
-      turned(b(0.7, 0.04, 0.45, 'flower', [-0.55, 0.78, 0.72]), 0.35, 0, 0),
-      // Neon: a ring window on the teal wing, bars over the door, steps up to it
       mesh(
-        new THREE.TorusGeometry(0.2, 0.045, 8, 20),
-        mat('flower', true),
-        [0.85, 1.0, 0.52],
-      ),
-      mesh(
-        new THREE.CylinderGeometry(0.15, 0.15, 0.03, 16).rotateX(Math.PI / 2),
-        mat('glow', true),
-        [0.85, 1.0, 0.51],
-      ),
-      b(0.4, 0.06, 0.04, 'flower', [0.15, 0.62, 0.57], true),
-      b(0.4, 0.07, 0.3, 'flower', [0.15, 0.04, 0.85], true),
-      b(0.4, 0.07, 0.3, 'flower', [0.15, 0.1, 0.72], true),
-      // Roof: tank on legs, tilted solar panel, mast and dish
-      mesh(
-        new THREE.CylinderGeometry(0.22, 0.22, 0.34, 12),
-        mat('roof'),
-        [0.85, 1.92, -0.15],
-      ),
-      mesh(
-        new THREE.ConeGeometry(0.24, 0.12, 12),
-        mat('wood'),
-        [0.85, 2.15, -0.15],
-      ),
-      b(0.3, 0.25, 0.3, 'rockDark', [0.85, 1.62, -0.15]),
-      turned(b(0.5, 0.04, 0.36, 'rockDark', [0.15, 0.86, 0.2]), 0.5, 0, 0),
-      b(0.04, 0.7, 0.04, 'rockDark', [-0.7, 2.0, -0.2]),
-      mesh(
-        new THREE.SphereGeometry(0.06, 8, 6),
-        mat('flower', true),
-        [-0.7, 2.38, -0.2],
-      ),
-      turned(
-        mesh(
-          new THREE.SphereGeometry(0.24, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2),
-          mat('cream'),
-          [0.9, 1.6, 0.3],
-        ),
-        2.2,
-        0,
-        -0.4,
-      ),
-      // Taken back by plants: moss on the roofs, vines down the front, a lotus by the door
-      mesh(
-        new THREE.IcosahedronGeometry(0.3, 0).scale(1, 0.4, 1),
-        mat('moss'),
-        [-0.75, 0.86, 0.3],
-      ),
-      mesh(
-        new THREE.IcosahedronGeometry(0.26, 0).scale(1, 0.45, 1),
-        mat('lime'),
-        [-0.05, 1.86, -0.1],
-      ),
-      mesh(
-        new THREE.IcosahedronGeometry(0.22, 0),
+        new THREE.IcosahedronGeometry(1.15, 1).scale(1.15, 0.7, 1.15),
         mat('leaf'),
-        [1.25, 0.18, 0.4],
-      ),
-      b(0.06, 0.6, 0.05, 'moss', [0.62, 1.2, 0.52]),
-      b(0.06, 0.4, 0.05, 'lime', [1.08, 1.3, 0.52]),
-      b(0.06, 0.45, 0.05, 'moss', [-0.85, 0.58, 0.57]),
-      bent(-0.75, 0.55, 0.85, 0.02, 'leaf'),
-      ...lotus(-0.75, 0.55, 0.85, 0.5),
-      // Aged: rust plates, a damp stain, a crack, and rubble by the wall
-      b(0.03, 0.9, 0.5, 'roof', [1.21, 0.6, -0.1]),
-      b(0.4, 0.22, 0.03, 'rock', [-0.7, 0.12, 0.56]),
-      turned(b(0.02, 0.4, 0.03, 'rockDark', [0.3, 0.5, 0.56]), 0, 0, 0.4),
-      b(0.35, 0.2, 0.03, 'roof', [-0.55, 1.15, 0.41]),
-      mesh(
-        new THREE.IcosahedronGeometry(0.1, 0),
-        mat('rock'),
-        [-1.05, 0.07, 0.5],
+        [0, 3.35, 0],
       ),
       mesh(
-        new THREE.IcosahedronGeometry(0.06, 0),
-        mat('path'),
-        [-0.95, 0.04, 0.7],
+        new THREE.IcosahedronGeometry(0.7, 1).scale(1, 0.75, 1),
+        mat('lime'),
+        [0.2, 3.9, -0.1],
       ),
     )
-    g.position.set(-0.2, 0, 0.1)
-    const baked = bake(g)
-    baked.scale.setScalar(0.95)
-    return baked
+    for (let k = 0; k < 6; k++) {
+      const [bx, bz] = around(k, 6)
+      g.add(
+        mesh(
+          new THREE.IcosahedronGeometry(0.62 + 0.1 * (k % 3), 1).scale(
+            1,
+            0.72,
+            1,
+          ),
+          mat(greens[k]),
+          [bx * 1.3, 3.0 + 0.12 * (k % 2), bz * 1.3],
+        ),
+      )
+      // Lanterns hanging under the canopy, between the branches
+      const [lx, lz] = around(k, 6, Math.PI / 6)
+      g.add(
+        mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.4, 4), mat('rockDark'), [
+          lx * 1.1,
+          2.55,
+          lz * 1.1,
+        ]),
+        mesh(new THREE.SphereGeometry(0.08, 8, 6), mat('glow', true), [
+          lx * 1.1,
+          2.32,
+          lz * 1.1,
+        ]),
+      )
+    }
+    // Home: a round door at the trunk's foot, a lit window above it, and a step of moss
+    g.add(
+      mesh(
+        new THREE.CylinderGeometry(0.22, 0.22, 0.05, 14).rotateX(Math.PI / 2),
+        mat('roof'),
+        [0, 0.3, 0.6],
+      ),
+      mesh(
+        new THREE.SphereGeometry(0.03, 6, 4),
+        mat('gold', true),
+        [0.12, 0.3, 0.63],
+      ),
+      mesh(
+        new THREE.CylinderGeometry(0.1, 0.1, 0.04, 12).rotateX(Math.PI / 2),
+        mat('glow', true),
+        [0.05, 1.15, 0.47],
+      ),
+      mesh(
+        new THREE.IcosahedronGeometry(0.22, 0).scale(1.3, 0.35, 1),
+        mat('moss'),
+        [0, 0.04, 0.85],
+      ),
+      mesh(
+        new THREE.SphereGeometry(0.07, 8, 6),
+        mat('flower'),
+        [0.55, 0.06, 0.75],
+      ),
+      mesh(
+        new THREE.SphereGeometry(0.06, 8, 6),
+        mat('flower'),
+        [-0.6, 0.06, 0.6],
+      ),
+    )
+    return bake(g)
   }
 
   const dispose = () => mats.forEach((m) => m.dispose())
