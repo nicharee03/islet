@@ -59,7 +59,7 @@ describe('describeWorld', () => {
 
     const heights = island.zones.map((z) => z.y)
     expect(new Set(heights).size).toBeGreaterThan(1)
-    for (const y of heights) expect(Math.abs(y)).toBeLessThanOrEqual(0.6)
+    for (const y of heights) expect(Math.abs(y)).toBeLessThanOrEqual(1.8)
     expect(world([t]).islands[0].zones.map((z) => z.y)).toEqual(heights)
     for (const zone of island.zones)
       for (const thing of [...zone.objects, ...zone.features])

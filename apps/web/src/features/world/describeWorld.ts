@@ -288,10 +288,10 @@ function place(
   }
 }
 
-/** How high an islet floats, from -0.6 to 0.6. The same Stage always floats at the same height. */
+/** How high an islet floats, from -1.8 to 1.8. The same Stage always floats at the same height. */
 export function isletHeight(stageId: number) {
   const r = Math.sin(stageId * 12.9898) * 43758.5453
-  return (r - Math.floor(r) - 0.5) * 1.2
+  return (r - Math.floor(r) - 0.5) * 3.6
 }
 
 function roleOf(i: number, n: number): ZoneRole {

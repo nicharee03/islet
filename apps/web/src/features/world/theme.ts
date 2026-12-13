@@ -1043,8 +1043,8 @@ export function createTheme(palette: Palette) {
         [0.4, 0.06, -0.11],
       ),
       // A long forked tail, then the back fin
-      fin(-0.72, 0.16, 0, 0.7, -0.95),
-      fin(-0.72, -0.16, 0, 0.7, -2.2),
+      fin(-0.72, 0.16, 0, 0.7, -2.2),
+      fin(-0.72, -0.16, 0, 0.7, -0.95),
       fin(0, 0.3, 0, 0.3, 0.3),
     )
     for (const side of [-1, 1]) {
@@ -1054,7 +1054,7 @@ export function createTheme(palette: Palette) {
     }
     g.traverse((o) => (o.castShadow = false))
     const baked = bake(g)
-    baked.scale.setScalar(1.3)
+    baked.scale.setScalar(0.8)
     return baked
   }
 
