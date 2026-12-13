@@ -49,6 +49,7 @@ export function renderWorld(
     const g = new THREE.Group()
     island.zones.forEach((zone, k) => {
       const islet = theme.islet(zone.role, zone.stageId)
+      islet.add(...theme.growth(island.tier))
       islet.position.set(zone.x, 0, zone.z)
       islet.traverse((o) => (o.userData.trackerId = island.trackerId))
       hits.push(islet)
@@ -95,6 +96,7 @@ export function renderWorld(
         zones.flatMap((z) => z.objects.filter((o) => o.tier === tier)),
       ),
     )
+    instanced(islands[i], theme.detail, island.details)
     instanced(
       islands[i],
       theme.cluster,

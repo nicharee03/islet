@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { ISLAND_TIER_THRESHOLDS } from './tiers'
 import {
   CLUSTER_THRESHOLD,
   describeWorld,
@@ -10,6 +11,7 @@ import {
 const tracker = (id: number, stageNames: string[], archived = false) => ({
   id,
   name: `Tracker ${id}`,
+  milestones: 0,
   archived_at: archived ? '2026-12-12T00:00:00Z' : null,
   fields: [] as {
     id: number
@@ -229,5 +231,22 @@ describe('describeWorld', () => {
       for (const f of zone.features)
         for (const o of zone.objects)
           expect(Math.hypot(f.x - o.x, f.z - o.z)).toBeGreaterThan(0.1)
+  })
+
+  it('grows an Island by its Milestones, and spreads extra details over its islets', () => {
+    const t = (milestones: number) => ({ ...tracker(1, stages(4)), milestones })
+
+    const fresh = world([t(0)]).islands[0]
+    const top = world([t(ISLAND_TIER_THRESHOLDS.at(-1)!)]).islands[0]
+    const beyond = world([t(ISLAND_TIER_THRESHOLDS.at(-1)! + 60)]).islands[0]
+
+    expect(fresh.tier).toBe(0)
+    expect(fresh.details).toEqual([])
+    expect(top.tier).toBe(ISLAND_TIER_THRESHOLDS.length - 1)
+    expect(top.details).toEqual([])
+    expect(beyond.details).toHaveLength(6)
+    const near = (d: { x: number; z: number }) =>
+      beyond.zones.findIndex((z) => Math.hypot(d.x - z.x, d.z - z.z) < 2.2)
+    expect(new Set(beyond.details.map(near))).toEqual(new Set([0, 1, 2, 3]))
   })
 })

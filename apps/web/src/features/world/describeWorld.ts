@@ -1,6 +1,12 @@
 import type { Schemas } from '../../shared/api/client'
 import { formatValue } from '../../shared/formatValue'
-import { itemTier, outcomeFeature, type OutcomeFeature } from './tiers'
+import {
+  islandDetails,
+  islandTier,
+  itemTier,
+  outcomeFeature,
+  type OutcomeFeature,
+} from './tiers'
 
 /** Wide screens lay each Island's islets out across, tall screens down. */
 export type Layout = 'across' | 'down'
@@ -52,6 +58,10 @@ export type Summary = {
 export type WorldIsland = {
   trackerId: number
   name: string
+  /** How grown the Island is, from its Milestones. */
+  tier: number
+  /** Small extras earned beyond the top tier, spread over the islets. */
+  details: { x: number; z: number }[]
   zones: WorldZone[]
 }
 
@@ -67,7 +77,13 @@ const ZIG = 0.9
 
 type TrackerInput = Pick<
   Schemas['Tracker'],
-  'id' | 'name' | 'archived_at' | 'stages' | 'fields' | 'outcomes'
+  | 'id'
+  | 'name'
+  | 'archived_at'
+  | 'stages'
+  | 'fields'
+  | 'outcomes'
+  | 'milestones'
 >
 type ItemInput = Pick<
   Schemas['Item'],
@@ -115,35 +131,46 @@ export function describeWorld(
     const stages = [...tracker.stages].sort((a, b) => a.position - b.position)
     const n = stages.length
     const outcomes = new Map(tracker.outcomes.map((o) => [o.id, o]))
+    const zones = stages.map((stage, i) => {
+      const along = (i - (n - 1) / 2) * ZONE_SPACING
+      const aside =
+        (row - (live.length - 1) / 2) * ISLAND_SPACING + (i % 2 ? -ZIG : ZIG)
+      const centre =
+        layout === 'across' ? { x: along, z: aside } : { x: aside, z: along }
+      return {
+        stageId: stage.id,
+        name: stage.name,
+        role: roleOf(i, n),
+        ...centre,
+        ...place(open.get(stage.id) ?? [], centre, itemTier(i, n), summarise),
+        features: (closed.get(stage.id) ?? []).map((item, k) => {
+          const outcome = outcomes.get(item.outcome ?? -1)
+          const [dx, dz] = RIM[k % RIM.length]
+          return {
+            itemId: item.id,
+            title: item.title,
+            outcome: outcome?.label ?? 'Closed',
+            kind: outcomeFeature(outcome?.kind ?? 'neutral'),
+            x: centre.x + dx,
+            z: centre.z + dz,
+          }
+        }),
+      }
+    })
     return {
       trackerId: tracker.id,
       name: tracker.name,
-      zones: stages.map((stage, i) => {
-        const along = (i - (n - 1) / 2) * ZONE_SPACING
-        const aside =
-          (row - (live.length - 1) / 2) * ISLAND_SPACING + (i % 2 ? -ZIG : ZIG)
-        const centre =
-          layout === 'across' ? { x: along, z: aside } : { x: aside, z: along }
-        return {
-          stageId: stage.id,
-          name: stage.name,
-          role: roleOf(i, n),
-          ...centre,
-          ...place(open.get(stage.id) ?? [], centre, itemTier(i, n), summarise),
-          features: (closed.get(stage.id) ?? []).map((item, k) => {
-            const outcome = outcomes.get(item.outcome ?? -1)
-            const [dx, dz] = RIM[k % RIM.length]
-            return {
-              itemId: item.id,
-              title: item.title,
-              outcome: outcome?.label ?? 'Closed',
-              kind: outcomeFeature(outcome?.kind ?? 'neutral'),
-              x: centre.x + dx,
-              z: centre.z + dz,
-            }
-          }),
-        }
-      }),
+      tier: islandTier(tracker.milestones),
+      // Dealt out islet by islet, so growth spreads over the whole Island
+      details: Array.from(
+        { length: Math.min(islandDetails(tracker.milestones), MAX_DETAILS) },
+        (_, k) => {
+          const zone = zones[k % zones.length]
+          const [dx, dz] = NOOKS[Math.floor(k / zones.length) % NOOKS.length]
+          return { x: zone.x + dx, z: zone.z + dz }
+        },
+      ),
+      zones,
     }
   })
   return { layout, islands }
@@ -199,3 +226,11 @@ export const RIM: [number, number][] = Array.from({ length: 16 }, (_, k) => {
   const a = Math.PI + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * ((2 * Math.PI) / 16)
   return [2.35 * Math.sin(a), 2.35 * Math.cos(a)]
 })
+
+/** Where details tuck in: the back half of an islet, between the theme's props. */
+const NOOKS: [number, number][] = Array.from({ length: 8 }, (_, k) => {
+  const a = Math.PI + (k - 3.5) * 0.3
+  return [1.95 * Math.sin(a), 1.95 * Math.cos(a)]
+})
+// shortcut: details stop showing past this many; raise it if long-lived Islands look finished.
+const MAX_DETAILS = 64

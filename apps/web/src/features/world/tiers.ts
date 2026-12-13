@@ -20,3 +20,21 @@ export function outcomeFeature(
 ): OutcomeFeature {
   return kind === 'positive' ? 'landmark' : 'garden'
 }
+
+/**
+ * Milestones needed for each Island tier, lowest first. The one place to tune growth.
+ * Tier 0 needs none, so a new Island already looks complete.
+ */
+export const ISLAND_TIER_THRESHOLDS = [0, 10, 30, 70, 150]
+/** Beyond the top tier, every this many more Milestones adds one small detail. */
+export const MILESTONES_PER_DETAIL = 10
+
+export function islandTier(milestones: number): number {
+  return ISLAND_TIER_THRESHOLDS.findLastIndex((t) => milestones >= t)
+}
+
+/** How many small details an Island has earned beyond its top tier. Never stops growing. */
+export function islandDetails(milestones: number): number {
+  const top = ISLAND_TIER_THRESHOLDS[ISLAND_TIER_THRESHOLDS.length - 1]
+  return Math.max(0, Math.floor((milestones - top) / MILESTONES_PER_DETAIL))
+}

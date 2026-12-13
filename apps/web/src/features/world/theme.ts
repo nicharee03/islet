@@ -255,12 +255,80 @@ export function createTheme(palette: Palette) {
     ),
   ]
 
+  /** What an islet gains as its Island tier rises. Tier 0 is the plain, lived-in islet. */
+  function growth(tier: number): THREE.Object3D[] {
+    const out: THREE.Object3D[] = []
+    if (tier >= 1) out.push(...tree(1.85, -0.75))
+    if (tier >= 2)
+      for (const [x, z] of [
+        [-0.5, -1.9],
+        [-0.2, -2.05],
+        [0.15, -1.95],
+      ])
+        out.push(
+          mesh(new THREE.SphereGeometry(0.1, 8, 6), mat('flower'), [
+            x,
+            0.08,
+            z,
+          ]),
+        )
+    if (tier >= 3)
+      for (const x of [-2.2, 2.2]) {
+        out.push(
+          mesh(
+            new THREE.CylinderGeometry(0.03, 0.03, 0.9, 6),
+            mat('rockDark'),
+            [x, 0.45, -0.55],
+          ),
+        )
+        out.push(
+          mesh(new THREE.SphereGeometry(0.09, 8, 6), mat('glow', true), [
+            x,
+            0.95,
+            -0.55,
+          ]),
+        )
+      }
+    if (tier >= 4) {
+      // A waterfall spilling over the front edge
+      const fall = mesh(
+        new THREE.BoxGeometry(0.4, 3.2, 0.06),
+        mat('water'),
+        [-1.2, -1.6, 2.45],
+      )
+      fall.castShadow = false
+      out.push(fall)
+    }
+    return out
+  }
+
+  /** A detail earned beyond the top tier: a small glowing mushroom. */
+  const detail: Part[] = [
+    part(new THREE.CylinderGeometry(0.04, 0.05, 0.2, 6), 'cream', [0, 0.1, 0]),
+    part(
+      new THREE.SphereGeometry(0.12, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2),
+      'water',
+      [0, 0.18, 0],
+      true,
+    ),
+  ]
+
   /** A Cluster: a stack of crates standing for the Items that don't fit. */
   const cluster: Part[] = [part(box(0.5, 0.7, 0.5), 'wood', [0, 0.35, 0])]
 
   const dispose = () => mats.forEach((m) => m.dispose())
 
-  return { islet, stone, tiers, landmark, garden, cluster, dispose }
+  return {
+    islet,
+    growth,
+    stone,
+    tiers,
+    landmark,
+    garden,
+    cluster,
+    detail,
+    dispose,
+  }
 }
 
 /** Gives a round shape an uneven, hand-made edge. The same seed always gives the same edge. */

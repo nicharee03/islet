@@ -87,7 +87,7 @@ How built-up an Item's object looks, set by how far through its Tracker's Stages
 _Avoid_: Item level, stage art
 
 **Island tier**:
-How grown an Island is, reached by passing Milestone thresholds. Beyond the top tier, more Milestones add small details instead.
+How grown an Island is, reached by passing Milestone thresholds. There are five, and the lowest already looks complete. Beyond the top tier, more Milestones add small details instead, so growth never visibly stops.
 _Avoid_: Island level, size
 
 **Conventional view**:
