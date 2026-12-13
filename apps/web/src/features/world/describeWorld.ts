@@ -82,8 +82,8 @@ export type World = { layout: Layout; home: WorldHome; islands: WorldIsland[] }
 export const HOME: WorldHome = { x: 0, y: 0, z: 0 }
 
 export const ZONE_SPACING = 6
-/** A Zone with more open Items than this shows one fewer objects and a Cluster for the rest. */
-export const CLUSTER_THRESHOLD = 2
+/** An islet shows this many open Items as buildings; a Zone with more gets a Cluster for the rest. */
+export const CLUSTER_THRESHOLD = 1
 const KEY_FIELDS = 2
 export const ISLAND_SPACING = 8
 // Every other islet steps a little aside, so an Island reads as a path, not a ruler.
@@ -285,11 +285,9 @@ function place(
   summarise: (item: ItemInput) => Summary,
 ) {
   const crowded = items.length > CLUSTER_THRESHOLD
-  const shown = crowded ? items.slice(0, CLUSTER_THRESHOLD - 1) : items
-  // One thing stands in the middle; two stand side by side
-  const first = Math.min(items.length, 2) - 1
+  const shown = crowded ? items.slice(0, CLUSTER_THRESHOLD) : items
   const at = (k: number) => {
-    const [dx, dz] = SPOTS[first + k]
+    const [dx, dz] = SPOTS[k]
     return {
       x: centre.x + dx,
       y: centre.y + levelAt(stageId, items.length, dx, dz),
@@ -315,14 +313,13 @@ export const PLATFORM = 0.55
 
 /**
  * The upper level of an islet: a round of land one step up, relative to the islet's centre.
- * Every islet has one, so the land is terraced. It takes in the raised spot (see raisedSpot)
- * when there is one, and otherwise sits at the back, clear of the middle.
+ * Every islet has one, so the land is terraced. It takes in the building when that is raised
+ * (see raisedSpot), and otherwise sits at the back, clear of the middle.
  */
 export function upperLevel(stageId: number, things: number) {
-  const spot = raisedSpot(stageId, things)
-  if (spot < 0) return { x: -0.7, z: -1.2, r: 0.95 }
-  if (spot === 0) return { x: -0.3, z: -0.4, r: 1.3 }
-  return { x: spot === 1 ? -0.9 : 0.9, z: -0.3, r: 1.15 }
+  return raisedSpot(stageId, things) < 0
+    ? { x: -0.65, z: -1.1, r: 0.95 }
+    : { x: -0.3, z: -0.4, r: 1.3 }
 }
 
 /** How high the land is at a place on an islet: PLATFORM on its upper level, 0 elsewhere. */
@@ -337,16 +334,13 @@ export function levelAt(
 }
 
 /**
- * Which spot on an islet stands on a raised platform, so things sit at different levels: an
- * index into SPOTS, or -1 for none. It depends on how many things stand there (0, 1 or 2): two
- * always get one raised, a lone one is raised on half the islets. The same Stage always answers
- * the same, so the theme can draw the platform under it.
+ * Which spot on an islet stands on its upper level, so islets differ: an index into SPOTS, or
+ * -1 for none. The building is raised on half the islets that have one. The same Stage always
+ * answers the same, so the theme can draw the land under it.
  */
 export function raisedSpot(stageId: number, things: number) {
   const r = Math.sin(stageId * 4.1414) * 9631.7
-  const h = r - Math.floor(r)
-  if (things >= 2) return h < 0.5 ? 1 : 2
-  return things === 1 && h < 0.5 ? 0 : -1
+  return things > 0 && r - Math.floor(r) < 0.5 ? 0 : -1
 }
 
 /** How high an islet floats, from -1.8 to 1.8. The same Stage always floats at the same height. */
@@ -362,13 +356,12 @@ function roleOf(i: number, n: number): ZoneRole {
 }
 
 /**
- * Where objects stand on an islet, relative to its centre: a few big buildings, the first in the
- * middle, then either side. Past CLUSTER_THRESHOLD the rest become a Cluster.
+ * Where objects stand on an islet, relative to its centre: one big building in the middle, and
+ * the Cluster, when there is one, down at the front.
  */
 export const SPOTS: [number, number][] = [
   [0, 0.1],
-  [-0.72, 0.2],
-  [0.72, 0.2],
+  [-0.15, 1.45],
 ]
 
 /**

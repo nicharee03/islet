@@ -197,17 +197,12 @@ export function createTheme(palette: Palette) {
     }
     // Land features above shrink with the land; what stands on it is drawn larger, below.
     const decor: THREE.Object3D[] = []
+    // On the right when the building is raised, where the water takes the left
+    const groveSide = raisedSpot(seed, things) === 0 || rnd(42) < 0.5 ? 1 : -1
     // One plant cluster, to one side and behind the buildings, so it frames them without
     // covering them. Kept well inside the rim, so nothing hangs off the land.
     decor.push(
-      ...grove(
-        rnd(42) < 0.5 ? -1.9 : 1.9,
-        -0.8,
-        0.36,
-        Math.floor(rnd(40) * 3),
-        rnd,
-        41,
-      ),
+      ...grove(groveSide * 1.9, -0.8, 0.36, Math.floor(rnd(40) * 3), rnd, 41),
     )
     // The tree keeps its own size; only its place moves in with the land
     const tall = tree(-1.5, -1.45, rnd)
@@ -247,7 +242,7 @@ export function createTheme(palette: Palette) {
     for (const o of tall) o.position.y += TERRACE + terrace
     g.add(
       ...terrain(rnd, terrace),
-      ...upper(seed, things, rnd, rnd(42) < 0.5 ? -1 : 1),
+      ...upper(seed, things, rnd, groveSide),
       ...ground(rnd),
     )
     return bake(g)
@@ -371,7 +366,7 @@ export function createTheme(palette: Palette) {
       out.push(step)
     }
     // Moss at the foot of the wall and vines over its edge, beside the stairs
-    const away = spot === 1 ? 1 : spot === 2 ? -1 : grove
+    const away = grove
     for (const a of [front + away * 0.75, front + away * 1.5]) {
       const [mx, mz] = along(a, r + 0.08)
       const [vx, vz] = along(a + away * 0.3, r + 0.07)
@@ -393,7 +388,7 @@ export function createTheme(palette: Palette) {
     if (spot < 0) return out
     // Water: a pond on the level, a channel to the edge, and the fall
     const side = -away
-    const w = front + side * (spot === 0 ? 1.1 : 1.4)
+    const w = front + side * 1.1
     const flat = (
       cx: number,
       cz: number,
@@ -1561,7 +1556,7 @@ export function createTheme(palette: Palette) {
   for (const tiers of Object.values(buildings))
     for (const design of tiers.flat()) {
       design.push(...overgrow(design))
-      for (const { geometry } of design) geometry.scale(2.3, 2.3, 2.3)
+      for (const { geometry } of design) geometry.scale(2.8, 2.8, 2.8)
     }
 
   /** A leafy clump at a building's foot and a doorstep in front of it. */

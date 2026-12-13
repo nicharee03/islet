@@ -49,7 +49,7 @@ const item = (id: number, stage: number) => ({
   created_at: '2026-12-12T00:00:00Z',
   updated_at: '2026-12-12T00:00:00Z',
 })
-const crowded = Array.from({ length: CLUSTER_THRESHOLD + 3 }, (_, k) =>
+const crowded = Array.from({ length: CLUSTER_THRESHOLD + 4 }, (_, k) =>
   item(k + 10, 2),
 )
 
@@ -126,7 +126,7 @@ describe('World', () => {
     const applied = await screen.findByRole('group', { name: 'Applied' })
 
     const objects = within(applied).getAllByRole('button', { name: /^Item/ })
-    expect(objects).toHaveLength(CLUSTER_THRESHOLD - 1)
+    expect(objects).toHaveLength(CLUSTER_THRESHOLD)
     const cluster = within(applied).getByRole('button', {
       name: '4 more Items in Applied',
     })

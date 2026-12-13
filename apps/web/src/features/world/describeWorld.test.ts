@@ -67,11 +67,16 @@ describe('describeWorld', () => {
         expect([zone.y, zone.y + PLATFORM]).toContain(thing.y)
   })
 
-  it('raises one of two things on an islet onto a platform, and no feature', () => {
-    const t = tracker(1, ['Wishlist', 'Applied'])
-    const [zone] = world([t], [item(1, 100), item(2, 100)]).islands[0].zones
-    const lifts = zone.objects.map((o) => o.y - zone.y).sort()
-    expect(lifts).toEqual([0, PLATFORM])
+  it('stands the building on the upper level on some islets and the lower on others', () => {
+    const t = tracker(1, ['A', 'B', 'C', 'D', 'E', 'F'])
+    const zones = world(
+      [t],
+      t.stages.map((s, k) => item(k + 1, s.id)),
+    ).islands[0].zones
+    const lifts = new Set(
+      zones.map((z) => Math.round((z.objects[0].y - z.y) * 100) / 100),
+    )
+    expect(lifts).toEqual(new Set([0, PLATFORM]))
   })
 
   it('makes one Island per Tracker and one Zone per Stage, in Stage order', () => {
@@ -231,7 +236,8 @@ describe('describeWorld', () => {
     ).islands
 
     const [wishlist, applied] = island.zones
-    expect(wishlist.objects.map((o) => o.itemId)).toEqual([1, 2])
+    expect(wishlist.objects.map((o) => o.itemId)).toEqual([1])
+    expect(wishlist.cluster?.count).toBe(1)
     expect(applied.objects.map((o) => o.itemId)).toEqual([3])
     expect(applied.objects[0].title).toBe('Item 3')
     for (const zone of island.zones)
@@ -239,15 +245,15 @@ describe('describeWorld', () => {
         expect(Math.hypot(o.x - zone.x, o.z - zone.z)).toBeLessThanOrEqual(1.7)
     expect(wishlist.objects[0]).not.toEqual(
       expect.objectContaining({
-        x: wishlist.objects[1].x,
-        z: wishlist.objects[1].z,
+        x: wishlist.cluster!.x,
+        z: wishlist.cluster!.z,
       }),
     )
   })
 
   it('gives every object its own spot until the islet is full', () => {
     expect(new Set(SPOTS.map(String)).size).toBe(SPOTS.length)
-    expect(SPOTS.length).toBeGreaterThanOrEqual(CLUSTER_THRESHOLD)
+    expect(SPOTS.length).toBeGreaterThan(CLUSTER_THRESHOLD)
   })
 
   it('shows every Item in a Zone at the threshold, and gathers the rest into a Cluster above it', () => {
@@ -261,8 +267,8 @@ describe('describeWorld', () => {
 
     expect(at.objects).toHaveLength(CLUSTER_THRESHOLD)
     expect(at.cluster).toBeNull()
-    expect(over.objects).toHaveLength(CLUSTER_THRESHOLD - 1)
-    expect(over.cluster?.count).toBe(2)
+    expect(over.objects).toHaveLength(CLUSTER_THRESHOLD)
+    expect(over.cluster?.count).toBe(1)
     expect(many.objects.length + many.cluster!.count).toBe(50)
     const spots = [...many.objects, many.cluster!].map((o) => `${o.x},${o.z}`)
     expect(new Set(spots).size).toBe(spots.length)
