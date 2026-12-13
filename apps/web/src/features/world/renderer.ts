@@ -10,6 +10,8 @@ export type Label = {
   y: number
   z: number
   trackerId: number
+  /** Pixels to lift the label on screen, so stacked labels stay apart from any angle. */
+  lift?: number
 }
 
 type Options = {
@@ -277,7 +279,7 @@ export function renderWorld(
         label.y,
         label.z + (g?.position.z ?? 0),
       ).project(camera)
-      label.el.style.transform = `translate(${((v.x + 1) / 2) * w}px, ${((1 - v.y) / 2) * h}px) translate(-50%, -100%)`
+      label.el.style.transform = `translate(${((v.x + 1) / 2) * w}px, ${((1 - v.y) / 2) * h}px) translate(-50%, calc(-100% - ${label.lift ?? 0}px))`
     }
   })
 

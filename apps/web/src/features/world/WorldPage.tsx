@@ -15,7 +15,6 @@ type Data = {
 
 const portrait = () => matchMedia('(orientation: portrait)')
 const ZONE_LABEL_Y = 2.6
-const ISLAND_LABEL_Y = 6
 
 export function WorldPage() {
   const navigate = useNavigate()
@@ -102,8 +101,10 @@ export function WorldPage() {
         {
           el: labels.current.get(`island-${island.trackerId}`)!,
           x: island.zones[0]?.x ?? 0,
-          y: ISLAND_LABEL_Y,
+          y: ZONE_LABEL_Y,
           z: island.zones[0]?.z ?? 0,
+          // Sits right above the first Zone's label, on screen rather than in the World
+          lift: 40,
         },
         ...island.zones.flatMap((zone) => [
           {
