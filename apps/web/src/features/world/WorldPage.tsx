@@ -101,7 +101,7 @@ export function WorldPage() {
         {
           el: labels.current.get(`island-${island.trackerId}`)!,
           x: island.zones[0]?.x ?? 0,
-          y: ZONE_LABEL_Y,
+          y: ZONE_LABEL_Y + (island.zones[0]?.y ?? 0),
           z: island.zones[0]?.z ?? 0,
           // Sits right above the first Zone's label, on screen rather than in the World
           lift: 40,
@@ -110,13 +110,13 @@ export function WorldPage() {
           {
             el: labels.current.get(`zone-${zone.stageId}`)!,
             x: zone.x,
-            y: ZONE_LABEL_Y,
+            y: ZONE_LABEL_Y + zone.y,
             z: zone.z,
           },
           ...[...zone.objects, ...zone.features].map((o) => ({
             el: labels.current.get(`item-${o.itemId}`)!,
             x: o.x,
-            y: 0,
+            y: o.y,
             z: o.z,
           })),
           ...(zone.cluster
@@ -124,7 +124,6 @@ export function WorldPage() {
                 {
                   el: labels.current.get(`cluster-${zone.stageId}`)!,
                   ...zone.cluster,
-                  y: 0,
                 },
               ]
             : []),

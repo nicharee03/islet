@@ -20,10 +20,12 @@ export type WorldZone = {
   role: ZoneRole
   /** Islet centre on the ground plane, in world units: x is screen right, z is screen down. */
   x: number
+  /** How high the islet floats, so an Island's islets sit at different heights. */
+  y: number
   z: number
   objects: WorldObject[]
   /** The Items that don't fit, shown as one object with their count. */
-  cluster: { count: number; x: number; z: number } | null
+  cluster: { count: number; x: number; y: number; z: number } | null
   /** Closed Items that reached this Stage, kept as permanent features. */
   features: WorldFeature[]
 }
@@ -35,6 +37,7 @@ export type WorldFeature = {
   outcome: string
   kind: OutcomeFeature
   x: number
+  y: number
   z: number
 }
 
@@ -45,6 +48,7 @@ export type WorldObject = {
   /** How built-up it looks, from 0 to ITEM_TIERS - 1. */
   tier: number
   x: number
+  y: number
   z: number
   summary: Summary
 }
@@ -66,7 +70,7 @@ export type WorldIsland = {
   /** How grown the Island is, from its Milestones. */
   tier: number
   /** Small extras earned beyond the top tier, spread over the islets. */
-  details: { x: number; z: number }[]
+  details: { x: number; y: number; z: number }[]
   zones: WorldZone[]
 }
 
@@ -146,10 +150,11 @@ export function describeWorld(
     const zones = stages.map((stage, i) => {
       const along = (i - (n - 1) / 2) * ZONE_SPACING
       const aside = i % 2 ? -ZIG : ZIG
+      const y = isletHeight(stage.id)
       const centre =
         layout === 'across'
-          ? { x: anchor.x + along, z: anchor.z + aside }
-          : { x: anchor.x + aside, z: anchor.z + along }
+          ? { x: anchor.x + along, y, z: anchor.z + aside }
+          : { x: anchor.x + aside, y, z: anchor.z + along }
       return {
         stageId: stage.id,
         name: stage.name,
@@ -165,6 +170,7 @@ export function describeWorld(
             outcome: outcome?.label ?? 'Closed',
             kind: outcomeFeature(outcome?.kind ?? 'neutral'),
             x: centre.x + dx,
+            y,
             z: centre.z + dz,
           }
         }),
@@ -182,7 +188,7 @@ export function describeWorld(
         (_, k) => {
           const zone = zones[k % zones.length]
           const [dx, dz] = NOOKS[Math.floor(k / zones.length) % NOOKS.length]
-          return { x: zone.x + dx, z: zone.z + dz }
+          return { x: zone.x + dx, y: zone.y, z: zone.z + dz }
         },
       ),
       zones,
@@ -245,7 +251,7 @@ function anchors(
 
 function place(
   items: ItemInput[],
-  centre: { x: number; z: number },
+  centre: { x: number; y: number; z: number },
   tier: number,
   summarise: (item: ItemInput) => Summary,
 ) {
@@ -253,6 +259,7 @@ function place(
   const shown = crowded ? items.slice(0, CLUSTER_THRESHOLD - 1) : items
   const at = (k: number) => ({
     x: centre.x + SPOTS[k][0],
+    y: centre.y,
     z: centre.z + SPOTS[k][1],
   })
   return {
@@ -267,6 +274,12 @@ function place(
       ? { count: items.length - shown.length, ...at(shown.length) }
       : null,
   }
+}
+
+/** How high an islet floats, from -0.6 to 0.6. The same Stage always floats at the same height. */
+export function isletHeight(stageId: number) {
+  const r = Math.sin(stageId * 12.9898) * 43758.5453
+  return (r - Math.floor(r) - 0.5) * 1.2
 }
 
 function roleOf(i: number, n: number): ZoneRole {
