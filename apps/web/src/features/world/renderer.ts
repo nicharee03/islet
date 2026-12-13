@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import type { World } from './describeWorld'
+import { WAY_IN, WAY_OUT, type World } from './describeWorld'
 import { buildingStyle, createTheme, readPalette, type Part } from './theme'
 
 /** A label drawn as HTML over the canvas, kept over its point in the World, and on its Island. */
@@ -70,16 +70,23 @@ export function renderWorld(
       hits.push(islet)
       g.add(islet)
       const prev = island.zones[k - 1]
-      if (prev)
-        for (const t of [0.4, 0.5, 0.6]) {
-          const s = theme.stone()
+      if (prev) {
+        // Lily pads from one islet's way out to the next one's way in.
+        // shortcut: in the tall layout islets stack front to back, so pads run centre to
+        // centre and miss the paths; turn the paths with the layout if phones need the walk.
+        const across = world.layout === 'across'
+        const [ax, az] = across ? WAY_OUT : [0, 0]
+        const [bx, bz] = across ? WAY_IN : [0, 0]
+        for (const t of across ? [0.2, 0.4, 0.6, 0.8] : [0.4, 0.5, 0.6]) {
+          const s = theme.stone(zone.stageId + t * 10)
           s.position.set(
-            prev.x + (zone.x - prev.x) * t,
+            prev.x + ax + (zone.x + bx - prev.x - ax) * t,
             prev.y + (zone.y - prev.y) * t - 0.25,
-            prev.z + (zone.z - prev.z) * t,
+            prev.z + az + (zone.z + bz - prev.z - az) * t,
           )
           g.add(s)
         }
+      }
     })
     g.userData.phase = i * 1.3
     g.userData.trackerId = island.trackerId
@@ -203,9 +210,9 @@ export function renderWorld(
     koi.forEach(({ fish, x, y, z, phase }) => {
       const a = ms / 5200 + phase
       fish.position.set(
-        x + Math.sin(a) * 2.5,
+        x + Math.sin(a) * 2.9,
         y + Math.sin(a * 2.3) * 0.35,
-        z + Math.cos(a) * 2.5,
+        z + Math.cos(a) * 2.9,
       )
       fish.rotation.set(0, a, Math.sin(ms / 300 + phase) * 0.12)
     })

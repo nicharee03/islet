@@ -5,6 +5,8 @@ import {
   PLATFORM,
   raisedSpot,
   upperLevel,
+  WAY_IN,
+  WAY_OUT,
   type ZoneRole,
 } from './describeWorld'
 import { ITEM_TIERS } from './tiers'
@@ -206,8 +208,8 @@ export function createTheme(palette: Palette) {
     // things only: the building, or the role's marker. The rest is left as open grass.
     const high = raisedSpot(seed, things) === 0
     const groveSide = 1
-    const groveAt = pre([1.5, 0.25])
-    const treeAt = pre([1.25, -1.15])
+    const groveAt = pre([1.75, -0.2])
+    const treeAt = pre([1.35, -1.45])
     decor.push(
       ...grove(groveAt[0], groveAt[1], 0.36, Math.floor(rnd(40) * 3), rnd, 41),
     )
@@ -216,9 +218,9 @@ export function createTheme(palette: Palette) {
     // Things made of several pieces go up a level together; loose growth goes piece by piece
     const bunches = [
       [...decor],
-      // A piece of salvage on half the islets, in the yard at the front right, where the
-      // Cluster's containers stand
-      rnd(231) < 0.5 ? [] : moved(salvage(rnd), pre([1.25, 0.98])),
+      // A piece of salvage on some islets, on the open ground left of the building, inside
+      // the path
+      high || rnd(231) < 0.5 ? [] : moved(salvage(rnd), pre([-1.5, 0.15])),
       // The role's marker stands on the upper level, behind and left of the building
       moved(props(role), pre(high ? [-0.95, -1.05] : [-0.65, -1.1])),
     ]
@@ -254,7 +256,7 @@ export function createTheme(palette: Palette) {
     g.add(
       ...terrain(tier),
       ...upper(seed, things, rnd, groveSide),
-      ...ground(rnd),
+      ...ground(rnd, role),
       ...(role === 'last' ? rowboat() : []),
     )
     return bake(g)
@@ -266,7 +268,7 @@ export function createTheme(palette: Palette) {
    * spills over.
    */
   function terrain(tier: number): THREE.Object3D[] {
-    const [sx, sz] = [-1.45, 1.6]
+    const [sx, sz] = [-1.3, 2.15]
     const out = [
       mesh(new THREE.CylinderGeometry(0.7, 0.66, 0.22, 9), mat('grass'), [
         sx,
@@ -341,7 +343,7 @@ export function createTheme(palette: Palette) {
     const sloped = rnd(231) < 0.5
     const lean = sloped ? front : front + grove * 2.3
     const slope = (a: number) =>
-      (sloped ? 0.6 : 0.4) * Math.max(0, Math.cos(a - lean)) ** 4
+      (sloped ? 0.5 : 0.4) * Math.max(0, Math.cos(a - lean)) ** 4
     const out: THREE.Object3D[] = [
       // Rock runs down into the islet, so where the level overhangs the rim it has a cliff
       mesh(
@@ -396,7 +398,8 @@ export function createTheme(palette: Palette) {
     if (spot < 0) return out
     // Water: a pond on the level, a channel to the edge, and the fall
     const side = -away
-    const w = front + side * 0.75
+    // Out to the side, well clear of the path across the front
+    const w = front + side * 1.6
     const flat = (
       cx: number,
       cz: number,
@@ -425,7 +428,7 @@ export function createTheme(palette: Palette) {
     channel.castShadow = false
     const [ex, ez] = along(w, rw + 0.07)
     const [lx, lz] = along(w, rw + 0.3)
-    const landed = Math.hypot(lx, lz) < 1.55
+    const landed = Math.hypot(lx, lz) < 1.8
     const drop = landed ? top : DROP
     const fall = mesh(new THREE.BoxGeometry(0.2, drop, 0.05), mat('water'), [
       ex,
@@ -477,10 +480,12 @@ export function createTheme(palette: Palette) {
   }
 
   /**
-   * Detail on the grass, in the islet's final size: a
-   * stone path in from the front, and tufts of blades.
+   * Detail on the grass, in the islet's final size: the stone path, and tufts of blades.
    */
-  function ground(rnd: (slot: number) => number): THREE.Object3D[] {
+  function ground(
+    rnd: (slot: number) => number,
+    role: ZoneRole,
+  ): THREE.Object3D[] {
     const out: THREE.Object3D[] = []
     const flat = (
       x: number,
@@ -497,19 +502,30 @@ export function createTheme(palette: Palette) {
       m.castShadow = false
       out.push(m)
     }
-    // The path: flat stones winding in from the front edge
-    for (let k = 0; k < 4; k++)
-      flat(
-        (rnd(182 + k) - 0.5) * 0.12,
-        1.62 - k * 0.3,
-        0.13 + 0.04 * rnd(186 + k),
-        'path',
-        0.025,
-      )
+    // The path: flat stones from the way in at the left rim, round the front of the building
+    // and out at the right rim, with a few more up to the door. The first islet has nothing
+    // to its left, so its path starts at the door.
+    const [px, pz] = [0, 1.5]
+    const legs = role === 'first' ? [WAY_OUT] : [WAY_IN, WAY_OUT]
+    legs.forEach(([ex, ez], leg) => {
+      const [cx, cz] = [ex * 0.55, pz + 0.05]
+      for (let k = 0; k < 7; k++) {
+        const t = (k + (k ? 0 : 0.3)) / 7
+        const [u, v, w] = [(1 - t) ** 2, 2 * t * (1 - t), t * t]
+        flat(
+          u * ex + v * cx + w * px + (rnd(182 + k + leg * 7) - 0.5) * 0.06,
+          u * ez + v * cz + w * pz + (rnd(160 + k + leg * 7) - 0.5) * 0.06,
+          0.14 + 0.04 * rnd(186 + k + leg * 7),
+          'path',
+          0.025,
+        )
+      }
+    })
+    for (let k = 0; k < 3; k++) flat(0, pz - k * 0.3, 0.17, 'path', 0.025)
     // Tufts of three blades, kept off the middle where the buildings stand
     for (let k = 0; k < 5; k++) {
       const a = rnd(190 + k) * Math.PI * 2
-      const d = 1.0 + 0.75 * rnd(200 + k)
+      const d = 1.2 + 0.85 * rnd(200 + k)
       const [x, z] = [Math.sin(a) * d, Math.cos(a) * d * 0.95]
       if (Math.abs(x) < 1.3 && Math.abs(z - 0.15) < 0.6) continue
       for (let b = 0; b < 3; b++) {
@@ -1044,7 +1060,7 @@ export function createTheme(palette: Palette) {
     )
     boat.scale.setScalar(2.8)
     // Docked broadside: lying along the rim beside a little jetty, tied fore and aft
-    boat.position.set(2.8, 0.05, 0.55)
+    boat.position.set(3.1, 0.05, 0.55)
     boat.rotation.y = -Math.PI / 2
     const b = (
       w: number,
@@ -1055,20 +1071,30 @@ export function createTheme(palette: Palette) {
     ) => mesh(new THREE.BoxGeometry(w, h, d), mat(key), at)
     return [
       boat,
-      b(0.42, 0.04, 1.8, 'wood', [2.02, 0.03, 0.55]),
+      b(0.42, 0.04, 1.8, 'wood', [2.32, 0.03, 0.55]),
       ...[-0.3, 1.4].flatMap((z) => [
-        b(0.06, 0.5, 0.06, 'wood', [2.2, 0, z]),
-        b(0.2, 0.015, 0.015, 'cream', [2.29, 0.2, z]),
+        b(0.06, 0.5, 0.06, 'wood', [2.5, 0, z]),
+        b(0.2, 0.015, 0.015, 'cream', [2.59, 0.2, z]),
       ]),
-      b(0.05, 0.4, 0.05, 'wood', [2.2, -0.12, 0.55]),
+      b(0.05, 0.4, 0.05, 'wood', [2.5, -0.12, 0.55]),
     ]
   }
 
-  const stone = () =>
+  /** A stepping stone between islets: a flat lily pad, its slit turned its own way. */
+  const stone = (turn: number) =>
     mesh(
-      new THREE.CylinderGeometry(0.3, 0.3, 0.16, 10),
-      mat('path'),
-      [0, -0.25, 0],
+      new THREE.CylinderGeometry(
+        0.36,
+        0.33,
+        0.05,
+        20,
+        1,
+        false,
+        turn,
+        Math.PI * 2 - 0.35,
+      ),
+      mat(GREENS[Math.floor(turn) % 3]),
+      [0, 0, 0],
     )
 
   /** One piece of an instanced shape: drawn once per object, in one draw call. */
@@ -1696,17 +1722,16 @@ export function createTheme(palette: Palette) {
       }
     if (tier >= 2)
       // Lotuses afloat on the pond on the shelf at the front left
-      for (const [x, z, size] of [
-        [-2.43, 2.11, 0.4],
-        [-2.03, 2.5, 0.3],
-      ])
-        out.push(...lotus(x, -0.32, z, size, size < 0.4 ? 'cream' : 'flower'))
-    if (tier >= 3)
-      // A pair of lamps at the rim, either side of the way in
-      for (const [x, z] of [
-        [-0.79, 2.31],
-        [0.79, 2.31],
+      for (const [fx, fz, size] of [
+        [-1.55, 2.03, 0.4],
+        [-1.27, 2.3, 0.3],
       ]) {
+        const [x, z] = pre([fx, fz])
+        out.push(...lotus(x, -0.32, z, size, size < 0.4 ? 'cream' : 'flower'))
+      }
+    if (tier >= 3)
+      // A pair of lamps either side of the way up to the door
+      for (const [x, z] of [pre([-0.5, 1.15]), pre([0.5, 1.15])]) {
         out.push(
           mesh(
             new THREE.CylinderGeometry(0.03, 0.03, 0.9, 6),
@@ -1994,7 +2019,7 @@ export function createTheme(palette: Palette) {
 }
 
 /** How much an islet's land shrinks, and how much the things standing on it grow. */
-const LAND = 0.7
+const LAND = 0.82
 /** How high the terrace at the back of an islet stands. */
 const DECOR = 1.5
 /** How far water falls from an islet to the lily pond floating under it. */
@@ -2050,9 +2075,9 @@ function rand(seed: number, slot: number) {
 function edge(a: number, seed: number) {
   return (
     1 +
-    0.07 * Math.sin(a * 3 + seed) +
-    0.05 * Math.sin(a * 5 + seed * 2.3) +
-    0.03 * Math.sin(a * 9 + seed * 0.7)
+    0.04 * Math.sin(a * 3 + seed) +
+    0.03 * Math.sin(a * 5 + seed * 2.3) +
+    0.02 * Math.sin(a * 9 + seed * 0.7)
   )
 }
 
