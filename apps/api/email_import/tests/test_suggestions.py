@@ -1,5 +1,5 @@
 from collections.abc import Iterator
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -409,7 +409,7 @@ def outcome(tracker: Tracker, label: str) -> Any:
 def suggest(api: APIClient, tracker: Tracker, gmail: dict[str, Any], reading: Any) -> Any:
     add(gmail, email("m1", subject="Interview invitation"), reading)
     check(api, tracker)
-    return Suggestion.objects.get(gmail_id="m1")
+    return Suggestion.objects.filter(gmail_id="m1").first()
 
 
 def accept(api: APIClient, suggestion: Any, body: dict[str, Any] | None = None) -> Any:
@@ -576,3 +576,65 @@ def test_accepting_works_outside_a_test_transaction(
 
     for suggestion in Suggestion.objects.all():
         assert accept(api, suggestion).status_code == 201
+
+
+def test_an_accepted_task_suggestion_adds_the_task_and_a_note(
+    api: APIClient, ada: User, tracker: Tracker, gmail: dict[str, Any]
+) -> None:
+    ada.time_zone = "Asia/Bangkok"
+    ada.save()
+    item = create_item(tracker, "Acme", {})
+    due = datetime(2026, 12, 15, 8, 0, tzinfo=UTC)
+    suggestion = suggest(
+        api,
+        tracker,
+        gmail,
+        claude.Reading(kind="task", title="Interview", item_id=item.pk, due_at=due),
+    )
+    assert gmail["context"].time_zone == "Asia/Bangkok"
+    [listed_one] = listed(api, tracker)
+    assert (listed_one["kind"], listed_one["title"], listed_one["no_longer_applies"]) == (
+        "task",
+        "Interview",
+        None,
+    )
+
+    assert accept(api, suggestion).status_code == 201
+
+    task = item.tasks.get(title="Interview")
+    assert (task.due_at, task.due_date) == (due, None)
+    assert "Interview invitation" in item.notes.get().text
+
+
+def test_a_task_suggestion_on_a_closed_item_no_longer_applies(
+    api: APIClient, tracker: Tracker, gmail: dict[str, Any]
+) -> None:
+    item = create_item(tracker, "Acme", {})
+    suggestion = suggest(
+        api,
+        tracker,
+        gmail,
+        claude.Reading(kind="task", title="Test", item_id=item.pk, due_date=date(2026, 12, 20)),
+    )
+    close_item(item, outcome(tracker, "Rejected"))
+
+    assert accept(api, suggestion).status_code == 400
+    assert not item.tasks.filter(title="Test").exists()
+
+
+def test_a_dated_interview_email_suggests_the_move_and_the_task(
+    api: APIClient, tracker: Tracker, gmail: dict[str, Any]
+) -> None:
+    item = create_item(tracker, "Acme", {})
+    interview = stage(tracker, "Interview")
+    task = claude.Reading(
+        kind="task", title="Interview", item_id=item.pk, due_date=date(2026, 12, 15)
+    )
+    suggest(
+        api,
+        tracker,
+        gmail,
+        claude.Reading(kind="move", item_id=item.pk, stage_id=interview.pk, task=task),
+    )
+
+    assert [s["kind"] for s in listed(api, tracker)] == ["move", "task"]

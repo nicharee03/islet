@@ -5,6 +5,8 @@ import { fieldErrors } from '../../shared/api/errors'
 import styles from '../../shared/forms/Form.module.css'
 import { Field, FormErrors } from '../../shared/forms/FormParts'
 import { text, useSubmit } from '../../shared/forms/useSubmit'
+import { formatDue } from '../../shared/due'
+import { useAuth } from '../auth/authContext'
 import { FieldInput } from '../trackers/FieldInput'
 import { readValues } from '../trackers/readValues'
 
@@ -129,6 +131,7 @@ function headline(s: Suggestion) {
   const item = s.item_title ?? 'an Item'
   if (s.kind === 'move') return `Move ${item} to ${s.stage_name}`
   if (s.kind === 'close') return `Close ${item} as ${s.outcome_label}`
+  if (s.kind === 'task') return `Task on ${item}: ${s.title}`
   return `New Item: ${s.title}`
 }
 
@@ -175,6 +178,8 @@ function SuggestionCard({
   }
 
   const received = new Date(suggestion.email_date).toLocaleDateString()
+  const timeZone = useAuth().user?.time_zone ?? 'UTC'
+  const due = suggestion.kind === 'task' && formatDue(suggestion, timeZone)
   return (
     <li>
       <form
@@ -185,6 +190,7 @@ function SuggestionCard({
       >
         <p>
           <strong>{headline(suggestion)}</strong>
+          {due && <> · due {due}</>}
           <br />
           <span className={styles.muted}>
             From “{suggestion.subject || '(no subject)'}”, {suggestion.sender},{' '}

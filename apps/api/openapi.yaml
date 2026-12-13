@@ -1908,10 +1908,20 @@ components:
         outcome_label:
           type: string
           nullable: true
+        due_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
         needs_item:
           type: boolean
-          description: 'A move or close Claude wasn''t sure about: the user picks
-            the Item on accept.'
+          description: 'A move, close or Task Claude wasn''t sure about: the user
+            picks the Item on accept.'
           readOnly: true
         no_longer_applies:
           type: string
@@ -1919,6 +1929,8 @@ components:
           description: Why it can only be dismissed now, or null.
           readOnly: true
       required:
+      - due_at
+      - due_date
       - email_date
       - id
       - item
@@ -1937,11 +1949,13 @@ components:
       - new_item
       - move
       - close
+      - task
       type: string
       description: |-
         * `new_item` - New Item
         * `move` - Move
         * `close` - Close
+        * `task` - Task
     Task:
       type: object
       description: |-

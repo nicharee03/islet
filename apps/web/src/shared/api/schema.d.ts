@@ -939,7 +939,11 @@ export interface components {
             stage_name?: string | null;
             readonly outcome: number | null;
             outcome_label?: string | null;
-            /** @description A move or close Claude wasn't sure about: the user picks the Item on accept. */
+            /** Format: date-time */
+            readonly due_at: string | null;
+            /** Format: date */
+            readonly due_date: string | null;
+            /** @description A move, close or Task Claude wasn't sure about: the user picks the Item on accept. */
             readonly needs_item: boolean;
             /** @description Why it can only be dismissed now, or null. */
             readonly no_longer_applies: string | null;
@@ -948,9 +952,10 @@ export interface components {
          * @description * `new_item` - New Item
          *     * `move` - Move
          *     * `close` - Close
+         *     * `task` - Task
          * @enum {string}
          */
-        SuggestionKindEnum: "new_item" | "move" | "close";
+        SuggestionKindEnum: "new_item" | "move" | "close" | "task";
         /**
          * @description A Task. Give `due_at` (a moment) or `due_date` (a calendar date), not both.
          *

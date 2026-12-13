@@ -28,6 +28,8 @@ const suggestion = {
   stage_name: null,
   outcome: null,
   outcome_label: null,
+  due_at: null,
+  due_date: null,
   needs_item: false,
   no_longer_applies: null,
   subject: 'Thanks for applying',
@@ -268,5 +270,33 @@ describe('Email Suggestions', () => {
     expect(
       within(card).getByRole('button', { name: 'Dismiss' }),
     ).toBeInTheDocument()
+  })
+
+  it('accepts a Task on a matched Item, showing when it is due', async () => {
+    const sent = renderBoard({
+      'GET /api/email/trackers/7/suggestions/': {
+        status: 200,
+        body: [
+          {
+            ...suggestion,
+            kind: 'task',
+            title: 'Interview',
+            item: 4,
+            item_title: 'Acme',
+            due_date: '2026-12-15',
+          },
+        ],
+      },
+      'POST /api/email/suggestions/9/accept/': { status: 201, body: { id: 4 } },
+    })
+    const user = userEvent.setup()
+    const card = await screen.findByRole('form', {
+      name: 'Suggestion: Task on Acme: Interview',
+    })
+
+    expect(within(card).getByText(/due/)).toBeInTheDocument()
+    await user.click(within(card).getByRole('button', { name: 'Accept' }))
+
+    expect(sent['POST /api/email/suggestions/9/accept/']).toEqual({})
   })
 })

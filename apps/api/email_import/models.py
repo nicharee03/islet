@@ -77,6 +77,7 @@ class SuggestionKind(models.TextChoices):
     NEW_ITEM = "new_item"
     MOVE = "move"  # Move an open Item to a Stage
     CLOSE = "close"  # Close an open Item with an Outcome
+    TASK = "task"  # Add a dated Task to an open Item
 
 
 class Suggestion(models.Model):
@@ -108,7 +109,9 @@ class Suggestion(models.Model):
     subject = models.CharField(max_length=500, blank=True)
     sender = models.CharField(max_length=500, blank=True)
     email_date = models.DateTimeField()
-    title = models.CharField(max_length=200, blank=True)  # For a new Item
+    title = models.CharField(max_length=200, blank=True)  # For a new Item or a Task
+    due_at = models.DateTimeField(null=True, blank=True)  # For a Task
+    due_date = models.DateField(null=True, blank=True)
     values = models.JSONField(default=dict)  # For a new Item: checked values by Field ID
     created_at = models.DateTimeField(auto_now_add=True)
 
