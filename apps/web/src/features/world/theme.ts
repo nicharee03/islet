@@ -250,7 +250,8 @@ export function createTheme(palette: Palette) {
       )
     }
     // The tree keeps its own size; only its place moves in with the land
-    g.add(...tree(-1.5, -1.45, rnd))
+    const tall = tree(-1.5, -1.45, rnd)
+    g.add(...tall)
     decor.push(...whimsy(rnd), ...props(role), ...growth(tier))
     // Smaller land, larger things on it, so each islet reads as a few big, different pieces
     base.scale.x *= LAND
@@ -267,7 +268,190 @@ export function createTheme(palette: Palette) {
       o.scale.multiplyScalar(DECOR)
     }
     g.add(...decor)
+    for (const o of tall) o.position.y += TERRACE
+    g.add(...terrain(rnd), ...ground(rnd))
     return bake(g)
+  }
+
+  /**
+   * Height and depth on an islet, in its final size: a raised terrace at the back left with
+   * steps up to it, a cliff of rounded rock pillars along the back with a waterfall into a
+   * pool, and a low shelf with a pond off the front.
+   */
+  function terrain(rnd: (slot: number) => number): THREE.Object3D[] {
+    const out: THREE.Object3D[] = []
+    // The terrace the tall plant stands on
+    const [tx, tz] = [-1.05, -1.0]
+    out.push(
+      mesh(new THREE.CylinderGeometry(0.72, 0.8, TERRACE, 9), mat('rock'), [
+        tx,
+        TERRACE / 2,
+        tz,
+      ]),
+      mesh(new THREE.CylinderGeometry(0.76, 0.72, 0.1, 9), mat('grass'), [
+        tx,
+        TERRACE,
+        tz,
+      ]),
+    )
+    for (let k = 0; k < 3; k++)
+      out.push(
+        mesh(new THREE.BoxGeometry(0.42, 0.12, 0.24), mat('path'), [
+          tx + 0.5 + k * 0.17,
+          TERRACE * (1 - (k + 0.5) / 3) - 0.04,
+          tz + 0.5 + k * 0.17,
+        ]),
+      )
+    // The cliff: pillars of different heights, tallest near the middle of the back
+    const count = 4 + Math.floor(rnd(140) * 2)
+    let peak = { x: 0, z: 0, tall: 0, wide: 0 }
+    for (let k = 0; k < count; k++) {
+      const a =
+        Math.PI - 0.25 + (k / (count - 1)) * 1.35 + (rnd(141 + k) - 0.5) * 0.12
+      const d = 1.55 + 0.15 * rnd(147 + k)
+      const wide = 0.3 + 0.2 * rnd(153 + k)
+      const tall = (k === 1 ? 2.3 : 0.9) + 1.1 * rnd(159 + k)
+      const [x, z] = [Math.sin(a) * d, Math.cos(a) * d]
+      if (tall > peak.tall) peak = { x, z, tall, wide }
+      out.push(
+        mesh(
+          new THREE.CylinderGeometry(wide, wide * 1.15, tall, 7),
+          mat('path'),
+          [x, tall / 2 - 0.1, z],
+        ),
+        mesh(new THREE.SphereGeometry(wide, 7, 4), mat('path'), [
+          x,
+          tall - 0.1,
+          z,
+        ]),
+        // Moss on the top and at the foot
+        mesh(
+          new THREE.SphereGeometry(
+            wide * 0.9,
+            6,
+            3,
+            0,
+            Math.PI * 2,
+            0,
+            Math.PI / 2,
+          ),
+          mat(GREENS[k % 5]),
+          [x, tall + wide * 0.25 - 0.1, z],
+        ),
+        mesh(
+          new THREE.IcosahedronGeometry(wide * 0.6, 0),
+          mat(GREENS[(k + 3) % 5]),
+          [x + wide * 0.5, 0.12, z + wide * 0.7],
+        ),
+      )
+    }
+    // On half the islets, water falls down the tallest pillar into a pool at its foot
+    if (rnd(170) < 0.5) {
+      const fall = mesh(
+        new THREE.BoxGeometry(0.22, peak.tall, 0.05),
+        mat('water', true),
+        [peak.x, peak.tall / 2 - 0.1, peak.z + peak.wide * 1.1],
+      )
+      fall.castShadow = false
+      out.push(
+        fall,
+        mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.05, 12), mat('water'), [
+          peak.x,
+          0.02,
+          peak.z + peak.wide + 0.45,
+        ]),
+      )
+    }
+    // A low shelf off the front, one side or the other, with a pond and a step down to it
+    const side = rnd(171) < 0.5 ? -1 : 1
+    const [sx, sz] = [side * 1.45, 1.6]
+    out.push(
+      mesh(new THREE.CylinderGeometry(0.7, 0.66, 0.22, 9), mat('grass'), [
+        sx,
+        -0.62,
+        sz,
+      ]),
+      mesh(new THREE.ConeGeometry(0.66, 1.1, 8).rotateX(Math.PI), mat('rock'), [
+        sx,
+        -1.28,
+        sz,
+      ]),
+      mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.04, 10), mat('water'), [
+        sx + side * 0.1,
+        -0.5,
+        sz,
+      ]),
+      mesh(new THREE.BoxGeometry(0.4, 0.1, 0.26), mat('path'), [
+        sx - side * 0.5,
+        -0.3,
+        sz - 0.35,
+      ]),
+      ...pad(sx + side * 0.15, -0.44, sz + 0.05, 0.22, 'lime'),
+    )
+    return out
+  }
+
+  /**
+   * Detail on the grass, in the islet's final size: patches of darker and lighter grass, a
+   * stone path in from the front, tufts of blades and a few pebbles.
+   */
+  function ground(rnd: (slot: number) => number): THREE.Object3D[] {
+    const out: THREE.Object3D[] = []
+    const flat = (
+      x: number,
+      z: number,
+      r: number,
+      key: keyof Palette,
+      y = 0.01,
+    ) => {
+      const m = mesh(new THREE.CylinderGeometry(r, r, 0.02, 9), mat(key), [
+        x,
+        y,
+        z,
+      ])
+      m.castShadow = false
+      out.push(m)
+    }
+    flat(-0.9 + 0.4 * rnd(180), 0.9, 0.55, 'grassDark')
+    flat(1.0, -0.2 + 0.5 * rnd(181), 0.5, 'lime')
+    flat(0.2, -0.9, 0.45, 'grassDark')
+    // The path: flat stones winding in from the front edge
+    for (let k = 0; k < 4; k++)
+      flat(
+        (rnd(182 + k) - 0.5) * 0.3,
+        1.75 - k * 0.32,
+        0.13 + 0.04 * rnd(186 + k),
+        'path',
+        0.025,
+      )
+    // Tufts of three blades, kept off the middle where the buildings stand
+    for (let k = 0; k < 10; k++) {
+      const a = rnd(190 + k) * Math.PI * 2
+      const d = 1.0 + 0.75 * rnd(200 + k)
+      const [x, z] = [Math.sin(a) * d, Math.cos(a) * d * 0.95]
+      if (Math.abs(x) < 1.3 && Math.abs(z - 0.15) < 0.6) continue
+      for (let b = 0; b < 3; b++) {
+        const blade = mesh(
+          new THREE.ConeGeometry(0.035, 0.2 + 0.1 * rnd(210 + k + b), 4),
+          mat(GREENS[(k + b) % 5]),
+          [x + (b - 1) * 0.06, 0.1, z + (b % 2) * 0.05],
+        )
+        blade.rotation.z = (b - 1) * 0.35
+        blade.castShadow = false
+        out.push(blade)
+      }
+    }
+    for (let k = 0; k < 3; k++) {
+      const a = rnd(220 + k) * Math.PI * 2
+      out.push(
+        mesh(
+          new THREE.DodecahedronGeometry(0.06 + 0.04 * rnd(223 + k), 0),
+          mat('rock'),
+          [Math.sin(a) * 1.5, 0.04, Math.cos(a) * 1.5],
+        ),
+      )
+    }
+    return out
   }
 
   const hemisphere = (r: number) =>
@@ -372,12 +556,12 @@ export function createTheme(palette: Palette) {
         mesh(
           new THREE.SphereGeometry(0.1, 8, 6).scale(1, 0.9, 1.2),
           mat('gold'),
-          [-1.5, 2.38 / DECOR, -1.45],
+          [-1.5, (2.38 + TERRACE) / DECOR, -1.45],
         ),
         mesh(
           new THREE.ConeGeometry(0.03, 0.08, 5).rotateX(Math.PI / 2),
           mat('roof'),
-          [-1.5, 2.4 / DECOR, -1.36],
+          [-1.5, (2.4 + TERRACE) / DECOR, -1.36],
         ),
       ),
     )
@@ -434,7 +618,7 @@ export function createTheme(palette: Palette) {
     ]) {
       const lean = tilt * (0.15 + 0.85 * open)
       const blush = 0.75 + 0.25 * ring++
-      const geo = new THREE.SphereGeometry(1, 8, 6).scale(
+      const geo = new THREE.SphereGeometry(1, 6, 4).scale(
         0.17 * size,
         0.34 * size * long,
         0.07 * size,
@@ -494,7 +678,7 @@ export function createTheme(palette: Palette) {
     // How high the leaf's surface sits at a point, above its middle
     const lift = (a: number, t: number) =>
       r * (0.26 * t * t + 0.1 * Math.sin(3 * a + turn) * t * t)
-    const geo = new THREE.CylinderGeometry(r, r, r * 0.05, 28, 3)
+    const geo = new THREE.CylinderGeometry(r, r, r * 0.05, 18, 2)
     const at = geo.attributes.position
     for (let i = 0; i < at.count; i++) {
       const [px, pz] = [at.getX(i), at.getZ(i)]
@@ -512,7 +696,7 @@ export function createTheme(palette: Palette) {
       [turn + 4.2, 0.35, 0.055],
     ]) {
       const drop = mesh(
-        new THREE.SphereGeometry(r * size, 6, 5).scale(1, 0.6, 1),
+        new THREE.SphereGeometry(r * size, 5, 3).scale(1, 0.6, 1),
         mat('water', true),
         [
           x + Math.sin(a) * r * d,
@@ -1389,6 +1573,8 @@ export function createTheme(palette: Palette) {
 
 /** How much an islet's land shrinks, and how much the things standing on it grow. */
 const LAND = 0.7
+/** How high the terrace at the back of an islet stands. */
+const TERRACE = 0.6
 const DECOR = 1.5
 
 /** Merges an islet into one mesh per material, so a richer islet costs no more draw calls. */
