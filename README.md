@@ -74,7 +74,7 @@ Settings come from environment variables:
 | `DJANGO_AUTH_THROTTLE_RATE` | `20/min`         | Per-IP limit on sign-in, sign-up and password reset |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | empty | Gmail for Email import. Empty means it's off |
 | `ANTHROPIC_API_KEY` | empty | Claude, which reads matching emails for Email import. Empty means **Check email** says it isn't set up |
-| `EMAIL_IMPORT_MODEL` | `claude-opus-5-5` | The Claude model Email import uses |
+| `EMAIL_IMPORT_MODEL` | `claude-haiku-5-5` | The Claude model Email import uses |
 | `GOOGLE_REDIRECT_URI` | `http://localhost:5173/api/email/gmail/callback/` | Must match the OAuth client |
 
 ### Connecting Gmail locally

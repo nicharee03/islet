@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import anthropic
+import httpx2
 import pytest
 from django.test import override_settings
 
@@ -69,7 +70,7 @@ def reply(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, Any]]:
             content=[SimpleNamespace(type="text", text=json.dumps(state["data"]))],
         )
 
-    client = SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(create=create)))
+    client = SimpleNamespace(messages=SimpleNamespace(create=create))
     monkeypatch.setattr(anthropic, "Anthropic", lambda api_key: client)
     with override_settings(ANTHROPIC_API_KEY="test-key"):
         yield state
@@ -89,6 +90,8 @@ def test_claude_reads_a_new_item_keyed_by_field_id(ada: User, reply: dict[str, A
     reading = claude.read(email, fields, [])
 
     assert reading == claude.Reading(title="Acme - SRE", values={str(company.pk): "Acme"})
+    assert reply["request"]["model"] == "claude-haiku-5-5"
+    assert "fallbacks" not in reply["request"]  # Haiku has no server-side refusal fallback
     schema = reply["request"]["output_config"]["format"]["schema"]
     assert schema["properties"]["values"]["properties"][f"field_{mode.pk}"]["anyOf"][0] == {
         "type": "string",
@@ -128,7 +131,7 @@ def test_a_reply_without_text_is_an_error_to_retry(
     def create(**kwargs: Any) -> Any:
         return SimpleNamespace(stop_reason="end_turn", content=[SimpleNamespace(type="thinking")])
 
-    client = SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(create=create)))
+    client = SimpleNamespace(messages=SimpleNamespace(create=create))
     monkeypatch.setattr(anthropic, "Anthropic", lambda api_key: client)
     email = google.Email("m1", "Hi", "x@example.com", datetime.now(), "s", "b")
 
@@ -146,3 +149,42 @@ def test_a_dropped_connection_to_google_is_a_google_error(
 
     with pytest.raises(google.GoogleError):
         google.message("access", "m1")
+
+
+def _api_error(cls: type[anthropic.APIStatusError], status: int, message: str) -> Exception:
+    request = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
+    return cls(message, response=httpx2.Response(status, request=request), body=None)
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (
+            _api_error(anthropic.BadRequestError, 400, "Your credit balance is too low"),
+            claude.ClaudeUnavailable,
+        ),
+        (
+            _api_error(anthropic.AuthenticationError, 401, "invalid x-api-key"),
+            claude.ClaudeUnavailable,
+        ),
+        (_api_error(anthropic.RateLimitError, 429, "rate limited"), claude.ClaudeUnavailable),
+        (_api_error(anthropic.InternalServerError, 529, "overloaded"), claude.ClaudeUnavailable),
+        (_api_error(anthropic.BadRequestError, 400, "prompt is too long"), claude.ClaudeError),
+    ],
+)
+def test_account_and_service_errors_are_not_blamed_on_the_email(
+    reply: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+    error: Exception,
+    expected: type[Exception],
+) -> None:
+    def create(**kwargs: Any) -> Any:
+        raise error
+
+    client = SimpleNamespace(messages=SimpleNamespace(create=create))
+    monkeypatch.setattr(anthropic, "Anthropic", lambda api_key: client)
+    email = google.Email("m1", "Hi", "x@example.com", datetime.now(), "s", "b")
+
+    with pytest.raises(expected) as raised:
+        claude.read(email, [], [])
+    assert type(raised.value) is expected
