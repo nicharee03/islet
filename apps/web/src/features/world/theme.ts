@@ -195,36 +195,19 @@ export function createTheme(palette: Palette) {
     }
     // Land features above shrink with the land; what stands on it is drawn larger, below.
     const decor: THREE.Object3D[] = []
-    // Big bush clumps all round, leaving the front open for the buildings
-    for (let i = 0; i < 3; i++) {
-      const a = 0.9 + (i / 2) * (Math.PI * 2 - 1.8) + (rnd(40 + i) - 0.5) * 0.3
-      const d = 2.15 + 0.2 * rnd(50 + i)
-      const size = 0.28 + 0.16 * rnd(60 + i)
-      const [x, z] = [Math.sin(a) * d, Math.cos(a) * d]
-      decor.push(
-        mesh(new THREE.IcosahedronGeometry(size, 0), mat(GREENS[i % 5]), [
-          x,
-          size * 0.6,
-          z,
-        ]),
-        mesh(
-          new THREE.IcosahedronGeometry(size * 0.6, 0),
-          mat(GREENS[(i + 2) % 5]),
-          [x + size * 0.6, size * 0.4, z - size * 0.3],
-        ),
-      )
-      // Every other clump holds a small lotus
-      if (i % 2 === 0)
-        decor.push(
-          ...lotus(
-            x,
-            size * 0.95,
-            z + size * 0.3,
-            0.45,
-            i % 4 ? 'flower' : 'cream',
-          ),
-        )
-    }
+    // Two plant clusters of different kinds, one each side, in place of loose bushes
+    const kind = Math.floor(rnd(40) * 3)
+    decor.push(
+      ...grove(-2.1, -0.55, 0.7, kind, rnd, 41),
+      ...grove(
+        2.1,
+        0.5,
+        0.5,
+        (kind + 1 + Math.floor(rnd(50) * 2)) % 3,
+        rnd,
+        51,
+      ),
+    )
     // A waterfall off one side into a lily pond floating below, on some islets
     if (rnd(80) < 0.4) {
       const side = rnd(81) < 0.5 ? -1 : 1
@@ -301,7 +284,14 @@ export function createTheme(palette: Palette) {
           z,
         ]),
         ...pad(x + 0.35, tall * 0.45, z + 0.1, 0.5),
-        ...lotus(x, tall, z, 1.7, rnd(103) < 0.6 ? 'flower' : 'cream'),
+        ...lotus(
+          x,
+          tall,
+          z,
+          1.7,
+          rnd(103) < 0.6 ? 'flower' : 'cream',
+          [1, 0.5, 0.1][Math.floor(rnd(104) * 3)],
+        ),
       )
     })
     pool.push(() => {
@@ -405,111 +395,208 @@ export function createTheme(palette: Palette) {
     return out
   }
 
-  /** A lotus: two rings of pointed petals round a golden heart. Its petals glow like a lamp. */
+  /**
+   * A lotus: three rings of slim petals round a golden heart, glowing like a lamp. `open` runs
+   * from 0, a closed bud, to 1, fully open.
+   */
   function lotus(
     x: number,
     y: number,
     z: number,
     size: number,
     colour: 'flower' | 'cream' = 'flower',
+    open = 1,
   ): THREE.Object3D[] {
     const out: THREE.Object3D[] = []
-    const inner = colour === 'flower' ? 'cream' : 'flower'
-    for (const [count, tilt, long, key] of [
-      [6, 1.4, 0.9, 'leaf'],
-      [7, 1.05, 1, colour],
-      [5, 0.45, 0.85, inner],
-    ] as const)
+    for (const [count, tilt, long] of [
+      [10, 1.2, 1],
+      [8, 0.8, 0.95],
+      [6, 0.4, 0.85],
+    ]) {
+      const lean = tilt * (0.15 + 0.85 * open)
       for (let k = 0; k < count; k++) {
         const a = (k / count) * Math.PI * 2 + tilt
-        const reach = Math.sin(tilt) * 0.28 * size
+        const reach = Math.sin(lean) * 0.28 * size
         const petal = mesh(
-          new THREE.ConeGeometry(0.26 * size, 0.6 * size * long, 4).scale(
+          new THREE.ConeGeometry(0.15 * size, 0.6 * size * long, 5).scale(
             1,
             1,
-            0.35,
+            0.4,
           ),
-          mat(key, key !== 'leaf'),
+          mat(colour, true),
           [
             x + Math.sin(a) * reach,
-            y + 0.2 * size * long,
+            y + 0.3 * size * long * Math.cos(lean),
             z + Math.cos(a) * reach,
           ],
         )
         // Lean each petal out from the heart
-        petal.rotation.set(tilt, a, 0, 'YXZ')
+        petal.rotation.set(lean, a, 0, 'YXZ')
         petal.castShadow = false
         out.push(petal)
       }
-    // The seed pod in the heart, ringed by stamens
-    out.push(
-      mesh(
-        new THREE.CylinderGeometry(0.13 * size, 0.07 * size, 0.16 * size, 8),
-        mat('gold', true),
-        [x, y + 0.14 * size, z],
-      ),
-    )
-    if (size >= 0.8)
-      for (let k = 0; k < 8; k++) {
-        const a = (k / 8) * Math.PI * 2
-        out.push(
-          mesh(
-            new THREE.SphereGeometry(0.035 * size, 5, 4),
-            mat('glow', true),
-            [
-              x + Math.sin(a) * 0.2 * size,
-              y + 0.2 * size,
-              z + Math.cos(a) * 0.2 * size,
-            ],
-          ),
-        )
-      }
+    }
+    // Only an open flower shows its heart
+    if (open > 0.6)
+      out.push(
+        mesh(
+          new THREE.CylinderGeometry(0.12 * size, 0.07 * size, 0.14 * size, 8),
+          mat('gold', true),
+          [x, y + 0.12 * size, z],
+        ),
+      )
     return out
   }
 
-  /** A lotus leaf: a shallow bowl with a raised rim, veins from the middle and a drop of dew. */
+  /** A lily pad: a thin, smooth round leaf with one notch cut in and a few drops of dew. */
   function pad(
     x: number,
     y: number,
     z: number,
     r: number,
-    key: 'leaf' | 'lime' = 'leaf',
+    key: 'leaf' | 'lime' | 'moss' = 'moss',
   ): THREE.Object3D[] {
-    const top = y + r * 0.1
+    // Turn the notch a different way on each pad
+    const turn = x * 7 + z * 13 + r * 5
     const out: THREE.Object3D[] = [
-      mesh(new THREE.CylinderGeometry(r, r * 0.15, r * 0.2, 14), mat(key), [
-        x,
-        y,
-        z,
-      ]),
       mesh(
-        new THREE.TorusGeometry(r * 0.96, r * 0.05, 5, 14).rotateX(Math.PI / 2),
-        mat(key === 'leaf' ? 'lime' : 'leaf'),
-        [x, top, z],
+        new THREE.CylinderGeometry(
+          r,
+          r * 0.94,
+          r * 0.07,
+          24,
+          1,
+          false,
+          turn,
+          Math.PI * 2 - 0.45,
+        ),
+        mat(key),
+        [x, y, z],
       ),
-      mesh(
-        new THREE.CylinderGeometry(r * 0.12, r * 0.12, 0.03, 8),
-        mat('moss'),
-        [x, top + 0.01, z],
-      ),
-      mesh(new THREE.SphereGeometry(r * 0.09, 6, 5), mat('water', true), [
-        x + r * 0.45,
-        top + r * 0.06,
-        z + r * 0.3,
-      ]),
     ]
-    for (let k = 0; k < 7; k++) {
-      const a = (k / 7) * Math.PI * 2 + 0.3
-      const vein = mesh(
-        new THREE.BoxGeometry(r * 0.04, 0.02, r * 0.8),
-        mat('moss'),
-        [x + Math.sin(a) * r * 0.5, top + 0.01, z + Math.cos(a) * r * 0.5],
+    for (const [a, d, size] of [
+      [turn + 1.6, 0.55, 0.07],
+      [turn + 2.0, 0.7, 0.045],
+      [turn + 4.2, 0.4, 0.055],
+    ]) {
+      const drop = mesh(
+        new THREE.SphereGeometry(r * size, 6, 5).scale(1, 0.6, 1),
+        mat('water', true),
+        [x + Math.sin(a) * r * d, y + r * 0.05, z + Math.cos(a) * r * d],
       )
-      vein.rotation.y = a
-      vein.castShadow = false
-      out.push(vein)
+      drop.castShadow = false
+      out.push(drop)
     }
     return out
+  }
+
+  /**
+   * A cluster of plants growing from one spot, so greenery reads as a few bunches, not a scatter.
+   * Three kinds: a tall stack of lily pads under white lotuses, a low pink lotus bunch round a
+   * golden pad, or reeds with cattails over small pads.
+   */
+  function grove(
+    x: number,
+    z: number,
+    scale: number,
+    kind: number,
+    rnd: (slot: number) => number,
+    slot: number,
+  ): THREE.Object3D[] {
+    const out: THREE.Object3D[] = []
+    const stem = (dx: number, tall: number, dz: number, lean = 0) => {
+      const m = mesh(
+        new THREE.CylinderGeometry(0.03, 0.045, tall, 5),
+        mat('moss'),
+        [dx, tall / 2, dz],
+      )
+      m.rotation.z = lean
+      out.push(m)
+    }
+    // A pad on its stem; pads overlap at different heights like a stack of plates
+    const leaf = (
+      dx: number,
+      tall: number,
+      dz: number,
+      r: number,
+      key: Parameters<typeof pad>[4],
+    ) => {
+      stem(dx, tall, dz)
+      out.push(...pad(dx, tall, dz, r, key))
+    }
+    const bloom = (
+      dx: number,
+      tall: number,
+      dz: number,
+      size: number,
+      colour: 'flower' | 'cream',
+      open = 1,
+    ) => {
+      stem(dx, tall, dz)
+      out.push(...lotus(dx, tall, dz, size, colour, open))
+    }
+    const bud = (
+      dx: number,
+      tall: number,
+      dz: number,
+      colour: 'flower' | 'cream',
+    ) => {
+      stem(dx, tall, dz)
+      out.push(
+        mesh(
+          new THREE.SphereGeometry(0.11, 6, 5).scale(1, 1.7, 1),
+          mat(colour, true),
+          [dx, tall + 0.12, dz],
+        ),
+      )
+    }
+    const j = (k: number) => (rnd(slot + k) - 0.5) * 0.2
+    if (kind === 0) {
+      leaf(0.1 + j(1), 1.55, -0.1, 0.62, 'moss')
+      leaf(-0.45, 0.95 + j(2), 0.1, 0.5, 'lime')
+      leaf(0.5, 0.65, 0.2 + j(3), 0.55, 'leaf')
+      leaf(-0.1, 0.3, 0.45, 0.42, 'moss')
+      bloom(0.05, 2.3, 0.05, 0.85, 'cream')
+      bloom(-0.3, 1.5, 0.35, 0.6, 'cream', 0.45)
+      bud(-0.6, 1.9 + j(4), -0.15, 'cream')
+    } else if (kind === 1) {
+      leaf(0, 0.45, 0, 0.6, 'leaf')
+      leaf(-0.55, 0.3 + j(1), 0.25, 0.45, 'leaf')
+      leaf(0.5, 0.7, -0.15 + j(2), 0.5, 'moss')
+      leaf(0.25, 0.2, 0.5, 0.35, 'lime')
+      bloom(-0.15, 1.15, 0.1, 0.8, 'flower')
+      bloom(0.45, 1.3 + j(3), 0.25, 0.55, 'flower', 0.4)
+      bud(-0.5, 0.95, -0.2, 'flower')
+      bloom(0.1, 1.6, -0.25, 0.45, 'flower', 0)
+    } else {
+      for (let k = 0; k < 7; k++) {
+        const [dx, dz] = [
+          (rnd(slot + 10 + k) - 0.5) * 0.8,
+          (rnd(slot + 20 + k) - 0.5) * 0.6,
+        ]
+        const tall = 1.0 + 1.1 * rnd(slot + 30 + k)
+        stem(dx, tall, dz, (rnd(slot + 40 + k) - 0.5) * 0.25)
+        // Every other reed carries a cattail
+        if (k % 2 === 0)
+          out.push(
+            mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.34, 6), mat('wood'), [
+              dx,
+              tall,
+              dz,
+            ]),
+          )
+      }
+      leaf(-0.4, 0.25, 0.4, 0.42, 'lime')
+      leaf(0.4, 0.4, 0.3, 0.36, 'leaf')
+      bloom(0.05, 0.55, 0.5, 0.5, rnd(slot + 5) < 0.5 ? 'cream' : 'flower')
+    }
+    const g = new THREE.Group()
+    g.add(...out)
+    g.position.set(x, 0, z)
+    g.scale.setScalar(scale)
+    // Turn each cluster its own way
+    g.rotation.y = (rnd(slot + 6) - 0.5) * 1.2
+    return [g]
   }
 
   /** One of three trees: a giant lotus leaf, a cloud tree in tiers, or a weeping tree. */
@@ -529,7 +616,9 @@ export function createTheme(palette: Palette) {
           z + 0.35,
         ]),
         ...pad(x + 0.75, 1.24, z + 0.35, 0.7, 'lime'),
-        ...lotus(x, 2.08, z, 0.6),
+        ...(rnd(95) < 0.5
+          ? lotus(x - 0.75, 2.02, z + 0.45, 0.6, 'flower', 0.8)
+          : []),
       ]
     if (kind === 1)
       return [
