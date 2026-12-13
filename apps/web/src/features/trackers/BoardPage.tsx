@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, type Schemas } from '../../shared/api/client'
+import { Suggestions } from '../email/Suggestions'
 import form from '../../shared/forms/Form.module.css'
 import { Field, FormErrors } from '../../shared/forms/FormParts'
 import { text, useSubmit } from '../../shared/forms/useSubmit'
@@ -145,6 +146,12 @@ export function BoardPage() {
         <p>
           <Link to={`/trackers/${tracker.id}`}>Show all Stages</Link>
         </p>
+      )}
+      {tracker.email_import && (
+        <Suggestions
+          tracker={tracker}
+          onAccepted={() => setRestored((n) => n + 1)}
+        />
       )}
       <ol className={styles.board} aria-label="Stages">
         {tracker.stages

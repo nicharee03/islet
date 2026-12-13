@@ -120,6 +120,9 @@ GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "")
 GOOGLE_REDIRECT_URI = os.environ.get(
     "GOOGLE_REDIRECT_URI", "http://localhost:5173/api/email/gmail/callback/"
 )
+# Email import reads matching emails with Claude; it's off until a key is set.
+ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
+EMAIL_IMPORT_MODEL = os.environ.get("EMAIL_IMPORT_MODEL", "claude-opus-5-5")
 
 LANGUAGE_CODE = "en-gb"
 TIME_ZONE = "UTC"

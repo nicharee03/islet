@@ -187,6 +187,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/email/suggestions/{suggestion_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Rejects a Suggestion for good. */
+        delete: operations["email_suggestions_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/email/suggestions/{suggestion_id}/accept/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Creates the suggested Item, with any edits, and a Note linking to the email. */
+        post: operations["email_suggestions_accept_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/email/trackers/{tracker_id}/check/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Reads the Tracker's new matching emails and makes Suggestions from them. */
+        post: operations["email_trackers_check_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/email/trackers/{tracker_id}/suggestions/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The Tracker's pending Suggestions, oldest email first. */
+        get: operations["email_trackers_suggestions_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fields/{id}/": {
         parameters: {
             query?: never;
@@ -596,6 +664,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Optional edits: a new title, and Field values that replace the suggested ones. */
+        AcceptRequest: {
+            title?: string;
+            values?: {
+                [key: string]: unknown;
+            };
+        };
         ConnectUrl: {
             /** Format: uri */
             url: string;
@@ -626,6 +701,12 @@ export interface components {
         Health: {
             status: components["schemas"]["StatusEnum"];
             database: string;
+        };
+        ImportResult: {
+            suggested: number;
+            failed: number;
+            remaining: number;
+            needs_reconnect: boolean;
         };
         IslandPosition: {
             readonly tracker: number;
@@ -802,6 +883,18 @@ export interface components {
          * @enum {string}
          */
         StatusEnum: "ok" | "error";
+        Suggestion: {
+            readonly id: number;
+            readonly tracker: number;
+            readonly subject: string;
+            readonly sender: string;
+            /** Format: date-time */
+            readonly email_date: string;
+            readonly title: string;
+            readonly values: {
+                [key: string]: unknown;
+            };
+        };
         /**
          * @description A Task. Give `due_at` (a moment) or `due_date` (a calendar date), not both.
          *
@@ -887,6 +980,8 @@ export interface components {
             readonly stages: components["schemas"]["Stage"][];
             readonly fields: components["schemas"]["Field"][];
             readonly outcomes: components["schemas"]["Outcome"][];
+            /** @description Whether its Template says how to read email, so it can check email. */
+            readonly email_import: boolean;
         };
         /**
          * @description * `text` - Text
@@ -1188,6 +1283,95 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GmailStatus"];
+                };
+            };
+        };
+    };
+    email_suggestions_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                suggestion_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    email_suggestions_accept_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                suggestion_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AcceptRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["AcceptRequest"];
+                "multipart/form-data": components["schemas"]["AcceptRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Item"];
+                };
+            };
+        };
+    };
+    email_trackers_check_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tracker_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+        };
+    };
+    email_trackers_suggestions_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tracker_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Suggestion"][];
                 };
             };
         };

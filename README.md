@@ -73,6 +73,8 @@ Settings come from environment variables:
 | `DJANGO_DEFAULT_FROM_EMAIL` | `Islet <noreply@localhost>` |                     |
 | `DJANGO_AUTH_THROTTLE_RATE` | `20/min`         | Per-IP limit on sign-in, sign-up and password reset |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | empty | Gmail for Email import. Empty means it's off |
+| `ANTHROPIC_API_KEY` | empty | Claude, which reads matching emails for Email import. Empty means **Check email** says it isn't set up |
+| `EMAIL_IMPORT_MODEL` | `claude-opus-5-5` | The Claude model Email import uses |
 | `GOOGLE_REDIRECT_URI` | `http://localhost:5173/api/email/gmail/callback/` | Must match the OAuth client |
 
 ### Connecting Gmail locally
@@ -86,6 +88,8 @@ Email import reads Gmail through your own Google OAuth client in Testing mode (s
 5. In Islet, open **Profile → Email import**, agree to the notice and choose **Connect Gmail**.
 
 In Testing mode, Google expires the connection after 7 days. Islet then shows **Reconnect Gmail**.
+
+To read email, also set `ANTHROPIC_API_KEY` in `.env` to a key from the [Claude Console](https://platform.claude.com/), then restart. On a Tracker whose Template has email hints (Job Applications does), **Check email** reads new matching emails from the last 30 days, or since the last check, and lists each new Item it finds as a Suggestion to accept, edit or reject. Each email costs one Claude request; emails the Template's skip rules match never reach Claude.
 
 ## Quality checks
 

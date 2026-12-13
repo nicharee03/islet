@@ -1,15 +1,29 @@
 import base64
 import contextlib
 import hashlib
+import urllib.parse
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from datetime import timedelta
+from typing import Any
 
 from cryptography.fernet import Fernet, InvalidToken
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from accounts.models import User
-from email_import import google
-from email_import.models import GmailConnection
+from email_import import claude, google
+from email_import.models import (
+    FailedEmail,
+    GmailConnection,
+    HandledEmail,
+    Suggestion,
+    TrackerEmailImport,
+)
+from tracking import services as tracking
+from tracking.models import Field, Item, Note, Tracker
 
 
 def _fernet() -> Fernet:
@@ -85,3 +99,169 @@ def access_for_import(user: User) -> str | None:
         conn.needs_reconnect = True
         conn.save(update_fields=["needs_reconnect"])
         return None
+
+
+LOOKBACK = timedelta(days=30)  # How far back a Tracker's first import looks
+OVERLAP = timedelta(days=1)  # Gmail's after: can round to the day; handled emails are skipped
+MAX_EMAILS = 50  # Per import, so one check finishes within a request; the rest wait
+READERS = 8  # Emails read at once; each waits on Gmail and Claude, not on Islet
+MAX_ATTEMPTS = 3  # An email that fails this often is given up on
+MAX_OPEN_ITEMS = 200  # Open Items shown to Claude for matching, most recently changed first
+
+
+@dataclass(frozen=True)
+class ImportResult:
+    suggested: int
+    failed: int
+    remaining: int  # New emails left for the next import, past the per-import limit
+    needs_reconnect: bool
+
+
+def _checked(fields: list[Field], values: dict[str, Any]) -> dict[str, Any]:
+    """Field values that pass their Field's checks. Bad ones are dropped, not guessed."""
+    cleaned: dict[str, Any] = {}
+    for key, value in values.items():
+        with contextlib.suppress(ValidationError):
+            cleaned |= tracking.clean_values(fields, {key: value})
+    return cleaned
+
+
+def _skipped(phrases: tuple[str, ...], email: google.Email) -> bool:
+    text = f"{email.subject} {email.snippet} {email.body}".lower()
+    return any(phrase in text for phrase in phrases)
+
+
+# shortcut: runs inside the request, so a big first import keeps the user waiting; move it
+# to a background job if imports get slow.
+def check_email(tracker: Tracker) -> ImportResult:
+    """Reads the Tracker's new matching emails and saves a Suggestion for each new Item.
+
+    An email is marked handled only once its Suggestion is saved, so one that fails is
+    read again next time.
+    """
+    hints = tracking.email_hints(tracker)
+    if hints is None:
+        raise ValidationError("This Tracker's Template doesn't read email.")
+    if not claude.configured():
+        raise ValidationError("Reading email isn't set up on this server.")
+    token = access_for_import(tracker.user)
+    if token is None:
+        return ImportResult(suggested=0, failed=0, remaining=0, needs_reconnect=True)
+
+    account = connection(tracker.user).google_email
+    started = timezone.now()
+    cursor = TrackerEmailImport.objects.filter(tracker=tracker, account=account).first()
+    since = cursor.since - OVERLAP if cursor else started - LOOKBACK
+    ids = google.message_ids(token, f"({hints.search}) after:{int(since.timestamp())}")
+    handled = set(
+        HandledEmail.objects.filter(tracker=tracker, gmail_id__in=ids).values_list(
+            "gmail_id", flat=True
+        )
+    )
+    new_ids = [i for i in reversed(ids) if i not in handled]  # Oldest first
+    batch = new_ids[:MAX_EMAILS]
+
+    fields = list(tracker.fields.all())
+    shown = [f for f in fields if f.name in hints.match_fields]
+    open_items = [
+        {"title": item.title} | {f.name: item.values.get(str(f.pk)) for f in shown}
+        for item in tracker.items.filter(closed_at=None).order_by("-updated_at")[:MAX_OPEN_ITEMS]
+    ]
+
+    def read(gmail_id: str) -> tuple[google.Email, claude.Reading | None]:
+        email = google.message(token, gmail_id)
+        if _skipped(hints.skip_if_contains, email):
+            return email, None
+        return email, claude.read(email, fields, open_items)
+
+    suggested = failed = 0
+    with ThreadPoolExecutor(READERS) as pool:
+        for gmail_id, future in zip(batch, [pool.submit(read, i) for i in batch], strict=True):
+            try:
+                email, reading = future.result()
+            except (google.GoogleError, claude.ClaudeError, KeyError, ValueError):
+                if _give_up(tracker, gmail_id):
+                    continue
+                failed += 1
+                continue
+            try:
+                with transaction.atomic():
+                    HandledEmail.objects.create(tracker=tracker, gmail_id=gmail_id)
+                    FailedEmail.objects.filter(tracker=tracker, gmail_id=gmail_id).delete()
+                    if reading:
+                        Suggestion.objects.create(
+                            tracker=tracker,
+                            gmail_id=gmail_id,
+                            account=account,
+                            subject=email.subject,
+                            sender=email.sender,
+                            email_date=email.date,
+                            title=reading.title,
+                            values=_checked(fields, reading.values),
+                        )
+                        suggested += 1
+            except IntegrityError:
+                continue  # Another import handled it at the same time
+
+    remaining = len(new_ids) - len(batch)
+    if not failed and not remaining:
+        since = started
+    elif cursor:
+        since = cursor.since  # Not past emails still to read
+    # Saved even on a first import with emails left, so its window doesn't slide past them.
+    TrackerEmailImport.objects.update_or_create(
+        tracker=tracker, defaults={"since": since, "account": account}
+    )
+    return ImportResult(
+        suggested=suggested, failed=failed, remaining=remaining, needs_reconnect=False
+    )
+
+
+def _give_up(tracker: Tracker, gmail_id: str) -> bool:
+    """Counts a failed attempt. After too many, marks the email handled and returns True."""
+    failure, _ = FailedEmail.objects.get_or_create(tracker=tracker, gmail_id=gmail_id)
+    failure.attempts += 1
+    if failure.attempts < MAX_ATTEMPTS:
+        failure.save(update_fields=["attempts"])
+        return False
+    with transaction.atomic():
+        failure.delete()
+        HandledEmail.objects.get_or_create(tracker=tracker, gmail_id=gmail_id)
+    return True
+
+
+def gmail_link(account: str, gmail_id: str) -> str:
+    query = f"?{urllib.parse.urlencode({'authuser': account})}" if account else ""
+    return f"https://mail.google.com/mail/{query}#all/{urllib.parse.quote(gmail_id, safe='')}"
+
+
+@transaction.atomic
+def accept(
+    suggestion: Suggestion, title: str | None = None, values: dict[str, Any] | None = None
+) -> Item:
+    """Creates the suggested Item, with any edits, and a Note linking to its email.
+
+    Raises Suggestion.DoesNotExist if it was accepted or rejected meanwhile.
+    """
+    suggestion = Suggestion.objects.select_for_update().get(pk=suggestion.pk)
+    tracker = suggestion.tracker
+    if values is None:
+        # Fields may have changed since the Suggestion was made.
+        values = _checked(list(tracker.fields.all()), suggestion.values)
+    item = tracking.create_item(tracker, title or suggestion.title, values)
+    received = timezone.localtime(suggestion.email_date).strftime("%d %b %Y")
+    Note.objects.create(
+        item=item,
+        text=(
+            f"From email: {suggestion.subject or '(no subject)'}\n"
+            f"Received {received} from {suggestion.sender}\n"
+            f"{gmail_link(suggestion.account, suggestion.gmail_id)}"
+        ),
+    )
+    suggestion.delete()
+    return item
+
+
+def reject(suggestion: Suggestion) -> None:
+    """Removes the Suggestion for good. Its email stays handled, so it never comes back."""
+    suggestion.delete()

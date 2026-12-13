@@ -1,0 +1,376 @@
+from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import pytest
+from django.test import override_settings
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from accounts.models import User
+from email_import import claude, google, services
+from email_import.models import FailedEmail, HandledEmail, Suggestion, TrackerEmailImport
+from progression.models import Milestone
+from tracking.models import Item, Tracker
+from tracking.services import create_item, create_tracker
+
+pytestmark = pytest.mark.django_db
+
+BODY = "Thanks for applying to Acme as a Backend engineer. SECRET-BODY-MARKER"
+
+
+def email(
+    gmail_id: str, subject: str = "Thanks for applying", body: str = BODY, day: int = 1
+) -> google.Email:
+    return google.Email(
+        gmail_id=gmail_id,
+        subject=subject,
+        sender="jobs@acme.example",
+        date=datetime(2026, 12, day, 9, 30, tzinfo=UTC),
+        snippet=body[:40],
+        body=body,
+    )
+
+
+@pytest.fixture
+def tracker(ada: User) -> Tracker:
+    return create_tracker(ada, "Job Search 2027", "job-applications")
+
+
+def field_id(tracker: Tracker, name: str) -> str:
+    return str(tracker.fields.get(name=name).pk)
+
+
+@pytest.fixture
+def gmail(ada: User, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, Any]]:
+    """Gmail and Claude, mocked. Ada has agreed to the notice and connected Gmail."""
+    conn = services.connection(ada)
+    conn.refresh_token = services.encrypt("refresh-secret")
+    conn.google_email = "ada@gmail.example"
+    conn.notice_agreed_at = timezone.now()
+    conn.save()
+
+    state: dict[str, Any] = {"emails": {}, "readings": {}, "queries": [], "read": [], "fail": set()}
+
+    def message_ids(token: str, query: str) -> list[str]:
+        state["queries"].append(query)
+        return list(reversed(state["emails"]))  # Newest first, like Gmail
+
+    def read(e: google.Email, fields: Any, open_items: list[dict[str, Any]]) -> Any:
+        state["read"].append(e.gmail_id)
+        state["open_items"] = open_items
+        if e.gmail_id in state["fail"]:
+            raise claude.ClaudeError("overloaded")
+        return state["readings"].get(e.gmail_id)
+
+    monkeypatch.setattr(google, "access_token", lambda refresh: "access")
+    monkeypatch.setattr(google, "message_ids", message_ids)
+    monkeypatch.setattr(google, "message", lambda token, gmail_id: state["emails"][gmail_id])
+    monkeypatch.setattr(claude, "read", read)
+    with override_settings(ANTHROPIC_API_KEY="test-key"):
+        yield state
+
+
+def add(state: dict[str, Any], e: google.Email, reading: claude.Reading | None = None) -> None:
+    state["emails"][e.gmail_id] = e
+    state["readings"][e.gmail_id] = reading
+
+
+def check(api: APIClient, tracker: Tracker) -> Any:
+    return api.post(f"/api/email/trackers/{tracker.pk}/check/")
+
+
+def listed(api: APIClient, tracker: Tracker) -> list[dict[str, Any]]:
+    data: list[dict[str, Any]] = api.get(f"/api/email/trackers/{tracker.pk}/suggestions/").json()
+    return data
+
+
+def test_an_import_suggests_new_items_with_checked_values(
+    api: APIClient, tracker: Tracker, gmail: dict[str, Any]
+) -> None:
+    company, salary = field_id(tracker, "Company"), field_id(tracker, "Salary")
+    reading = claude.Reading(
+        title="Acme - Backend engineer",
+        values={company: "Acme", salary: {"amount": "lots", "currency": "GBP"}},
+    )
+    add(gmail, email("m1"), reading)
+
+    response = check(api, tracker)
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "suggested": 1,
+        "failed": 0,
+        "remaining": 0,
+        "needs_reconnect": False,
+    }
+    [suggestion] = listed(api, tracker)
+    assert suggestion["title"] == "Acme - Backend engineer"
+    assert suggestion["values"] == {company: "Acme"}  # The bad Salary is dropped
+    assert suggestion["subject"] == "Thanks for applying"
+    assert suggestion["sender"] == "jobs@acme.example"
+
+
+def test_email_bodies_are_never_stored(
+    api: APIClient, tracker: Tracker, gmail: dict[str, Any]
+) -> None:
+    add(gmail, email("m1"), claude.Reading(title="Acme", values={}))
+
+    check(api, tracker)
+
+    for row in Suggestion.objects.values():
+        assert "SECRET-BODY-MARKER" not in str(row)
+    assert "body" not in {f.name for f in Suggestion._meta.get_fields()}
+
+
+def test_the_same_email_is_never_suggested_twice(
+    api: APIClient, tracker: Tracker, gmail: dict[str, Any]
+) -> None:
+    add(gmail, email("m1"), claude.Reading(title="Acme", values={}))
+
+    check(api, tracker)
+    second = check(api, tracker)
+
+    assert second.json()["suggested"] == 0
+    assert len(listed(api, tracker)) == 1
+    assert gmail["read"] == ["m1"]  # Not even read again
+
+
+def test_a_rejected_suggestion_never_comes_back(
+    api: APIClient, tracker: Tracker, gmail: dict[str, Any]
+) -> None:
+    add(gmail, email("m1"), claude.Reading(title="Acme", values={}))
+    check(api, tracker)
+    [suggestion] = listed(api, tracker)
+
+    assert api.delete(f"/api/email/suggestions/{suggestion['id']}/").status_code == 204
+    check(api, tracker)
+
+    assert listed(api, tracker) == []
+
+
+def test_each_tracker_has_its_own_handled_emails(
+    ada: User, api: APIClient, tracker: Tracker, gmail: dict[str, Any]
+) -> None:
+    other = create_tracker(ada, "Other", "job-applications")
+    add(gmail, email("m1"), claude.Reading(title="Acme", values={}))
+
+    check(api, tracker)
+    check(api, other)
+
+    assert len(listed(api, tracker)) == 1
+    assert len(listed(api, other)) == 1
+
+
+def test_a_failed_email_is_tried_again_next_time(
+    api: APIClient, tracker: Tracker, gmail: dict[str, Any]
+) -> None:
+    add(gmail, email("m1"), claude.Reading(title="Acme", values={}))
+    add(gmail, email("m2", day=2), claude.Reading(title="Globex", values={}))
+    gmail["fail"].add("m1")
+
+    first = check(api, tracker).json()
+    gmail["fail"].clear()
+    second = check(api, tracker).json()
+
+    assert (first["suggested"], first["failed"]) == (1, 1)
+    assert (second["suggested"], second["failed"]) == (1, 0)
+    assert [s["title"] for s in listed(api, tracker)] == ["Acme", "Globex"]  # Oldest email first
+
+
+def test_emails_about_open_items_or_matching_skip_rules_make_no_suggestion(
+    api: APIClient, tracker: Tracker, gmail: dict[str, Any]
+) -> None:
+    create_item(tracker, "Acme", {field_id(tracker, "Company"): "Acme"})
+    add(gmail, email("m1"))  # Claude says it's about an open Item
+    add(gmail, email("m2", subject="Your Job Alert: 20 new roles"))
+
+    result = check(api, tracker).json()
+
+    assert result["suggested"] == 0
+    assert gmail["read"] == ["m1"]  # The job alert never reaches Claude
+    assert gmail["open_items"] == [{"title": "Acme", "Company": "Acme", "Role": None}]
+    assert HandledEmail.objects.filter(tracker=tracker).count() == 2
+
+
+def test_the_first_import_looks_back_30_days_and_later_ones_from_the_last(
+    api: APIClient, tracker: Tracker, gmail: dict[str, Any]
+) -> None:
+    before = timezone.now()
+    check(api, tracker)
+    since = TrackerEmailImport.objects.get(tracker=tracker).since
+    check(api, tracker)
+
+    first, second = gmail["queries"]
+    assert first.startswith("(subject:")
+    first_after = datetime.fromtimestamp(int(first.rsplit("after:", 1)[1]), tz=UTC)
+    second_after = datetime.fromtimestamp(int(second.rsplit("after:", 1)[1]), tz=UTC)
+    assert abs(first_after - (before - timedelta(days=30))) < timedelta(minutes=1)
+    assert abs(second_after - (since - timedelta(days=1))) < timedelta(seconds=1)
+
+
+def test_an_import_reads_at_most_the_limit_and_leaves_the_rest_for_next_time(
+    api: APIClient, tracker: Tracker, gmail: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(services, "MAX_EMAILS", 1)
+    add(gmail, email("old"), claude.Reading(title="Old", values={}))
+    add(gmail, email("new"), claude.Reading(title="New", values={}))
+
+    first = check(api, tracker).json()
+
+    assert (first["suggested"], first["remaining"]) == (1, 1)
+    assert gmail["read"] == ["old"]  # Oldest first
+    since = TrackerEmailImport.objects.get(tracker=tracker).since
+    assert since < timezone.now() - timedelta(days=29)  # Not past the email still to read
+
+    second = check(api, tracker).json()
+    assert (second["suggested"], second["remaining"]) == (1, 0)
+    assert gmail["read"] == ["old", "new"]
+
+
+def test_accepting_creates_the_item_with_a_note_linking_to_the_email(
+    api: APIClient, tracker: Tracker, gmail: dict[str, Any]
+) -> None:
+    company = field_id(tracker, "Company")
+    add(gmail, email("m1"), claude.Reading(title="Acme", values={company: "Acme"}))
+    check(api, tracker)
+    [suggestion] = listed(api, tracker)
+
+    response = api.post(f"/api/email/suggestions/{suggestion['id']}/accept/", {}, format="json")
+
+    assert response.status_code == 201
+    item = Item.objects.get(pk=response.json()["id"])
+    assert (item.title, item.values) == ("Acme", {company: "Acme"})
+    [note] = item.notes.all()
+    assert "Thanks for applying" in note.text
+    assert "01 Dec 2026" in note.text
+    assert "https://mail.google.com/mail/?authuser=ada%40gmail.example#all/m1" in note.text
+    assert Milestone.objects.filter(item_id=item.pk).exists()
+    assert listed(api, tracker) == []
+
+
+def test_a_suggestion_can_be_edited_then_accepted(
+    api: APIClient, tracker: Tracker, gmail: dict[str, Any]
+) -> None:
+    company, role = field_id(tracker, "Company"), field_id(tracker, "Role")
+    add(gmail, email("m1"), claude.Reading(title="Acme", values={company: "Acme"}))
+    check(api, tracker)
+    [suggestion] = listed(api, tracker)
+    url = f"/api/email/suggestions/{suggestion['id']}/accept/"
+
+    bad = api.post(url, {"values": {company: 5}}, format="json")
+    good = api.post(
+        url, {"title": "Acme - SRE", "values": {company: "Acme", role: "SRE"}}, format="json"
+    )
+
+    assert bad.status_code == 400
+    assert company in bad.json()["values"]
+    assert good.status_code == 201
+    assert good.json()["title"] == "Acme - SRE"
+    assert good.json()["values"] == {company: "Acme", role: "SRE"}
+
+
+def test_a_tracker_whose_template_has_no_email_hints_cannot_check_email(
+    api: APIClient, tracker: Tracker, gmail: dict[str, Any]
+) -> None:
+    assert api.get(f"/api/trackers/{tracker.pk}/").json()["email_import"] is True
+    Tracker.objects.filter(pk=tracker.pk).update(template="no-such-template")
+
+    assert api.get(f"/api/trackers/{tracker.pk}/").json()["email_import"] is False
+    assert check(api, tracker).status_code == 400
+
+
+def test_checking_needs_the_notice_gmail_and_a_claude_key(
+    ada: User, api: APIClient, tracker: Tracker, gmail: dict[str, Any]
+) -> None:
+    with override_settings(ANTHROPIC_API_KEY=""):
+        assert "isn't set up" in check(api, tracker).json()["detail"][0]
+
+    services.disconnect(ada)
+    assert "Connect Gmail" in check(api, tracker).json()["detail"][0]
+
+
+def test_an_expired_gmail_connection_asks_to_reconnect(
+    api: APIClient, tracker: Tracker, gmail: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def revoked(refresh: str) -> str:
+        raise google.TokenRevoked
+
+    monkeypatch.setattr(google, "access_token", revoked)
+
+    assert check(api, tracker).json()["needs_reconnect"] is True
+
+
+def test_users_only_ever_see_their_own_suggestions(
+    grace: User, tracker: Tracker, gmail: dict[str, Any], api: APIClient
+) -> None:
+    add(gmail, email("m1"), claude.Reading(title="Acme", values={}))
+    check(api, tracker)
+    [suggestion] = listed(api, tracker)
+    other = APIClient()
+    other.force_login(grace)
+
+    assert other.post(f"/api/email/trackers/{tracker.pk}/check/").status_code == 404
+    assert other.get(f"/api/email/trackers/{tracker.pk}/suggestions/").status_code == 404
+    assert other.post(f"/api/email/suggestions/{suggestion['id']}/accept/").status_code == 404
+    assert other.delete(f"/api/email/suggestions/{suggestion['id']}/").status_code == 404
+    assert Suggestion.objects.count() == 1
+
+
+def test_signed_out_users_cannot_use_suggestions(tracker: Tracker) -> None:
+    anon = APIClient()
+
+    assert anon.post(f"/api/email/trackers/{tracker.pk}/check/").status_code == 403
+    assert anon.get(f"/api/email/trackers/{tracker.pk}/suggestions/").status_code == 403
+
+
+def test_an_email_that_keeps_failing_is_given_up_on(
+    api: APIClient, tracker: Tracker, gmail: dict[str, Any]
+) -> None:
+    add(gmail, email("m1"), claude.Reading(title="Acme", values={}))
+    gmail["fail"].add("m1")
+
+    results = [check(api, tracker).json()["failed"] for _ in range(4)]
+
+    assert results == [1, 1, 0, 0]  # The third failure gives up; it isn't read a fourth time
+    assert gmail["read"] == ["m1", "m1", "m1"]
+    assert not FailedEmail.objects.exists()
+    assert TrackerEmailImport.objects.get(tracker=tracker).since > timezone.now() - timedelta(
+        minutes=1
+    )
+
+
+def test_another_gmail_account_starts_from_the_lookback(
+    ada: User, api: APIClient, tracker: Tracker, gmail: dict[str, Any]
+) -> None:
+    add(gmail, email("m1"), claude.Reading(title="Acme", values={}))
+    check(api, tracker)
+    conn = services.connection(ada)
+    conn.google_email = "ada.other@gmail.example"
+    conn.save()
+    add(gmail, email("m2"), claude.Reading(title="Globex", values={}))
+
+    before = timezone.now()
+    check(api, tracker)
+
+    after = datetime.fromtimestamp(int(gmail["queries"][-1].rsplit("after:", 1)[1]), tz=UTC)
+    assert abs(after - (before - timedelta(days=30))) < timedelta(minutes=1)
+    globex = Suggestion.objects.get(title="Globex")
+    accepted = api.post(f"/api/email/suggestions/{globex.pk}/accept/", {}, format="json")
+    note = Item.objects.get(pk=accepted.json()["id"]).notes.get()
+    assert "authuser=ada.other%40gmail.example#all/m2" in note.text
+
+
+def test_a_suggestion_is_only_accepted_once(
+    api: APIClient, tracker: Tracker, gmail: dict[str, Any]
+) -> None:
+    add(gmail, email("m1"), claude.Reading(title="Acme", values={}))
+    check(api, tracker)
+    suggestion = Suggestion.objects.get()
+
+    first = services.accept(suggestion)
+    with pytest.raises(Suggestion.DoesNotExist):
+        services.accept(suggestion)  # A stale copy, as a second request would hold
+
+    assert Item.objects.filter(tracker=tracker).count() == 1
+    assert first.title == "Acme"

@@ -233,6 +233,101 @@ paths:
               schema:
                 $ref: '#/components/schemas/GmailStatus'
           description: ''
+  /api/email/suggestions/{suggestion_id}/:
+    delete:
+      operationId: email_suggestions_destroy
+      description: Rejects a Suggestion for good.
+      parameters:
+      - in: path
+        name: suggestion_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - email
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/email/suggestions/{suggestion_id}/accept/:
+    post:
+      operationId: email_suggestions_accept_create
+      description: Creates the suggested Item, with any edits, and a Note linking
+        to the email.
+      parameters:
+      - in: path
+        name: suggestion_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - email
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcceptRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AcceptRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AcceptRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+          description: ''
+  /api/email/trackers/{tracker_id}/check/:
+    post:
+      operationId: email_trackers_check_create
+      description: Reads the Tracker's new matching emails and makes Suggestions from
+        them.
+      parameters:
+      - in: path
+        name: tracker_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - email
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportResult'
+          description: ''
+  /api/email/trackers/{tracker_id}/suggestions/:
+    get:
+      operationId: email_trackers_suggestions_list
+      description: The Tracker's pending Suggestions, oldest email first.
+      parameters:
+      - in: path
+        name: tracker_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - email
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Suggestion'
+          description: ''
   /api/fields/{id}/:
     patch:
       operationId: fields_partial_update
@@ -1149,6 +1244,19 @@ paths:
           description: ''
 components:
   schemas:
+    AcceptRequest:
+      type: object
+      description: 'Optional edits: a new title, and Field values that replace the
+        suggested ones.'
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        values:
+          type: object
+          additionalProperties:
+            nullable: true
     ConnectUrl:
       type: object
       properties:
@@ -1244,6 +1352,22 @@ components:
       required:
       - database
       - status
+    ImportResult:
+      type: object
+      properties:
+        suggested:
+          type: integer
+        failed:
+          type: integer
+        remaining:
+          type: integer
+        needs_reconnect:
+          type: boolean
+      required:
+      - failed
+      - needs_reconnect
+      - remaining
+      - suggested
     IslandPosition:
       type: object
       properties:
@@ -1688,6 +1812,40 @@ components:
       description: |-
         * `ok` - ok
         * `error` - error
+    Suggestion:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        tracker:
+          type: integer
+          readOnly: true
+        subject:
+          type: string
+          readOnly: true
+        sender:
+          type: string
+          readOnly: true
+        email_date:
+          type: string
+          format: date-time
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        values:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+      required:
+      - email_date
+      - id
+      - sender
+      - subject
+      - title
+      - tracker
+      - values
     Task:
       type: object
       description: |-
@@ -1902,8 +2060,14 @@ components:
           items:
             $ref: '#/components/schemas/Outcome'
           readOnly: true
+        email_import:
+          type: boolean
+          description: Whether its Template says how to read email, so it can check
+            email.
+          readOnly: true
       required:
       - created_at
+      - email_import
       - fields
       - id
       - milestones
