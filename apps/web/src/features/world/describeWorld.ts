@@ -83,7 +83,7 @@ export const HOME: WorldHome = { x: 0, y: 0, z: 0 }
 
 export const ZONE_SPACING = 6
 /** A Zone with more open Items than this shows one fewer objects and a Cluster for the rest. */
-export const CLUSTER_THRESHOLD = 12
+export const CLUSTER_THRESHOLD = 2
 const KEY_FIELDS = 2
 export const ISLAND_SPACING = 8
 // Every other islet steps a little aside, so an Island reads as a path, not a ruler.
@@ -267,10 +267,12 @@ function place(
 ) {
   const crowded = items.length > CLUSTER_THRESHOLD
   const shown = crowded ? items.slice(0, CLUSTER_THRESHOLD - 1) : items
+  // One thing stands in the middle; two stand side by side
+  const first = Math.min(items.length, 2) - 1
   const at = (k: number) => ({
-    x: centre.x + SPOTS[k][0],
+    x: centre.x + SPOTS[first + k][0],
     y: centre.y,
-    z: centre.z + SPOTS[k][1],
+    z: centre.z + SPOTS[first + k][1],
   })
   return {
     objects: shown.map((item, k) => ({
@@ -298,15 +300,15 @@ function roleOf(i: number, n: number): ZoneRole {
   return i === Math.floor((n - 1) / 2) ? 'middle' : null
 }
 
-/** Where objects stand on an islet, relative to its centre, front first. The back is left to the theme's props. */
-export const SPOTS: [number, number][] = (() => {
-  const spots: [number, number][] = []
-  // 0.75 apart, room for buildings about 0.7 wide, inside the islet's smallest edge
-  for (let x = -1.5; x <= 1.51; x += 0.75)
-    for (let z = -1.5; z <= 1.51; z += 0.75)
-      if (Math.hypot(x, z) <= 1.7 && z > -0.6) spots.push([x, z])
-  return spots.sort((a, b) => b[1] - a[1] || Math.abs(a[0]) - Math.abs(b[0]))
-})()
+/**
+ * Where objects stand on an islet, relative to its centre: a few big buildings, the first in the
+ * middle, then either side. Past CLUSTER_THRESHOLD the rest become a Cluster.
+ */
+export const SPOTS: [number, number][] = [
+  [0, 0.1],
+  [-0.72, 0.2],
+  [0.72, 0.2],
+]
 
 /**
  * Where Outcome features stand: around the islet's edge, outside the objects' spots, starting
