@@ -396,7 +396,7 @@ export function createTheme(palette: Palette) {
   }
 
   /**
-   * A lotus: three rings of slim petals round a golden heart, glowing like a lamp. `open` runs
+   * A lotus: three rings of soft, rounded petals round a golden heart, glowing like a lamp. `open` runs
    * from 0, a closed bud, to 1, fully open.
    */
   function lotus(
@@ -408,22 +408,25 @@ export function createTheme(palette: Palette) {
     open = 1,
   ): THREE.Object3D[] {
     const out: THREE.Object3D[] = []
-    for (const [count, tilt, long] of [
-      [10, 1.2, 1],
-      [8, 0.8, 0.95],
-      [6, 0.4, 0.85],
-    ]) {
+    // Each ring takes its own tone, so the petals read apart
+    const other = colour === 'flower' ? 'cream' : 'flower'
+    for (const [count, tilt, long, key] of [
+      [8, 1.15, 1, colour],
+      [7, 0.75, 0.95, other],
+      [5, 0.35, 0.85, colour],
+    ] as const) {
       const lean = tilt * (0.15 + 0.85 * open)
       for (let k = 0; k < count; k++) {
         const a = (k / count) * Math.PI * 2 + tilt
         const reach = Math.sin(lean) * 0.28 * size
         const petal = mesh(
-          new THREE.ConeGeometry(0.15 * size, 0.6 * size * long, 5).scale(
-            1,
-            1,
-            0.4,
+          // A soft, rounded petal: a flattened egg, widest below its middle
+          new THREE.SphereGeometry(1, 8, 6).scale(
+            0.17 * size,
+            0.34 * size * long,
+            0.07 * size,
           ),
-          mat(colour, true),
+          mat(key, true),
           [
             x + Math.sin(a) * reach,
             y + 0.3 * size * long * Math.cos(lean),
@@ -448,7 +451,10 @@ export function createTheme(palette: Palette) {
     return out
   }
 
-  /** A lily pad: a thin, smooth round leaf with one notch cut in and a few drops of dew. */
+  /**
+   * A lotus leaf: a thin leaf that dips to its middle and curls in slow waves at the edge, with
+   * a few drops of dew. Each one waves its own way.
+   */
   function pad(
     x: number,
     y: number,
@@ -456,33 +462,35 @@ export function createTheme(palette: Palette) {
     r: number,
     key: 'leaf' | 'lime' | 'moss' = 'moss',
   ): THREE.Object3D[] {
-    // Turn the notch a different way on each pad
     const turn = x * 7 + z * 13 + r * 5
-    const out: THREE.Object3D[] = [
-      mesh(
-        new THREE.CylinderGeometry(
-          r,
-          r * 0.94,
-          r * 0.07,
-          24,
-          1,
-          false,
-          turn,
-          Math.PI * 2 - 0.45,
-        ),
-        mat(key),
-        [x, y, z],
-      ),
-    ]
+    // How high the leaf's surface sits at a point, above its middle
+    const lift = (a: number, t: number) =>
+      r * (0.26 * t * t + 0.1 * Math.sin(3 * a + turn) * t * t)
+    const geo = new THREE.CylinderGeometry(r, r, r * 0.05, 28, 3)
+    const at = geo.attributes.position
+    for (let i = 0; i < at.count; i++) {
+      const [px, pz] = [at.getX(i), at.getZ(i)]
+      const a = Math.atan2(px, pz)
+      const t = Math.hypot(px, pz) / r
+      // A wavy outline, not a perfect circle
+      const wide = 1 + 0.08 * Math.sin(5 * a + turn * 2) * t
+      at.setXYZ(i, px * wide, at.getY(i) + lift(a, t), pz * wide)
+    }
+    geo.computeVertexNormals()
+    const out: THREE.Object3D[] = [mesh(geo, mat(key), [x, y, z])]
     for (const [a, d, size] of [
-      [turn + 1.6, 0.55, 0.07],
-      [turn + 2.0, 0.7, 0.045],
-      [turn + 4.2, 0.4, 0.055],
+      [turn + 1.6, 0.5, 0.07],
+      [turn + 2.1, 0.68, 0.045],
+      [turn + 4.2, 0.35, 0.055],
     ]) {
       const drop = mesh(
         new THREE.SphereGeometry(r * size, 6, 5).scale(1, 0.6, 1),
         mat('water', true),
-        [x + Math.sin(a) * r * d, y + r * 0.05, z + Math.cos(a) * r * d],
+        [
+          x + Math.sin(a) * r * d,
+          y + r * 0.04 + lift(a, d),
+          z + Math.cos(a) * r * d,
+        ],
       )
       drop.castShadow = false
       out.push(drop)
