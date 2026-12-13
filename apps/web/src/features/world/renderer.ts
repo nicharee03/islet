@@ -155,7 +155,9 @@ export function renderWorld(
   const controls = new OrbitControls(camera, renderer.domElement)
   Object.assign(controls, {
     enableDamping: !calm,
-    enableRotate: false,
+    // Drag turns the World all the way round; the tilt stays above the horizon so it never flips under.
+    minPolarAngle: 0.15,
+    maxPolarAngle: Math.PI * 0.42,
     screenSpacePanning: true,
     minZoom: 0.5,
     maxZoom: 5,
