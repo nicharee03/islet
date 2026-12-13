@@ -56,10 +56,11 @@ class OutcomeSerializer(serializers.ModelSerializer[Outcome]):
 
 class TrackerSerializer(serializers.ModelSerializer[Tracker]):
     milestones = serializers.SerializerMethodField()
-    # The World draws every Tracker's Stages and sums up Items by their Fields, so the list
-    # carries both.
+    # The World draws every Tracker's Stages, sums up Items by their Fields and turns closed
+    # Items into features by their Outcome, so the list carries all three.
     stages = StageSerializer(many=True, read_only=True)
     fields = FieldSerializer(many=True, read_only=True)  # type: ignore[assignment]
+    outcomes = OutcomeSerializer(many=True, read_only=True)
 
     class Meta:
         model = Tracker
@@ -72,6 +73,7 @@ class TrackerSerializer(serializers.ModelSerializer[Tracker]):
             "milestones",
             "stages",
             "fields",
+            "outcomes",
         ]
 
     def get_milestones(self, tracker: Tracker) -> int:

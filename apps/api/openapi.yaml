@@ -1749,12 +1749,18 @@ components:
           items:
             $ref: '#/components/schemas/Field'
           readOnly: true
+        outcomes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Outcome'
+          readOnly: true
       required:
       - created_at
       - fields
       - id
       - milestones
       - name
+      - outcomes
       - stages
       - template
     TrackerCreateRequest:
