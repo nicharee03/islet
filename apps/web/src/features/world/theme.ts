@@ -300,11 +300,7 @@ export function createTheme(palette: Palette) {
           tall / 2,
           z,
         ]),
-        mesh(new THREE.CylinderGeometry(0.45, 0.1, 0.08, 12), mat('leaf'), [
-          x + 0.35,
-          tall * 0.45,
-          z + 0.1,
-        ]),
+        ...pad(x + 0.35, tall * 0.45, z + 0.1, 0.5),
         ...lotus(x, tall, z, 1.7, rnd(103) < 0.6 ? 'flower' : 'cream'),
       )
     })
@@ -418,10 +414,12 @@ export function createTheme(palette: Palette) {
     colour: 'flower' | 'cream' = 'flower',
   ): THREE.Object3D[] {
     const out: THREE.Object3D[] = []
-    for (const [count, tilt, long] of [
-      [7, 1.05, 1],
-      [5, 0.45, 0.85],
-    ])
+    const inner = colour === 'flower' ? 'cream' : 'flower'
+    for (const [count, tilt, long, key] of [
+      [6, 1.4, 0.9, 'leaf'],
+      [7, 1.05, 1, colour],
+      [5, 0.45, 0.85, inner],
+    ] as const)
       for (let k = 0; k < count; k++) {
         const a = (k / count) * Math.PI * 2 + tilt
         const reach = Math.sin(tilt) * 0.28 * size
@@ -431,7 +429,7 @@ export function createTheme(palette: Palette) {
             1,
             0.35,
           ),
-          mat(colour, true),
+          mat(key, key !== 'leaf'),
           [
             x + Math.sin(a) * reach,
             y + 0.2 * size * long,
@@ -443,13 +441,74 @@ export function createTheme(palette: Palette) {
         petal.castShadow = false
         out.push(petal)
       }
+    // The seed pod in the heart, ringed by stamens
     out.push(
-      mesh(new THREE.SphereGeometry(0.1 * size, 8, 6), mat('gold', true), [
+      mesh(
+        new THREE.CylinderGeometry(0.13 * size, 0.07 * size, 0.16 * size, 8),
+        mat('gold', true),
+        [x, y + 0.14 * size, z],
+      ),
+    )
+    if (size >= 0.8)
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2
+        out.push(
+          mesh(
+            new THREE.SphereGeometry(0.035 * size, 5, 4),
+            mat('glow', true),
+            [
+              x + Math.sin(a) * 0.2 * size,
+              y + 0.2 * size,
+              z + Math.cos(a) * 0.2 * size,
+            ],
+          ),
+        )
+      }
+    return out
+  }
+
+  /** A lotus leaf: a shallow bowl with a raised rim, veins from the middle and a drop of dew. */
+  function pad(
+    x: number,
+    y: number,
+    z: number,
+    r: number,
+    key: 'leaf' | 'lime' = 'leaf',
+  ): THREE.Object3D[] {
+    const top = y + r * 0.1
+    const out: THREE.Object3D[] = [
+      mesh(new THREE.CylinderGeometry(r, r * 0.15, r * 0.2, 14), mat(key), [
         x,
-        y + 0.1 * size,
+        y,
         z,
       ]),
-    )
+      mesh(
+        new THREE.TorusGeometry(r * 0.96, r * 0.05, 5, 14).rotateX(Math.PI / 2),
+        mat(key === 'leaf' ? 'lime' : 'leaf'),
+        [x, top, z],
+      ),
+      mesh(
+        new THREE.CylinderGeometry(r * 0.12, r * 0.12, 0.03, 8),
+        mat('moss'),
+        [x, top + 0.01, z],
+      ),
+      mesh(new THREE.SphereGeometry(r * 0.09, 6, 5), mat('water', true), [
+        x + r * 0.45,
+        top + r * 0.06,
+        z + r * 0.3,
+      ]),
+    ]
+    for (let k = 0; k < 7; k++) {
+      const a = (k / 7) * Math.PI * 2 + 0.3
+      const vein = mesh(
+        new THREE.BoxGeometry(r * 0.04, 0.02, r * 0.8),
+        mat('moss'),
+        [x + Math.sin(a) * r * 0.5, top + 0.01, z + Math.cos(a) * r * 0.5],
+      )
+      vein.rotation.y = a
+      vein.castShadow = false
+      out.push(vein)
+    }
     return out
   }
 
@@ -463,21 +522,13 @@ export function createTheme(palette: Palette) {
           0.97,
           z,
         ]),
-        mesh(new THREE.CylinderGeometry(1.15, 0.2, 0.22, 14), mat('leaf'), [
-          x,
-          1.98,
-          z,
-        ]),
+        ...pad(x, 1.98, z, 1.15),
         mesh(new THREE.CylinderGeometry(0.05, 0.08, 1.2, 6), mat('moss'), [
           x + 0.75,
           0.6,
           z + 0.35,
         ]),
-        mesh(new THREE.CylinderGeometry(0.7, 0.12, 0.16, 12), mat('lime'), [
-          x + 0.75,
-          1.24,
-          z + 0.35,
-        ]),
+        ...pad(x + 0.75, 1.24, z + 0.35, 0.7, 'lime'),
         ...lotus(x, 2.08, z, 0.6),
       ]
     if (kind === 1)
@@ -570,32 +621,27 @@ export function createTheme(palette: Palette) {
           [1.6, 1.25, -1.6],
         ),
       ]
-    if (role === 'last')
-      // A water tower: where things end up
+    if (role === 'last') {
+      // A finish gate with a neon ring: where things end up
+      const ring = mesh(
+        new THREE.TorusGeometry(0.42, 0.07, 8, 20),
+        mat('flower', true),
+        [0.8, 1.05, -1.55],
+      )
       return [
-        ...[
-          [-0.3, -0.3],
-          [0.3, -0.3],
-          [-0.3, 0.3],
-          [0.3, 0.3],
-        ].map(([x, z]) =>
-          mesh(new THREE.BoxGeometry(0.06, 1.2, 0.06), mat('wood'), [
-            0.8 + x,
-            0.6,
-            -1.5 + z,
-          ]),
-        ),
         mesh(
-          new THREE.CylinderGeometry(0.5, 0.5, 0.8, 14),
-          mat('roof'),
-          [0.8, 1.6, -1.5],
+          new THREE.BoxGeometry(0.12, 0.6, 0.12),
+          mat('cream'),
+          [0.8, 0.3, -1.55],
         ),
+        ring,
         mesh(
-          new THREE.ConeGeometry(0.55, 0.3, 14),
-          mat('wood'),
-          [0.8, 2.15, -1.5],
+          new THREE.SphereGeometry(0.1, 8, 6),
+          mat('gold', true),
+          [0.8, 1.05, -1.55],
         ),
       ]
+    }
     return []
   }
 
@@ -871,6 +917,44 @@ export function createTheme(palette: Palette) {
         w * 0.14,
         w * 0.25,
       ]),
+      // A bud on the moss, a doorstep, a lantern on a post, and vines down the front
+      part(
+        new THREE.ConeGeometry(w * 0.07, w * 0.2, 5),
+        'flower',
+        [w * 0.08, top + w * 0.12, 0],
+        true,
+      ),
+      part(new THREE.CylinderGeometry(w * 0.22, w * 0.25, 0.03, 10), 'path', [
+        0,
+        0.015,
+        bounds.max.z + w * 0.16,
+      ]),
+      part(new THREE.CylinderGeometry(0.012, 0.012, top * 0.6, 5), 'rockDark', [
+        w * 0.55,
+        top * 0.3,
+        bounds.max.z,
+      ]),
+      part(
+        new THREE.SphereGeometry(w * 0.07, 8, 6),
+        'glow',
+        [w * 0.55, top * 0.62, bounds.max.z],
+        true,
+      ),
+      part(new THREE.BoxGeometry(0.025, top * 0.5, 0.025), 'moss', [
+        -w * 0.25,
+        top * 0.72,
+        bounds.max.z * 0.9,
+      ]),
+      part(new THREE.IcosahedronGeometry(w * 0.06, 0), 'lime', [
+        -w * 0.25,
+        top * 0.45,
+        bounds.max.z * 0.9,
+      ]),
+      part(new THREE.BoxGeometry(0.025, top * 0.3, 0.025), 'lime', [
+        w * 0.3,
+        top * 0.82,
+        bounds.max.z * 0.9,
+      ]),
     ]
   }
 
@@ -1058,12 +1142,121 @@ export function createTheme(palette: Palette) {
     return baked
   }
 
+  /**
+   * The Home building, standing in the middle of the Home Island: a rounded cream and teal house
+   * with neon signs, lit rooms, a roof tank, a solar panel and a dish, half taken back by plants.
+   */
+  function home(): THREE.Group {
+    const g = new THREE.Group()
+    const b = (
+      w: number,
+      h: number,
+      d: number,
+      key: keyof Palette,
+      at: [number, number, number],
+      glow = false,
+    ) => mesh(new THREE.BoxGeometry(w, h, d), mat(key, glow), at)
+    const turned = (o: THREE.Mesh, x: number, y: number, z: number) => {
+      o.rotation.set(x, y, z)
+      return o
+    }
+    g.add(
+      // Ground floor, the teal wing and the upper room with its rounded roof
+      b(1.5, 0.8, 1.1, 'cream', [-0.2, 0.4, 0]),
+      b(0.7, 1.5, 1.0, 'water', [0.85, 0.75, 0]),
+      b(1.0, 0.6, 0.9, 'cream', [-0.3, 1.1, -0.05]),
+      turned(
+        mesh(
+          new THREE.CylinderGeometry(0.45, 0.45, 1.0, 12, 1, false, 0, Math.PI),
+          mat('cream'),
+          [-0.3, 1.4, -0.05],
+        ),
+        0,
+        0,
+        Math.PI / 2,
+      ),
+      // Lit rooms, a door and a pink awning
+      b(0.5, 0.36, 0.04, 'glow', [-0.5, 0.45, 0.56], true),
+      b(0.6, 0.3, 0.04, 'glow', [-0.3, 1.12, 0.41], true),
+      b(0.26, 0.5, 0.04, 'wood', [0.15, 0.25, 0.56]),
+      turned(b(0.7, 0.04, 0.45, 'flower', [-0.55, 0.78, 0.72]), 0.35, 0, 0),
+      // Neon: a ring window on the teal wing, bars over the door, steps up to it
+      mesh(
+        new THREE.TorusGeometry(0.2, 0.045, 8, 20),
+        mat('flower', true),
+        [0.85, 1.0, 0.52],
+      ),
+      mesh(
+        new THREE.CylinderGeometry(0.15, 0.15, 0.03, 16).rotateX(Math.PI / 2),
+        mat('glow', true),
+        [0.85, 1.0, 0.51],
+      ),
+      b(0.4, 0.06, 0.04, 'flower', [0.15, 0.62, 0.57], true),
+      b(0.4, 0.07, 0.3, 'flower', [0.15, 0.04, 0.85], true),
+      b(0.4, 0.07, 0.3, 'flower', [0.15, 0.1, 0.72], true),
+      // Roof: tank on legs, tilted solar panel, mast and dish
+      mesh(
+        new THREE.CylinderGeometry(0.22, 0.22, 0.34, 12),
+        mat('roof'),
+        [0.85, 1.92, -0.15],
+      ),
+      mesh(
+        new THREE.ConeGeometry(0.24, 0.12, 12),
+        mat('wood'),
+        [0.85, 2.15, -0.15],
+      ),
+      b(0.3, 0.25, 0.3, 'rockDark', [0.85, 1.62, -0.15]),
+      turned(b(0.5, 0.04, 0.36, 'rockDark', [0.15, 0.86, 0.2]), 0.5, 0, 0),
+      b(0.04, 0.7, 0.04, 'rockDark', [-0.7, 2.0, -0.2]),
+      mesh(
+        new THREE.SphereGeometry(0.06, 8, 6),
+        mat('flower', true),
+        [-0.7, 2.38, -0.2],
+      ),
+      turned(
+        mesh(
+          new THREE.SphereGeometry(0.24, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2),
+          mat('cream'),
+          [0.9, 1.6, 0.3],
+        ),
+        2.2,
+        0,
+        -0.4,
+      ),
+      // Taken back by plants: moss on the roofs, vines down the front, a lotus by the door
+      mesh(
+        new THREE.IcosahedronGeometry(0.3, 0).scale(1, 0.4, 1),
+        mat('moss'),
+        [-0.75, 0.86, 0.3],
+      ),
+      mesh(
+        new THREE.IcosahedronGeometry(0.26, 0).scale(1, 0.45, 1),
+        mat('lime'),
+        [-0.05, 1.86, -0.1],
+      ),
+      mesh(
+        new THREE.IcosahedronGeometry(0.22, 0),
+        mat('leaf'),
+        [1.25, 0.18, 0.4],
+      ),
+      b(0.06, 0.6, 0.05, 'moss', [0.62, 1.2, 0.52]),
+      b(0.06, 0.4, 0.05, 'lime', [1.08, 1.3, 0.52]),
+      b(0.06, 0.45, 0.05, 'moss', [-0.85, 0.58, 0.57]),
+      ...lotus(-0.75, 0.02, 0.85, 0.5),
+    )
+    g.position.set(0, 0, 0.1)
+    const baked = bake(g)
+    baked.scale.setScalar(1.1)
+    return baked
+  }
+
   const dispose = () => mats.forEach((m) => m.dispose())
 
   return {
     islet,
     clouds,
     koi,
+    home,
     growth,
     stone,
     buildings,
