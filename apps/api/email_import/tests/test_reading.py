@@ -4,7 +4,7 @@ import base64
 import json
 import urllib.request
 from collections.abc import Iterator
-from datetime import datetime
+from datetime import UTC, date, datetime
 from types import SimpleNamespace
 from typing import Any
 
@@ -231,3 +231,53 @@ def test_claude_reads_moves_and_closes_of_open_items(
         )
     schema = reply["request"]["output_config"]["format"]["schema"]["properties"]
     assert schema["stage"]["anyOf"][0]["enum"] == ["Interview"]
+
+
+@pytest.mark.parametrize(
+    ("due_date", "due_time", "zone", "expected"),
+    [
+        # A plain date stays a date.
+        ("2026-12-15", None, None, (None, date(2026, 12, 15))),
+        # A time is read in the user's zone (Bangkok, UTC+7)...
+        ("2026-12-15", "15:00", None, (datetime(2026, 12, 15, 8, 0, tzinfo=UTC), None)),
+        # ...unless the email names another zone.
+        ("2026-12-15", "15:00", "Europe/London", (datetime(2026, 12, 15, 15, 0, tzinfo=UTC), None)),
+        # London in summer is UTC+1, across the daylight saving change.
+        ("2027-04-01", "09:30", "Europe/London", (datetime(2027, 4, 1, 8, 30, tzinfo=UTC), None)),
+        # A zone Islet doesn't know falls back to the user's.
+        ("2026-12-15", "15:00", "Mars/Olympus", (datetime(2026, 12, 15, 8, 0, tzinfo=UTC), None)),
+        # No clear date: no Task.
+        (None, "15:00", None, None),
+        ("next week", None, None, None),
+        ("2026-12-15", "3ish", None, None),
+    ],
+)
+def test_task_due_is_read_in_the_right_time_zone(
+    due_date: str | None, due_time: str | None, zone: str | None, expected: Any
+) -> None:
+    assert claude.task_due(due_date, due_time, zone, "Asia/Bangkok") == expected
+
+
+@pytest.mark.django_db
+def test_claude_reads_a_task_in_the_users_time_zone(ada: User, reply: dict[str, Any]) -> None:
+    context = claude.Context([], [{"number": 1}], [101], time_zone="Asia/Bangkok")
+    reply["data"] = {
+        "kind": "task",
+        "item": 1,
+        "title": "Interview",
+        "due_date": "2026-12-15",
+        "due_time": "15:00",
+        "time_zone": None,
+        "stage": None,
+        "outcome": None,
+        "values": {},
+    }
+    email = google.Email("m1", "Hi", "x@example.com", datetime.now(), "s", "b")
+
+    reading = claude.read(email, context)
+
+    assert reading == claude.Reading(
+        kind="task", title="Interview", item_id=101, due_at=datetime(2026, 12, 15, 8, tzinfo=UTC)
+    )
+    reply["data"] |= {"due_date": None}
+    assert claude.read(email, context) is None

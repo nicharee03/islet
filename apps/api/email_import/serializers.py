@@ -60,13 +60,15 @@ class SuggestionSerializer(serializers.ModelSerializer[Suggestion]):
             "stage_name",
             "outcome",
             "outcome_label",
+            "due_at",
+            "due_date",
             "needs_item",
             "no_longer_applies",
         ]
         read_only_fields = fields
 
     def get_needs_item(self, suggestion: Suggestion) -> bool:
-        """A move or close Claude wasn't sure about: the user picks the Item on accept."""
+        """A move, close or Task Claude wasn't sure about: the user picks the Item on accept."""
         return suggestion.kind != SuggestionKind.NEW_ITEM and not suggestion.matched
 
     def get_no_longer_applies(self, suggestion: Suggestion) -> str | None:

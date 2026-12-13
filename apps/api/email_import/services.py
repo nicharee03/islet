@@ -24,7 +24,7 @@ from email_import.models import (
     TrackerEmailImport,
 )
 from tracking import services as tracking
-from tracking.models import Field, Item, Note, Tracker
+from tracking.models import Field, Item, Note, Task, Tracker
 
 
 def _fernet() -> Fernet:
@@ -186,6 +186,7 @@ def check_email(tracker: Tracker) -> ImportResult:
         outcome_signals=[
             (s.signal, outcomes[s.outcome]) for s in hints.outcome_signals if s.outcome in outcomes
         ],
+        time_zone=tracker.user.time_zone,
     )
 
     def read(gmail_id: str) -> tuple[google.Email, claude.Reading | None]:
@@ -228,6 +229,8 @@ def check_email(tracker: Tracker) -> ImportResult:
                             matched=reading.item_id is not None,
                             stage_id=reading.stage_id,
                             outcome_id=reading.outcome_id,
+                            due_at=reading.due_at,
+                            due_date=reading.due_date,
                         )
                         suggested += 1
             except IntegrityError:
@@ -268,7 +271,7 @@ def gmail_link(account: str, gmail_id: str) -> str:
 
 
 def stale_reason(suggestion: Suggestion, item: Item | None = None) -> str | None:
-    """Why a move or close no longer applies to its Item, or None if it still does.
+    """Why a move, close or Task no longer applies to its Item, or None if it still does.
 
     `item` is the one the user picked, when Claude wasn't sure.
     """
@@ -288,7 +291,7 @@ def stale_reason(suggestion: Suggestion, item: Item | None = None) -> str | None
             return "Its Stage was deleted."
         if item.stage.position >= stage.position:
             return f"Its Item has already reached {stage.name}."
-    elif suggestion.outcome is None:
+    elif suggestion.kind == SuggestionKind.CLOSE and suggestion.outcome is None:
         return "Its Outcome was deleted."
     return None
 
@@ -332,6 +335,13 @@ def accept(
             raise ValidationError({"detail": [f"This Suggestion no longer applies. {reason}"]})
         if suggestion.kind == SuggestionKind.MOVE and suggestion.stage:
             item = tracking.move_item(item, suggestion.stage, at=suggestion.email_date)
+        elif suggestion.kind == SuggestionKind.TASK:
+            Task.objects.create(
+                item=item,
+                title=suggestion.title,
+                due_at=suggestion.due_at,
+                due_date=suggestion.due_date,
+            )
         elif suggestion.outcome:
             item = tracking.close_item(item, suggestion.outcome)
     received = timezone.localtime(suggestion.email_date).strftime("%d %b %Y")
