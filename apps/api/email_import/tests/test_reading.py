@@ -70,7 +70,7 @@ def reply(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, Any]]:
             content=[SimpleNamespace(type="text", text=json.dumps(state["data"]))],
         )
 
-    client = SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(create=create)))
+    client = SimpleNamespace(messages=SimpleNamespace(create=create))
     monkeypatch.setattr(anthropic, "Anthropic", lambda api_key: client)
     with override_settings(ANTHROPIC_API_KEY="test-key"):
         yield state
@@ -90,6 +90,8 @@ def test_claude_reads_a_new_item_keyed_by_field_id(ada: User, reply: dict[str, A
     reading = claude.read(email, fields, [])
 
     assert reading == claude.Reading(title="Acme - SRE", values={str(company.pk): "Acme"})
+    assert reply["request"]["model"] == "claude-haiku-5-5"
+    assert "fallbacks" not in reply["request"]  # Haiku has no server-side refusal fallback
     schema = reply["request"]["output_config"]["format"]["schema"]
     assert schema["properties"]["values"]["properties"][f"field_{mode.pk}"]["anyOf"][0] == {
         "type": "string",
@@ -129,7 +131,7 @@ def test_a_reply_without_text_is_an_error_to_retry(
     def create(**kwargs: Any) -> Any:
         return SimpleNamespace(stop_reason="end_turn", content=[SimpleNamespace(type="thinking")])
 
-    client = SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(create=create)))
+    client = SimpleNamespace(messages=SimpleNamespace(create=create))
     monkeypatch.setattr(anthropic, "Anthropic", lambda api_key: client)
     email = google.Email("m1", "Hi", "x@example.com", datetime.now(), "s", "b")
 
@@ -179,7 +181,7 @@ def test_account_and_service_errors_are_not_blamed_on_the_email(
     def create(**kwargs: Any) -> Any:
         raise error
 
-    client = SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(create=create)))
+    client = SimpleNamespace(messages=SimpleNamespace(create=create))
     monkeypatch.setattr(anthropic, "Anthropic", lambda api_key: client)
     email = google.Email("m1", "Hi", "x@example.com", datetime.now(), "s", "b")
 

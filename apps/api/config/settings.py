@@ -122,7 +122,7 @@ GOOGLE_REDIRECT_URI = os.environ.get(
 )
 # Email import reads matching emails with Claude; it's off until a key is set.
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
-EMAIL_IMPORT_MODEL = os.environ.get("EMAIL_IMPORT_MODEL", "claude-opus-5-5")
+EMAIL_IMPORT_MODEL = os.environ.get("EMAIL_IMPORT_MODEL", "claude-haiku-5-5")
 
 LANGUAGE_CODE = "en-gb"
 TIME_ZONE = "UTC"
