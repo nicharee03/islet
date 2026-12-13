@@ -199,7 +199,7 @@ describe('describeWorld', () => {
     expect(applied.objects[0].title).toBe('Item 3')
     for (const zone of island.zones)
       for (const o of zone.objects)
-        expect(Math.hypot(o.x - zone.x, o.z - zone.z)).toBeLessThanOrEqual(2.2)
+        expect(Math.hypot(o.x - zone.x, o.z - zone.z)).toBeLessThanOrEqual(1.7)
     expect(wishlist.objects[0]).not.toEqual(
       expect.objectContaining({
         x: wishlist.objects[1].x,
@@ -210,7 +210,7 @@ describe('describeWorld', () => {
 
   it('gives every object its own spot until the islet is full', () => {
     expect(new Set(SPOTS.map(String)).size).toBe(SPOTS.length)
-    expect(SPOTS.length).toBeGreaterThanOrEqual(25)
+    expect(SPOTS.length).toBeGreaterThanOrEqual(CLUSTER_THRESHOLD)
   })
 
   it('shows every Item in a Zone at the threshold, and gathers the rest into a Cluster above it', () => {
@@ -308,7 +308,7 @@ describe('describeWorld', () => {
     expect(top.details).toEqual([])
     expect(beyond.details).toHaveLength(6)
     const near = (d: { x: number; z: number }) =>
-      beyond.zones.findIndex((z) => Math.hypot(d.x - z.x, d.z - z.z) < 2.2)
+      beyond.zones.findIndex((z) => Math.hypot(d.x - z.x, d.z - z.z) < 1.7)
     expect(new Set(beyond.details.map(near))).toEqual(new Set([0, 1, 2, 3]))
   })
 })

@@ -17,9 +17,17 @@ const TOKENS = {
   gold: '--world-gold',
   flower: '--world-flower',
   cloud: '--world-cloud',
+  tech: '--world-tech',
 } as const
 type Palette = Record<keyof typeof TOKENS, THREE.Color>
 export type Part = { geometry: THREE.BufferGeometry; material: THREE.Material }
+/** How an Island's buildings look: grown from nature, or built from bright tech. */
+export type BuildingStyle = 'nature' | 'tech'
+
+/** Each Island keeps one building style, picked from its Tracker so it never changes. */
+export function buildingStyle(trackerId: number): BuildingStyle {
+  return trackerId % 2 ? 'nature' : 'tech'
+}
 
 export function readPalette(el: Element = document.documentElement): Palette {
   const css = getComputedStyle(el)
@@ -179,12 +187,14 @@ export function createTheme(palette: Palette) {
         ]),
       )
     }
-    // Bushes along the back, flowers in the grass
-    for (let i = 0; i < 4; i++) {
-      const a = Math.PI + (i - 1.5) * 0.7 + (rnd(40 + i) - 0.5) * 0.3
+    // Land features above shrink with the land; what stands on it is drawn larger, below.
+    const decor: THREE.Object3D[] = []
+    // Two bushes along the back, a few flowers in the grass
+    for (let i = 0; i < 2; i++) {
+      const a = Math.PI + (i - 0.5) * 1.6 + (rnd(40 + i) - 0.5) * 0.3
       const d = 2.15 + 0.25 * rnd(44 + i)
       const size = 0.28 + 0.18 * rnd(48 + i)
-      g.add(
+      decor.push(
         mesh(
           new THREE.IcosahedronGeometry(size, 0),
           mat(i % 2 ? 'grassDark' : 'grass'),
@@ -192,10 +202,10 @@ export function createTheme(palette: Palette) {
         ),
       )
     }
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 5; i++) {
       const a = rnd(60 + i) * Math.PI * 2
       const d = 1.6 + 0.8 * rnd(70 + i)
-      g.add(
+      decor.push(
         mesh(
           new THREE.SphereGeometry(0.075, 6, 4),
           mat(i % 3 ? 'cream' : 'flower'),
@@ -237,8 +247,220 @@ export function createTheme(palette: Palette) {
         ]),
       )
     }
-    g.add(...tree(-1.5, -1.2), ...props(role), ...growth(tier))
+    decor.push(
+      ...whimsy(rnd),
+      ...tree(-1.5, -1.2),
+      ...props(role),
+      ...growth(tier),
+    )
+    // Smaller land, larger things on it, so each islet reads as a few big, different pieces
+    base.scale.x *= LAND
+    base.scale.z *= LAND
+    for (const o of g.children)
+      if (o !== base)
+        o.position.set(o.position.x * LAND, o.position.y, o.position.z * LAND)
+    for (const o of decor) {
+      o.position.set(
+        o.position.x * LAND,
+        o.position.y * DECOR,
+        o.position.z * LAND,
+      )
+      o.scale.multiplyScalar(DECOR)
+    }
+    g.add(...decor)
     return bake(g)
+  }
+
+  const rodGeo = (h: number) => new THREE.CylinderGeometry(0.012, 0.012, h, 4)
+  const hemisphere = (r: number) =>
+    new THREE.SphereGeometry(r, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2)
+
+  /**
+   * Three different extras per islet, picked from a pool, so no islet repeats one thing:
+   * a giant flower, mushrooms, a bunny, a bird, butterflies, crystals or a snail.
+   */
+  function whimsy(rnd: (slot: number) => number): THREE.Object3D[] {
+    const out: THREE.Object3D[] = []
+    const around = (slot: number, spread: number, d: number) => {
+      const a = Math.PI + (rnd(slot) - 0.5) * spread
+      return [Math.sin(a) * d, Math.cos(a) * d] as const
+    }
+    const pool: (() => void)[] = []
+    pool.push(() => {
+      // A giant flower standing at the back
+      const [x, z] = around(101, 2, 1.95)
+      const tall = 1.3 + 0.9 * rnd(102)
+      const petal = rnd(103) < 0.5 ? 'flower' : 'gold'
+      out.push(
+        mesh(
+          new THREE.CylinderGeometry(0.04, 0.06, tall, 6),
+          mat('grassDark'),
+          [x, tall / 2, z],
+        ),
+        mesh(
+          new THREE.SphereGeometry(0.22, 8, 6).scale(1.4, 0.25, 0.7),
+          mat('grass'),
+          [x + 0.2, tall * 0.4, z],
+        ),
+      )
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2
+        out.push(
+          mesh(
+            new THREE.SphereGeometry(0.2, 8, 6).scale(1.2, 0.3, 0.75),
+            mat(petal),
+            [x + Math.cos(a) * 0.24, tall, z + Math.sin(a) * 0.24],
+          ),
+        )
+        out[out.length - 1].rotation.y = -a
+      }
+      out.push(
+        mesh(
+          new THREE.SphereGeometry(0.12, 8, 6),
+          mat(petal === 'gold' ? 'roof' : 'gold'),
+          [x, tall + 0.04, z],
+        ),
+      )
+    })
+    pool.push(() => {
+      // Spotted mushrooms around the edge
+      for (let i = 0; i < 1 + Math.floor(rnd(110) * 2); i++) {
+        const [x, z] = around(111 + i, 4, 2.2 + 0.2 * rnd(115 + i))
+        const size = 0.12 + 0.1 * rnd(118 + i)
+        out.push(
+          mesh(
+            new THREE.CylinderGeometry(size * 0.35, size * 0.45, size * 1.4, 6),
+            mat('cream'),
+            [x, size * 0.7, z],
+          ),
+          mesh(hemisphere(size), mat('flower'), [x, size * 1.3, z]),
+          mesh(new THREE.SphereGeometry(size * 0.18, 5, 4), mat('cream'), [
+            x + size * 0.4,
+            size * 1.55,
+            z,
+          ]),
+          mesh(new THREE.SphereGeometry(size * 0.15, 5, 4), mat('cream'), [
+            x - size * 0.3,
+            size * 1.62,
+            z + size * 0.3,
+          ]),
+        )
+      }
+    })
+    pool.push(() => {
+      // A bunny sitting near the back
+      const [x, z] = around(121, 3, 1.75)
+      out.push(
+        mesh(
+          new THREE.SphereGeometry(0.16, 10, 8).scale(1, 0.85, 1.2),
+          mat('cream'),
+          [x, 0.14, z],
+        ),
+        mesh(new THREE.SphereGeometry(0.11, 10, 8), mat('cream'), [
+          x,
+          0.3,
+          z + 0.13,
+        ]),
+        mesh(new THREE.BoxGeometry(0.04, 0.2, 0.03), mat('cream'), [
+          x - 0.05,
+          0.47,
+          z + 0.1,
+        ]),
+        mesh(new THREE.BoxGeometry(0.04, 0.2, 0.03), mat('cream'), [
+          x + 0.05,
+          0.47,
+          z + 0.1,
+        ]),
+        mesh(new THREE.SphereGeometry(0.025, 5, 4), mat('flower'), [
+          x,
+          0.3,
+          z + 0.24,
+        ]),
+        mesh(new THREE.SphereGeometry(0.05, 6, 4), mat('cream'), [
+          x,
+          0.16,
+          z - 0.2,
+        ]),
+      )
+    })
+    pool.push(() =>
+      // A little bird on the tree
+      out.push(
+        mesh(
+          new THREE.SphereGeometry(0.1, 8, 6).scale(1, 0.9, 1.2),
+          mat('gold'),
+          [-1.35, 2.32, -1.0],
+        ),
+        mesh(
+          new THREE.ConeGeometry(0.03, 0.08, 5).rotateX(Math.PI / 2),
+          mat('roof'),
+          [-1.35, 2.34, -0.86],
+        ),
+      ),
+    )
+    pool.push(() => {
+      // Butterflies drifting above the grass
+      for (let i = 0; i < 2; i++) {
+        const a = rnd(141 + i) * Math.PI * 2
+        const d = 0.8 + 1.4 * rnd(144 + i)
+        const [x, y, z] = [
+          Math.sin(a) * d,
+          0.8 + 0.7 * rnd(147 + i),
+          Math.cos(a) * d,
+        ]
+        const colour = i % 2 ? 'flower' : 'gold'
+        for (const side of [-1, 1]) {
+          const wing = mesh(
+            new THREE.BoxGeometry(0.12, 0.01, 0.1),
+            mat(colour),
+            [x + side * 0.06, y, z],
+          )
+          wing.rotation.z = side * 0.6
+          out.push(wing)
+        }
+      }
+    })
+    pool.push(() => {
+      // Glowing crystals growing from the grass
+      const [x, z] = around(150, 3, 1.85)
+      out.push(
+        mesh(
+          new THREE.OctahedronGeometry(0.16, 0).scale(1, 1.8, 1),
+          mat('water', true),
+          [x, 0.26, z],
+        ),
+        mesh(
+          new THREE.OctahedronGeometry(0.1, 0).scale(1, 1.6, 1),
+          mat('water', true),
+          [x + 0.18, 0.15, z + 0.08],
+        ),
+      )
+    })
+    pool.push(() => {
+      // A snail on its slow way round
+      const [x, z] = around(160, 4, 1.8)
+      out.push(
+        mesh(new THREE.BoxGeometry(0.26, 0.05, 0.08), mat('cream'), [
+          x,
+          0.03,
+          z,
+        ]),
+        mesh(new THREE.TorusGeometry(0.08, 0.045, 6, 12), mat('roof'), [
+          x - 0.03,
+          0.13,
+          z,
+        ]),
+        mesh(rodGeo(0.1), mat('cream'), [x + 0.11, 0.1, z - 0.02]),
+        mesh(rodGeo(0.1), mat('cream'), [x + 0.11, 0.1, z + 0.02]),
+      )
+    })
+    // Shuffle by seed, then take three
+    pool
+      .map((add, i) => ({ add, key: rnd(200 + i) }))
+      .sort((a, b) => a.key - b.key)
+      .slice(0, 3)
+      .forEach(({ add }) => add())
+    return out
   }
 
   function tree(x: number, z: number) {
@@ -344,29 +566,234 @@ export function createTheme(palette: Palette) {
   const roof = (r: number, h: number) =>
     new THREE.ConeGeometry(r, h, 4).rotateY(Math.PI / 4)
 
-  /** Item objects by Item tier, from a tent to a tower. */
-  const tiers: Part[][] = [
-    [part(roof(0.28, 0.55), 'cream', [0, 0.275, 0])],
-    [
-      part(box(0.5, 0.4, 0.5), 'cream', [0, 0.2, 0]),
-      part(roof(0.42, 0.32), 'roof', [0, 0.56, 0]),
+  const ball = (r: number, sy = 1) =>
+    new THREE.SphereGeometry(r, 12, 10).scale(1, sy, 1)
+  const disc = (r: number) =>
+    new THREE.CylinderGeometry(r, r, 0.02, 14).rotateX(Math.PI / 2)
+  const ring = (r: number, t: number) => new THREE.TorusGeometry(r, t, 6, 18)
+  const rod = (h: number) => new THREE.CylinderGeometry(0.015, 0.015, h, 5)
+  const dome = (r: number) => hemisphere(r)
+
+  /**
+   * Item objects by building style and Item tier, smallest first. Each fits its spot (see SPOTS).
+   * Nature grows from a mushroom to a tower of seed pods; tech from a capsule to a domed tower.
+   */
+  const first: Record<BuildingStyle, Part[][]> = {
+    nature: [
+      [
+        part(
+          new THREE.CylinderGeometry(0.07, 0.09, 0.25, 8),
+          'cream',
+          [0, 0.125, 0],
+        ),
+        part(dome(0.22), 'flower', [0, 0.24, 0]),
+        part(ball(0.035), 'cream', [0.1, 0.4, 0.06]),
+        part(ball(0.03), 'cream', [-0.08, 0.38, 0.1]),
+      ],
+      [
+        part(
+          new THREE.CylinderGeometry(0.17, 0.2, 0.42, 10),
+          'cream',
+          [0, 0.21, 0],
+        ),
+        part(box(0.1, 0.16, 0.02), 'wood', [0, 0.08, 0.19]),
+        part(disc(0.05), 'glow', [0.09, 0.27, 0.17], true),
+        part(dome(0.3).scale(1, 0.75, 1), 'flower', [0, 0.4, 0]),
+        part(ball(0.045), 'cream', [0.14, 0.56, 0.1]),
+        part(ball(0.04), 'cream', [-0.12, 0.55, 0.14]),
+      ],
+      [
+        part(ball(0.26, 1.35), 'grass', [0, 0.35, 0]),
+        part(new THREE.ConeGeometry(0.32, 0.24, 7), 'grassDark', [0, 0.76, 0]),
+        part(disc(0.07), 'glow', [0, 0.45, 0.25], true),
+        part(box(0.1, 0.17, 0.02), 'wood', [0, 0.09, 0.24]),
+        part(ball(0.05), 'flower', [0, 0.92, 0]),
+      ],
+      [
+        part(ball(0.27, 1.2), 'grass', [0, 0.32, 0]),
+        part(new THREE.ConeGeometry(0.31, 0.16, 7), 'grassDark', [0, 0.64, 0]),
+        part(ball(0.2, 1.2), 'grass', [0, 0.86, 0]),
+        part(new THREE.ConeGeometry(0.25, 0.2, 7), 'grassDark', [0, 1.12, 0]),
+        part(disc(0.06), 'glow', [0, 0.36, 0.27], true),
+        part(disc(0.05), 'glow', [0.05, 0.88, 0.2], true),
+        part(box(0.1, 0.17, 0.02), 'wood', [0, 0.09, 0.26]),
+        part(ball(0.07), 'gold', [0, 1.27, 0]),
+      ],
     ],
-    [
-      part(box(0.6, 0.8, 0.55), 'cream', [0, 0.4, 0]),
-      part(box(0.68, 0.08, 0.62), 'rockDark', [0, 0.84, 0]),
-      part(box(0.2, 0.25, 0.02), 'glow', [0, 0.45, 0.28], true),
+    tech: [
+      [
+        part(ball(0.2), 'cream', [0, 0.22, 0]),
+        part(disc(0.08), 'water', [0, 0.24, 0.19], true),
+        part(rod(0.3), 'rockDark', [0.08, 0.5, 0]),
+      ],
+      [
+        part(
+          new THREE.CylinderGeometry(0.28, 0.28, 0.12, 14),
+          'tech',
+          [0, 0.06, 0],
+        ),
+        part(dome(0.26), 'cream', [0, 0.12, 0]),
+        part(ring(0.26, 0.03).rotateX(Math.PI / 2), 'tech', [0, 0.14, 0]),
+        part(disc(0.07), 'water', [0, 0.26, 0.22], true),
+        part(rod(0.35), 'rockDark', [-0.1, 0.5, 0]),
+        part(ball(0.035), 'glow', [-0.1, 0.68, 0], true),
+      ],
+      [
+        part(box(0.5, 0.14, 0.45), 'tech', [0, 0.07, 0]),
+        part(ball(0.27), 'cream', [0, 0.42, 0]),
+        part(ring(0.14, 0.035), 'tech', [0, 0.42, 0.25]),
+        part(disc(0.13), 'water', [0, 0.42, 0.25], true),
+        part(
+          new THREE.CylinderGeometry(0.08, 0.08, 0.06, 10),
+          'tech',
+          [0, 0.71, 0],
+        ),
+        part(
+          new THREE.ConeGeometry(0.1, 0.06, 10).rotateX(Math.PI),
+          'cream',
+          [0.18, 0.66, -0.08],
+        ),
+      ],
+      [
+        part(
+          new THREE.CylinderGeometry(0.22, 0.25, 0.9, 14),
+          'cream',
+          [0, 0.45, 0],
+        ),
+        part(ring(0.235, 0.03).rotateX(Math.PI / 2), 'tech', [0, 0.3, 0]),
+        part(ring(0.225, 0.03).rotateX(Math.PI / 2), 'tech', [0, 0.66, 0]),
+        part(dome(0.21), 'water', [0, 0.9, 0], true),
+        part(box(0.08, 0.32, 0.02), 'glow', [0, 0.48, 0.23], true),
+        part(rod(0.5), 'rockDark', [0, 1.3, 0]),
+        part(ball(0.04), 'glow', [0, 1.56, 0], true),
+        part(box(0.3, 0.02, 0.18).rotateX(-0.5), 'water', [0.25, 0.75, -0.1]),
+      ],
     ],
-    [
-      part(box(0.6, 1.5, 0.6), 'cream', [0, 0.75, 0]),
-      part(box(0.7, 0.1, 0.7), 'rockDark', [0, 1.55, 0]),
-      part(box(0.18, 0.9, 0.02), 'glow', [0, 0.9, 0.31], true),
-      part(
-        new THREE.CylinderGeometry(0.02, 0.02, 0.5, 6),
-        'wood',
-        [0.2, 1.85, -0.2],
-      ),
+  }
+
+  /** A second design for every tier, so Items on one islet don't all look alike. */
+  const second: Record<BuildingStyle, Part[][]> = {
+    nature: [
+      // A sprout pod
+      [
+        part(ball(0.17, 1.1), 'grass', [0, 0.18, 0]),
+        part(
+          new THREE.SphereGeometry(0.12, 8, 6).scale(1.3, 0.25, 0.6),
+          'grassDark',
+          [0.08, 0.4, 0],
+        ),
+        part(disc(0.045), 'glow', [0, 0.2, 0.16], true),
+      ],
+      // A tree-stump house with a mossy top
+      [
+        part(
+          new THREE.CylinderGeometry(0.22, 0.25, 0.42, 10),
+          'wood',
+          [0, 0.21, 0],
+        ),
+        part(
+          new THREE.CylinderGeometry(0.24, 0.23, 0.08, 10),
+          'grassDark',
+          [0, 0.46, 0],
+        ),
+        part(box(0.1, 0.17, 0.02), 'cream', [0, 0.09, 0.24]),
+        part(disc(0.05), 'glow', [0.11, 0.3, 0.21], true),
+        part(ball(0.06), 'flower', [-0.1, 0.53, 0.05]),
+      ],
+      // An acorn house
+      [
+        part(ball(0.25, 1.15), 'wood', [0, 0.3, 0]),
+        part(dome(0.29).scale(1, 0.6, 1), 'roof', [0, 0.48, 0]),
+        part(
+          new THREE.CylinderGeometry(0.03, 0.03, 0.14, 5),
+          'wood',
+          [0, 0.7, 0],
+        ),
+        part(disc(0.07), 'glow', [0, 0.3, 0.25], true),
+        part(box(0.1, 0.16, 0.02), 'cream', [0, 0.08, 0.24]),
+      ],
+      // A tall mushroom tower
+      [
+        part(
+          new THREE.CylinderGeometry(0.13, 0.18, 1.0, 10),
+          'cream',
+          [0, 0.5, 0],
+        ),
+        part(dome(0.3).scale(1, 0.6, 1), 'flower', [0, 0.55, 0]),
+        part(dome(0.24).scale(1, 0.7, 1), 'flower', [0, 1.0, 0]),
+        part(disc(0.05), 'glow', [0, 0.3, 0.17], true),
+        part(disc(0.045), 'glow', [0, 0.82, 0.14], true),
+        part(ball(0.05), 'cream', [0.12, 1.14, 0.08]),
+        part(ball(0.05), 'cream', [-0.15, 0.7, 0.14]),
+      ],
     ],
-  ]
+    tech: [
+      // A little cube bot
+      [
+        part(box(0.3, 0.3, 0.3), 'cream', [0, 0.15, 0]),
+        part(box(0.2, 0.08, 0.02), 'water', [0, 0.2, 0.16], true),
+        part(rod(0.25), 'rockDark', [0, 0.42, 0]),
+        part(ball(0.03), 'tech', [0, 0.55, 0]),
+      ],
+      // A capsule on legs
+      [
+        part(ball(0.22).scale(1.4, 0.9, 1), 'cream', [0, 0.36, 0]),
+        part(ring(0.2, 0.025).rotateY(Math.PI / 2), 'tech', [0, 0.36, 0]),
+        part(disc(0.07), 'water', [0.12, 0.4, 0.19], true),
+        part(rod(0.24).scale(2, 1, 2), 'rockDark', [-0.18, 0.12, 0]),
+        part(rod(0.24).scale(2, 1, 2), 'rockDark', [0.18, 0.12, 0]),
+      ],
+      // Twin domes joined by a tube
+      [
+        part(dome(0.2), 'cream', [-0.15, 0.04, 0]),
+        part(dome(0.16), 'cream', [0.2, 0.04, 0.05]),
+        part(
+          new THREE.CylinderGeometry(0.06, 0.06, 0.3, 8).rotateZ(Math.PI / 2),
+          'tech',
+          [0.03, 0.1, 0.02],
+        ),
+        part(disc(0.07), 'water', [-0.15, 0.13, 0.18], true),
+        part(
+          new THREE.CylinderGeometry(0.21, 0.21, 0.04, 14),
+          'tech',
+          [-0.15, 0.04, 0],
+        ),
+        part(ball(0.04), 'glow', [0.2, 0.22, 0.05], true),
+      ],
+      // A beacon tower
+      [
+        part(
+          new THREE.CylinderGeometry(0.16, 0.26, 0.6, 10),
+          'tech',
+          [0, 0.3, 0],
+        ),
+        part(
+          new THREE.CylinderGeometry(0.12, 0.16, 0.45, 10),
+          'cream',
+          [0, 0.82, 0],
+        ),
+        part(
+          new THREE.CylinderGeometry(0.15, 0.15, 0.12, 12),
+          'water',
+          [0, 1.1, 0],
+          true,
+        ),
+        part(new THREE.ConeGeometry(0.17, 0.2, 12), 'tech', [0, 1.26, 0]),
+        part(box(0.08, 0.2, 0.02), 'glow', [0, 0.35, 0.22], true),
+      ],
+    ],
+  }
+
+  /** Item objects by building style, Item tier and design. */
+  const buildings = Object.fromEntries(
+    (['nature', 'tech'] as const).map((style) => [
+      style,
+      first[style].map((design, tier) => [design, second[style][tier]]),
+    ]),
+  ) as Record<BuildingStyle, Part[][][]>
+  // Drawn larger than their 0.55-wide design, to fill a 0.75-wide spot
+  for (const tiers of Object.values(buildings))
+    for (const { geometry } of tiers.flat(2)) geometry.scale(1.3, 1.3, 1.3)
 
   /** A closed Item with a positive Outcome: a golden obelisk on a plinth. */
   const landmark: Part[] = [
@@ -393,7 +820,30 @@ export function createTheme(palette: Palette) {
   /** What an islet gains as its Island tier rises. Tier 0 is the plain, lived-in islet. */
   function growth(tier: number): THREE.Object3D[] {
     const out: THREE.Object3D[] = []
-    if (tier >= 1) out.push(...tree(1.85, -0.75))
+    if (tier >= 1)
+      // A bench to sit and look out
+      out.push(
+        mesh(
+          new THREE.BoxGeometry(0.6, 0.05, 0.2),
+          mat('wood'),
+          [1.7, 0.25, -0.7],
+        ),
+        mesh(
+          new THREE.BoxGeometry(0.6, 0.2, 0.04),
+          mat('wood'),
+          [1.7, 0.4, -0.8],
+        ),
+        mesh(
+          new THREE.BoxGeometry(0.05, 0.25, 0.18),
+          mat('wood'),
+          [1.45, 0.12, -0.7],
+        ),
+        mesh(
+          new THREE.BoxGeometry(0.05, 0.25, 0.18),
+          mat('wood'),
+          [1.95, 0.12, -0.7],
+        ),
+      )
     if (tier >= 2)
       for (const [x, z] of [
         [-0.5, -1.9],
@@ -486,7 +936,7 @@ export function createTheme(palette: Palette) {
     clouds,
     growth,
     stone,
-    tiers,
+    buildings,
     landmark,
     garden,
     cluster,
@@ -494,6 +944,10 @@ export function createTheme(palette: Palette) {
     dispose,
   }
 }
+
+/** How much an islet's land shrinks, and how much the things standing on it grow. */
+const LAND = 0.85
+const DECOR = 1.25
 
 /** Merges an islet into one mesh per material, so a richer islet costs no more draw calls. */
 function bake(g: THREE.Group): THREE.Group {
