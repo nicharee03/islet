@@ -129,7 +129,7 @@ describe('describeWorld', () => {
         expect(along[0]).toBeCloseTo(-along[n - 1])
         along
           .slice(1)
-          .forEach((v, i) => expect(v - along[i]).toBe(ZONE_SPACING))
+          .forEach((v, i) => expect(v - along[i]).toBeCloseTo(ZONE_SPACING))
         aside.forEach((v) => expect(Math.abs(v)).toBeLessThan(ZONE_SPACING / 2))
       }
     },
@@ -351,7 +351,7 @@ describe('describeWorld', () => {
     expect(top.details).toEqual([])
     expect(beyond.details).toHaveLength(6)
     const near = (d: { x: number; z: number }) =>
-      beyond.zones.findIndex((z) => Math.hypot(d.x - z.x, d.z - z.z) < 1.7)
+      beyond.zones.findIndex((z) => Math.hypot(d.x - z.x, d.z - z.z) < 2.3)
     expect(new Set(beyond.details.map(near))).toEqual(new Set([0, 1, 2, 3]))
   })
 })

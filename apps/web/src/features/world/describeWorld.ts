@@ -81,12 +81,12 @@ export type World = { layout: Layout; home: WorldHome; islands: WorldIsland[] }
 
 export const HOME: WorldHome = { x: 0, y: 0, z: 0 }
 
-export const ZONE_SPACING = 6
+export const ZONE_SPACING = 6.8
 /** An islet shows this many open Items as buildings; a Zone with more gets a Cluster for the rest. */
 export const CLUSTER_THRESHOLD = 1
 const KEY_FIELDS = 2
 // Wide enough that one row of Islands never covers the next on screen
-export const ISLAND_SPACING = 11
+export const ISLAND_SPACING = 12
 // Every other islet steps a little aside, so an Island reads as a path, not a ruler.
 const ZIG = 0.9
 
@@ -222,7 +222,7 @@ export function describeWorld(
 }
 
 /** An islet's reach from its centre, with a strip of sea, so Islands never touch. */
-const ISLET_REACH = 2.6
+const ISLET_REACH = 3
 
 /**
  * Moved Islands stay where the user put them. Each other Island takes its row, or the next row
@@ -357,37 +357,43 @@ function roleOf(i: number, n: number): ZoneRole {
 }
 
 /**
- * Where objects stand on an islet, relative to its centre: one big building in the middle, and
- * the Cluster, when there is one, at the front, right of the path so the way in stays clear.
+ * The path every islet is laid out along, relative to its centre: in at the left rim, round
+ * the front of the building, out at the right rim. An Island's lily pads run from one islet's
+ * way out to the next one's way in, so the whole Island is one walk.
+ */
+export const WAY_IN: [number, number] = [-1.8, 0.85]
+export const WAY_OUT: [number, number] = [1.8, 0.85]
+
+/**
+ * Where objects stand on an islet, relative to its centre: one big building in the middle,
+ * behind the path, and the Cluster, when there is one, in front of the path on the right.
  */
 export const SPOTS: [number, number][] = [
   [0, 0.1],
-  [0.72, 1.2],
+  [1.0, 1.82],
 ]
 
 /**
- * Where Outcome features stand. The first few have places kept free for them: two at the
- * front left, either side of the water, then one between the plants and one behind. The rest
- * go round the back of the rim, inside the edge.
+ * Where Outcome features stand. The first three line the path, in a row along its front
+ * edge, facing the door. The rest go round the back of the rim, inside the edge.
  * shortcut: past these spots features share places; fine until an Island has years of history.
  */
 export const RIM: [number, number][] = [
-  [-0.8, 1.45],
-  [-1.58, 0.5],
-  [1.58, -0.42],
-  [0.3, -1.6],
+  [0, 1.98],
+  [-0.48, 1.93],
+  [0.48, 1.93],
   ...Array.from({ length: 12 }, (_, k): [number, number] => {
     const a = Math.PI + (k % 2 ? 1 : -1) * Math.ceil((k + 1) / 2) * 0.24
-    return [1.7 * Math.sin(a), 1.7 * Math.cos(a)]
+    return [1.95 * Math.sin(a), 1.95 * Math.cos(a)]
   }),
 ]
 
-/** Where details stand: in pairs either side of the path, lighting the way in. */
+/** Where details stand: as gateposts, a pair where the path comes in and a pair where it leaves. */
 const NOOKS: [number, number][] = [
-  [-0.32, 1.36],
-  [0.32, 1.36],
-  [-0.32, 1.1],
-  [0.32, 1.1],
+  [-1.6, 1.4],
+  [1.6, 1.4],
+  [-1.95, 0.4],
+  [1.95, 0.4],
 ]
 // shortcut: details stop showing past this many; raise it if long-lived Islands look finished.
 const MAX_DETAILS = 64
