@@ -409,7 +409,7 @@ def outcome(tracker: Tracker, label: str) -> Any:
 def suggest(api: APIClient, tracker: Tracker, gmail: dict[str, Any], reading: Any) -> Any:
     add(gmail, email("m1", subject="Interview invitation"), reading)
     check(api, tracker)
-    return Suggestion.objects.get(gmail_id="m1")
+    return Suggestion.objects.filter(gmail_id="m1").first()
 
 
 def accept(api: APIClient, suggestion: Any, body: dict[str, Any] | None = None) -> Any:
@@ -620,3 +620,21 @@ def test_a_task_suggestion_on_a_closed_item_no_longer_applies(
 
     assert accept(api, suggestion).status_code == 400
     assert not item.tasks.filter(title="Test").exists()
+
+
+def test_a_dated_interview_email_suggests_the_move_and_the_task(
+    api: APIClient, tracker: Tracker, gmail: dict[str, Any]
+) -> None:
+    item = create_item(tracker, "Acme", {})
+    interview = stage(tracker, "Interview")
+    task = claude.Reading(
+        kind="task", title="Interview", item_id=item.pk, due_date=date(2026, 12, 15)
+    )
+    suggest(
+        api,
+        tracker,
+        gmail,
+        claude.Reading(kind="move", item_id=item.pk, stage_id=interview.pk, task=task),
+    )
+
+    assert [s["kind"] for s in listed(api, tracker)] == ["move", "task"]

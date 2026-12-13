@@ -214,7 +214,9 @@ def check_email(tracker: Tracker) -> ImportResult:
                 with transaction.atomic():
                     HandledEmail.objects.create(tracker=tracker, gmail_id=gmail_id)
                     FailedEmail.objects.filter(tracker=tracker, gmail_id=gmail_id).delete()
-                    if reading:
+                    # A move or close can bring a Task from the same email.
+                    readings = [reading, reading.task] if reading else []
+                    for reading in filter(None, readings):
                         Suggestion.objects.create(
                             tracker=tracker,
                             gmail_id=gmail_id,
