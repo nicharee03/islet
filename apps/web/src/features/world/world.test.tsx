@@ -61,6 +61,7 @@ beforeEach(() => {
   stubApi({
     'GET /api/accounts/me/': me,
     'GET /api/trackers/': { status: 200, body: [tracker] },
+    'GET /api/trackers/?archived=true': { status: 200, body: [] },
     'GET /api/items/': {
       status: 200,
       body: [item(1, 1), ...crowded],
@@ -146,5 +147,44 @@ describe('World', () => {
     await user.hover(within(wishlist).getByRole('button', { name: 'Item 1' }))
 
     expect(screen.getByRole('tooltip')).toHaveTextContent('Item 1')
+  })
+
+  it('shows an Archived Tracker as a Dormant Island that can be restored', async () => {
+    const resting = {
+      ...tracker,
+      id: 8,
+      name: 'Old hunt',
+      archived_at: '2026-12-01T00:00:00Z',
+      stages: stages.map((st) => ({ ...st, id: st.id + 20 })),
+    }
+    const replies = {
+      'GET /api/accounts/me/': me,
+      'GET /api/trackers/': { status: 200, body: [tracker] },
+      'GET /api/trackers/?archived=true': { status: 200, body: [resting] },
+      'GET /api/items/': { status: 200, body: [] },
+      'GET /api/tasks/upcoming/': { status: 200, body: [] },
+      'POST /api/trackers/8/restore/': {
+        status: 200,
+        body: { ...resting, archived_at: null },
+      },
+    }
+    stubApi(replies)
+    renderWorld()
+    const user = userEvent.setup()
+
+    const restore = await screen.findByRole('button', {
+      name: 'Restore Old hunt, a Dormant Island',
+    })
+    // After the restore, the server lists it as active again
+    replies['GET /api/trackers/'].body = [
+      tracker,
+      { ...resting, archived_at: null },
+    ]
+    replies['GET /api/trackers/?archived=true'].body = []
+    await user.click(restore)
+
+    expect(
+      await screen.findByRole('button', { name: 'Focus on Old hunt' }),
+    ).toBeVisible()
   })
 })
