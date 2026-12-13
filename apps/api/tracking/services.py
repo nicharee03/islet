@@ -52,6 +52,15 @@ class TemplateOutcome:
 
 
 @dataclass(frozen=True)
+class EmailHints:
+    """How Email import finds and reads emails for a Tracker made from this Template."""
+
+    search: str  # A Gmail search filter
+    skip_if_contains: tuple[str, ...]  # Lowercase phrases; an email containing one is skipped
+    match_fields: tuple[str, ...]  # Field names Claude sees for open Items, to match emails
+
+
+@dataclass(frozen=True)
 class Template:
     slug: str
     name: str
@@ -59,6 +68,7 @@ class Template:
     fields: tuple[TemplateField, ...]
     outcomes: tuple[TemplateOutcome, ...]
     default_tasks: tuple[dict[str, str], ...]
+    email: EmailHints | None = None
 
 
 def template_slugs() -> list[str]:
@@ -111,7 +121,12 @@ def parse_template(slug: str, data: Any) -> Template:
             raise fail(f"{where} must be a list.")
         return value
 
-    data = obj(data, "The Template", {"name", "stages", "fields", "outcomes", "default_tasks"})
+    data = obj(
+        data,
+        "The Template",
+        {"name", "stages", "fields", "outcomes", "default_tasks"},
+        frozenset({"email"}),
+    )
 
     stages = unique_texts(data["stages"], "stages")
     if not 1 <= len(stages) <= MAX_STAGES:
@@ -153,6 +168,22 @@ def parse_template(slug: str, data: Any) -> Template:
         for i, raw in enumerate(items(data["default_tasks"], "default_tasks"))
     )
 
+    email = None
+    if "email" in data:
+        raw = obj(data["email"], "email", {"search", "skip_if_contains", "match_fields"})
+        names = {f.name for f in fields}
+        match_fields = unique_texts(raw["match_fields"], "email.match_fields")
+        for name in match_fields:
+            if name not in names:
+                raise fail(f"email.match_fields names no Field called {name!r}.")
+        email = EmailHints(
+            search=text(raw["search"], "email.search"),
+            skip_if_contains=tuple(
+                p.lower() for p in unique_texts(raw["skip_if_contains"], "email.skip_if_contains")
+            ),
+            match_fields=match_fields,
+        )
+
     return Template(
         slug=slug,
         name=text(data["name"], "name"),
@@ -160,7 +191,16 @@ def parse_template(slug: str, data: Any) -> Template:
         fields=tuple(fields),
         outcomes=tuple(outcomes),
         default_tasks=default_tasks,
+        email=email,
     )
+
+
+def email_hints(tracker: Tracker) -> EmailHints | None:
+    """The email hints of the Template a Tracker was made from, if it has any."""
+    try:
+        return load_template(tracker.template).email
+    except TemplateError:
+        return None
 
 
 @transaction.atomic

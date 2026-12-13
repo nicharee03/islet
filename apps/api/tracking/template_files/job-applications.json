@@ -23,5 +23,10 @@
   "default_tasks": [
     { "title": "Research the company" },
     { "title": "Follow up if no reply" }
-  ]
+  ],
+  "email": {
+    "search": "subject:(application OR applying OR applied OR interview OR \"thank you for your interest\") -category:promotions",
+    "skip_if_contains": ["job alert", "jobs you may like", "recommended jobs", "newsletter"],
+    "match_fields": ["Company", "Role"]
+  }
 }

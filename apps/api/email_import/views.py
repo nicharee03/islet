@@ -1,7 +1,8 @@
 import secrets
 
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.http import HttpRequest, HttpResponseRedirect
+from django.http import Http404, HttpRequest, HttpResponseRedirect
+from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.decorators import api_view
@@ -11,7 +12,16 @@ from rest_framework.response import Response
 
 from accounts.models import User
 from email_import import google, services
-from email_import.serializers import ConnectUrlSerializer, GmailStatusSerializer
+from email_import.models import Suggestion
+from email_import.serializers import (
+    AcceptSerializer,
+    ConnectUrlSerializer,
+    GmailStatusSerializer,
+    ImportResultSerializer,
+    SuggestionSerializer,
+)
+from tracking.models import Tracker
+from tracking.serializers import ItemSerializer
 
 STATE_KEY = "gmail_oauth_state"
 SETTINGS_PAGE = "/profile"
@@ -86,3 +96,64 @@ def gmail_check(request: Request) -> Response:
     except google.GoogleError as e:
         return Response({"detail": [str(e)]}, status=status.HTTP_502_BAD_GATEWAY)
     return _status(request)
+
+
+def _tracker(request: Request, tracker_id: int) -> Tracker:
+    return get_object_or_404(Tracker, pk=tracker_id, user=request.user.pk, archived_at=None)
+
+
+def _suggestion(request: Request, suggestion_id: int) -> Suggestion:
+    return get_object_or_404(
+        Suggestion.objects.select_related("tracker__user"),
+        pk=suggestion_id,
+        tracker__user=request.user.pk,
+        tracker__archived_at=None,
+    )
+
+
+@extend_schema(request=None, responses=ImportResultSerializer)
+@api_view(["POST"])
+def check_email(request: Request, tracker_id: int) -> Response:
+    """Reads the Tracker's new matching emails and makes Suggestions from them."""
+    tracker = _tracker(request, tracker_id)
+    try:
+        result = services.check_email(tracker)
+    except DjangoValidationError as e:
+        raise ValidationError({"detail": e.messages}) from e
+    except google.GoogleError as e:
+        return Response({"detail": [str(e)]}, status=status.HTTP_502_BAD_GATEWAY)
+    return Response(ImportResultSerializer(result).data)
+
+
+@extend_schema(responses=SuggestionSerializer(many=True))
+@api_view(["GET"])
+def suggestions(request: Request, tracker_id: int) -> Response:
+    """The Tracker's pending Suggestions, oldest email first."""
+    tracker = _tracker(request, tracker_id)
+    return Response(SuggestionSerializer(tracker.suggestions.all(), many=True).data)
+
+
+@extend_schema(request=AcceptSerializer, responses={201: ItemSerializer})
+@api_view(["POST"])
+def accept_suggestion(request: Request, suggestion_id: int) -> Response:
+    """Creates the suggested Item, with any edits, and a Note linking to the email."""
+    suggestion = _suggestion(request, suggestion_id)
+    edits = AcceptSerializer(data=request.data)
+    edits.is_valid(raise_exception=True)
+    try:
+        item = services.accept(
+            suggestion, edits.validated_data.get("title"), edits.validated_data.get("values")
+        )
+    except Suggestion.DoesNotExist as e:
+        raise Http404 from e  # Accepted or rejected by another request meanwhile
+    except DjangoValidationError as e:
+        raise ValidationError({"values": e.message_dict}) from e
+    return Response(ItemSerializer(item).data, status=status.HTTP_201_CREATED)
+
+
+@extend_schema(responses={204: None})
+@api_view(["DELETE"])
+def reject_suggestion(request: Request, suggestion_id: int) -> Response:
+    """Rejects a Suggestion for good."""
+    services.reject(_suggestion(request, suggestion_id))
+    return Response(status=status.HTTP_204_NO_CONTENT)

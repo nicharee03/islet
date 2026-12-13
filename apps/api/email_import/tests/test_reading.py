@@ -1,0 +1,148 @@
+"""Gmail messages and Claude replies parsed without the network."""
+
+import base64
+import json
+import urllib.request
+from collections.abc import Iterator
+from datetime import datetime
+from types import SimpleNamespace
+from typing import Any
+
+import anthropic
+import pytest
+from django.test import override_settings
+
+from accounts.models import User
+from email_import import claude, google
+from tracking.services import create_tracker
+
+
+def b64(text: str) -> str:
+    return base64.urlsafe_b64encode(text.encode()).decode().rstrip("=")
+
+
+def test_a_gmail_message_parses_to_its_headers_date_and_plain_text() -> None:
+    message = {
+        "id": "m1",
+        "internalDate": "1764581400000",
+        "snippet": "Thanks &amp; welcome",
+        "payload": {
+            "mimeType": "multipart/alternative",
+            "headers": [
+                {"name": "Subject", "value": "Thanks for applying"},
+                {"name": "From", "value": "Acme <jobs@acme.example>"},
+            ],
+            "parts": [
+                {"mimeType": "text/html", "body": {"data": b64("<p>html</p>")}},
+                {"mimeType": "text/plain", "body": {"data": b64("Hello\n\n  Ada")}},
+            ],
+        },
+    }
+
+    email = google.parse_message(message)
+
+    assert (email.subject, email.sender) == ("Thanks for applying", "Acme <jobs@acme.example>")
+    assert email.date.isoformat() == "2025-12-01T09:30:00+00:00"
+    assert (email.snippet, email.body) == ("Thanks & welcome", "Hello Ada")
+
+
+def test_an_html_only_message_falls_back_to_its_text() -> None:
+    markup = "<head><style>p{color:red}</style></head><!-- x --><b>Hi</b> &amp; bye"
+    message = {
+        "id": "m1",
+        "internalDate": "0",
+        "payload": {"mimeType": "text/html", "body": {"data": b64(markup)}},
+    }
+
+    assert google.parse_message(message).body == "Hi & bye"
+
+
+@pytest.fixture
+def reply(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, Any]]:
+    """The Claude client, mocked to return one reply and record the request."""
+    state: dict[str, Any] = {}
+
+    def create(**kwargs: Any) -> Any:
+        state["request"] = kwargs
+        return SimpleNamespace(
+            stop_reason=state.get("stop_reason", "end_turn"),
+            content=[SimpleNamespace(type="text", text=json.dumps(state["data"]))],
+        )
+
+    client = SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(create=create)))
+    monkeypatch.setattr(anthropic, "Anthropic", lambda api_key: client)
+    with override_settings(ANTHROPIC_API_KEY="test-key"):
+        yield state
+
+
+@pytest.mark.django_db
+def test_claude_reads_a_new_item_keyed_by_field_id(ada: User, reply: dict[str, Any]) -> None:
+    fields = list(create_tracker(ada, "Jobs", "job-applications").fields.all())
+    company, mode = fields[0], next(f for f in fields if f.name == "Work mode")
+    reply["data"] = {
+        "kind": "new_item",
+        "title": " Acme - SRE ",
+        "values": {f"field_{company.pk}": "Acme", f"field_{mode.pk}": None},
+    }
+    email = google.Email("m1", "Thanks", "jobs@acme.example", datetime.now(), "s", "b")
+
+    reading = claude.read(email, fields, [])
+
+    assert reading == claude.Reading(title="Acme - SRE", values={str(company.pk): "Acme"})
+    schema = reply["request"]["output_config"]["format"]["schema"]
+    assert schema["properties"]["values"]["properties"][f"field_{mode.pk}"]["anyOf"][0] == {
+        "type": "string",
+        "enum": ["On-site", "Hybrid", "Remote"],
+    }
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("data", "stop_reason"),
+    [
+        ({"kind": "existing_item", "title": "Acme", "values": {}}, "end_turn"),
+        ({"kind": "not_relevant", "title": "", "values": {}}, "end_turn"),
+        ({"kind": "new_item", "title": "Acme", "values": {}}, "refusal"),
+    ],
+)
+def test_claude_suggests_nothing_for_other_emails(
+    reply: dict[str, Any], data: dict[str, Any], stop_reason: str
+) -> None:
+    reply["data"], reply["stop_reason"] = data, stop_reason
+    email = google.Email("m1", "Hi", "x@example.com", datetime.now(), "s", "b")
+
+    assert claude.read(email, [], []) is None
+
+
+def test_claude_stopping_early_is_an_error_to_retry(reply: dict[str, Any]) -> None:
+    reply["data"], reply["stop_reason"] = {}, "max_tokens"
+    email = google.Email("m1", "Hi", "x@example.com", datetime.now(), "s", "b")
+
+    with pytest.raises(claude.ClaudeError):
+        claude.read(email, [], [])
+
+
+def test_a_reply_without_text_is_an_error_to_retry(
+    reply: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def create(**kwargs: Any) -> Any:
+        return SimpleNamespace(stop_reason="end_turn", content=[SimpleNamespace(type="thinking")])
+
+    client = SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(create=create)))
+    monkeypatch.setattr(anthropic, "Anthropic", lambda api_key: client)
+    email = google.Email("m1", "Hi", "x@example.com", datetime.now(), "s", "b")
+
+    with pytest.raises(claude.ClaudeError):
+        claude.read(email, [], [])
+
+
+def test_a_dropped_connection_to_google_is_a_google_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def reset(*args: Any, **kwargs: Any) -> Any:
+        raise ConnectionResetError
+
+    monkeypatch.setattr(urllib.request, "urlopen", reset)
+
+    with pytest.raises(google.GoogleError):
+        google.message("access", "m1")
