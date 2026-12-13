@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { api, type Schemas } from '../../shared/api/client'
 import { formatDate } from '../../shared/due'
@@ -10,6 +10,7 @@ type Data = {
   trackers: Schemas['Tracker'][]
   items: Schemas['Item'][]
   tasks: Schemas['UpcomingTask'][]
+  positions: Schemas['IslandPosition'][]
 }
 
 const portrait = () => matchMedia('(orientation: portrait)')
@@ -43,13 +44,19 @@ export function WorldPage() {
       // Closed Items too: they stay as Outcome features
       api.GET('/api/items/'),
       api.GET('/api/tasks/upcoming/'),
+      api.GET('/api/world/islands/'),
     ])
-      .then(([trackers, archived, items, tasks]) =>
-        trackers.data && archived.data && items.data && tasks.data
+      .then(([trackers, archived, items, tasks, positions]) =>
+        trackers.data &&
+        archived.data &&
+        items.data &&
+        tasks.data &&
+        positions.data
           ? {
               trackers: [...trackers.data, ...archived.data],
               items: items.data,
               tasks: tasks.data,
+              positions: positions.data,
             }
           : ('error' as const),
       )
@@ -60,6 +67,19 @@ export function WorldPage() {
     }
   }, [loads])
 
+  const [saveFailed, setSaveFailed] = useState(false)
+  // Saved as it lands; the World isn't rebuilt, since the Island is already there.
+  const save = useCallback(
+    async (trackerId: number, at: { x: number; z: number }) => {
+      const { data } = await api.PUT('/api/world/islands/{tracker_id}/', {
+        params: { path: { tracker_id: trackerId } },
+        body: at,
+      })
+      setSaveFailed(!data)
+    },
+    [],
+  )
+
   useEffect(() => {
     const query = portrait()
     const onChange = () => setLayout(query.matches ? 'down' : 'across')
@@ -67,6 +87,8 @@ export function WorldPage() {
     return () => query.removeEventListener('change', onChange)
   }, [])
 
+  // shortcut: moves since the last fetch are lost if the layout turns before a reload; fine
+  // while arranging is done on one screen.
   const world = useMemo(
     () => (data && data !== 'error' ? describeWorld(data, layout) : null),
     [data, layout],
@@ -75,43 +97,46 @@ export function WorldPage() {
   useEffect(() => {
     if (!world || !stage.current) return
     const container = stage.current
-    const placed: Label[] = world.islands.flatMap((island) => [
-      {
-        el: labels.current.get(`island-${island.trackerId}`)!,
-        x: island.zones[0]?.x ?? 0,
-        y: ISLAND_LABEL_Y,
-        z: island.zones[0]?.z ?? 0,
-      },
-      ...island.zones.flatMap((zone) => [
+    const placed: Label[] = world.islands.flatMap((island) =>
+      [
         {
-          el: labels.current.get(`zone-${zone.stageId}`)!,
-          x: zone.x,
-          y: ZONE_LABEL_Y,
-          z: zone.z,
+          el: labels.current.get(`island-${island.trackerId}`)!,
+          x: island.zones[0]?.x ?? 0,
+          y: ISLAND_LABEL_Y,
+          z: island.zones[0]?.z ?? 0,
         },
-        ...[...zone.objects, ...zone.features].map((o) => ({
-          el: labels.current.get(`item-${o.itemId}`)!,
-          x: o.x,
-          y: 0,
-          z: o.z,
-        })),
-        ...(zone.cluster
-          ? [
-              {
-                el: labels.current.get(`cluster-${zone.stageId}`)!,
-                ...zone.cluster,
-                y: 0,
-              },
-            ]
-          : []),
-      ]),
-    ])
+        ...island.zones.flatMap((zone) => [
+          {
+            el: labels.current.get(`zone-${zone.stageId}`)!,
+            x: zone.x,
+            y: ZONE_LABEL_Y,
+            z: zone.z,
+          },
+          ...[...zone.objects, ...zone.features].map((o) => ({
+            el: labels.current.get(`item-${o.itemId}`)!,
+            x: o.x,
+            y: 0,
+            z: o.z,
+          })),
+          ...(zone.cluster
+            ? [
+                {
+                  el: labels.current.get(`cluster-${zone.stageId}`)!,
+                  ...zone.cluster,
+                  y: 0,
+                },
+              ]
+            : []),
+        ]),
+      ].map((label) => ({ ...label, trackerId: island.trackerId })),
+    )
     let cancelled = false
     // three.js loads only here, so the other views never pay for it.
     import('./renderer').then(({ renderWorld }) => {
       if (cancelled) return
       view.current = renderWorld(container, world, placed, {
         onZone: (id) => navigate(`/trackers/${id}`),
+        onMoveIsland: save,
       })
     })
     return () => {
@@ -119,11 +144,25 @@ export function WorldPage() {
       view.current?.dispose()
       view.current = null
     }
-  }, [world, navigate])
+  }, [world, navigate, save])
 
   if (data === null) return <p role="status">Loading the World…</p>
   if (data === 'error' || !world)
     return <p role="alert">The World couldn&apos;t be loaded.</p>
+
+  function nudge(e: React.KeyboardEvent, trackerId: number) {
+    const step: Record<string, [number, number]> = {
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+      ArrowUp: [0, -1],
+      ArrowDown: [0, 1],
+    }
+    const by = step[e.key]
+    if (!by) return
+    e.preventDefault()
+    const at = view.current?.moveIsland(trackerId, ...by)
+    if (at) save(trackerId, at)
+  }
 
   async function restore(trackerId: number) {
     const { data } = await api.POST('/api/trackers/{id}/restore/', {
@@ -164,6 +203,11 @@ export function WorldPage() {
         <p>No Trackers yet. Create one, and its Island appears here.</p>
       ) : (
         <>
+          {saveFailed && (
+            <p role="alert">
+              Couldn&apos;t save where the Island was moved. Try again.
+            </p>
+          )}
           <div className={styles.tools}>
             <button type="button" onClick={() => view.current?.zoom(1.25)}>
               Zoom in
@@ -180,7 +224,7 @@ export function WorldPage() {
             className={styles.stage}
             tabIndex={0}
             role="region"
-            aria-label="World. Arrow keys pan, plus and minus zoom, 0 shows all."
+            aria-label="World. Arrow keys pan, plus and minus zoom, 0 shows all. Drag an Island, or arrow keys on its name, to move it."
             onKeyDown={onKey}
           >
             {world.islands.map((island) => (
@@ -194,6 +238,8 @@ export function WorldPage() {
                         labels.current.set(`island-${island.trackerId}`, el)
                     }}
                     onClick={() => restore(island.trackerId)}
+                    onKeyDown={(e) => nudge(e, island.trackerId)}
+                    aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
                     aria-label={`Restore ${island.name}, a Dormant Island`}
                   >
                     {island.name} · Dormant. Restore?
@@ -207,6 +253,8 @@ export function WorldPage() {
                         labels.current.set(`island-${island.trackerId}`, el)
                     }}
                     onClick={() => view.current?.focus(island.trackerId)}
+                    onKeyDown={(e) => nudge(e, island.trackerId)}
+                    aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
                     aria-label={`Focus on ${island.name}`}
                   >
                     {island.name}

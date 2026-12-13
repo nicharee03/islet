@@ -60,6 +60,9 @@ export type WorldIsland = {
   name: string
   /** The Tracker is archived: the Island keeps its growth but rests, unchanging. */
   dormant: boolean
+  /** Where the Island sits: saved where the user moved it, or a free spot. Zones are placed around it. */
+  x: number
+  z: number
   /** How grown the Island is, from its Milestones. */
   tier: number
   /** Small extras earned beyond the top tier, spread over the islets. */
@@ -92,12 +95,15 @@ type ItemInput = Pick<
   'id' | 'title' | 'stage' | 'closed_at' | 'values' | 'outcome'
 >
 type TaskInput = Pick<Schemas['UpcomingTask'], 'item' | 'title' | 'day'>
+type PositionInput = Schemas['IslandPosition']
 
 export type WorldData = {
   trackers: TrackerInput[]
   items: ItemInput[]
   /** Open dated Tasks, soonest first, as the Upcoming endpoint gives them. */
   tasks: TaskInput[]
+  /** Islands the user has moved. The rest find a free spot. */
+  positions?: PositionInput[]
 }
 
 /**
@@ -105,7 +111,7 @@ export type WorldData = {
  * Archived Trackers come out as Dormant Islands; deleted ones simply aren't in the data.
  */
 export function describeWorld(
-  { trackers, items, tasks }: WorldData,
+  { trackers, items, tasks, positions = [] }: WorldData,
   layout: Layout,
 ): World {
   const open = new Map<number | undefined, ItemInput[]>()
@@ -117,7 +123,9 @@ export function describeWorld(
   const nextTask = new Map<number, TaskInput>()
   for (const task of tasks)
     if (!nextTask.has(task.item)) nextTask.set(task.item, task)
-  const islands = trackers.map((tracker, row) => {
+  const at = anchors(trackers, positions, layout)
+  const islands = trackers.map((tracker) => {
+    const anchor = at.get(tracker.id)!
     const fields = [...tracker.fields].sort((a, b) => a.position - b.position)
     const summarise = (item: ItemInput): Summary => {
       const task = nextTask.get(item.id)
@@ -137,11 +145,11 @@ export function describeWorld(
     const outcomes = new Map(tracker.outcomes.map((o) => [o.id, o]))
     const zones = stages.map((stage, i) => {
       const along = (i - (n - 1) / 2) * ZONE_SPACING
-      const aside =
-        (row - (trackers.length - 1) / 2) * ISLAND_SPACING +
-        (i % 2 ? -ZIG : ZIG)
+      const aside = i % 2 ? -ZIG : ZIG
       const centre =
-        layout === 'across' ? { x: along, z: aside } : { x: aside, z: along }
+        layout === 'across'
+          ? { x: anchor.x + along, z: anchor.z + aside }
+          : { x: anchor.x + aside, z: anchor.z + along }
       return {
         stageId: stage.id,
         name: stage.name,
@@ -166,6 +174,7 @@ export function describeWorld(
       trackerId: tracker.id,
       name: tracker.name,
       dormant: !!tracker.archived_at,
+      ...anchor,
       tier: islandTier(tracker.milestones),
       // Dealt out islet by islet, so growth spreads over the whole Island
       details: Array.from(
@@ -180,6 +189,58 @@ export function describeWorld(
     }
   })
   return { layout, islands }
+}
+
+/** An islet's reach from its centre, with a strip of sea, so Islands never touch. */
+const ISLET_REACH = 3
+
+/**
+ * Moved Islands stay where the user put them. Each other Island takes its row, or the next row
+ * down whose space is free, so a new Island never overlaps one that was moved.
+ * shortcut: saved positions don't turn with the layout, so a phone turned sideways may overlap
+ * moved Islands; fine while arranging is mostly done on one screen.
+ */
+function anchors(
+  trackers: TrackerInput[],
+  positions: PositionInput[],
+  layout: Layout,
+) {
+  const saved = new Map(positions.map((p) => [p.tracker, p]))
+  const reach = (t: TrackerInput) => {
+    const along = ((t.stages.length - 1) / 2) * ZONE_SPACING + ISLET_REACH
+    const aside = ZIG + ISLET_REACH
+    return layout === 'across'
+      ? { rx: along, rz: aside }
+      : { rx: aside, rz: along }
+  }
+  type Box = { x: number; z: number; rx: number; rz: number }
+  const taken: Box[] = trackers.flatMap((t) => {
+    const p = saved.get(t.id)
+    return p ? [{ x: p.x, z: p.z, ...reach(t) }] : []
+  })
+  const free = (b: Box) =>
+    taken.every(
+      (o) =>
+        Math.abs(o.x - b.x) >= o.rx + b.rx ||
+        Math.abs(o.z - b.z) >= o.rz + b.rz,
+    )
+  const result = new Map<number, { x: number; z: number }>()
+  trackers.forEach((t, row) => {
+    const p = saved.get(t.id)
+    if (p) return result.set(t.id, { x: p.x, z: p.z })
+    for (let r = row; ; r++) {
+      const offset = (r - (trackers.length - 1) / 2) * ISLAND_SPACING
+      const box = {
+        ...(layout === 'across' ? { x: 0, z: offset } : { x: offset, z: 0 }),
+        ...reach(t),
+      }
+      if (free(box)) {
+        taken.push(box)
+        return result.set(t.id, { x: box.x, z: box.z })
+      }
+    }
+  })
+  return result
 }
 
 function place(

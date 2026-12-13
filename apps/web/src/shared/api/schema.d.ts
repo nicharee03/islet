@@ -626,6 +626,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/world/islands/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Where the user has moved their Islands. Islands never moved aren't listed. */
+        get: operations["world_islands_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/world/islands/{tracker_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Saves where a Tracker's Island was moved to. */
+        put: operations["world_islands_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -673,6 +707,19 @@ export interface components {
             failed: number;
             remaining: number;
             needs_reconnect: boolean;
+        };
+        IslandPosition: {
+            readonly tracker: number;
+            /** Format: double */
+            x: number;
+            /** Format: double */
+            z: number;
+        };
+        IslandPositionRequest: {
+            /** Format: double */
+            x: number;
+            /** Format: double */
+            z: number;
         };
         /** @description An Item. When creating one, its Stage is optional: it starts in the first by default. */
         Item: {
@@ -2165,6 +2212,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Stage"][];
+                };
+            };
+        };
+    };
+    world_islands_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IslandPosition"][];
+                };
+            };
+        };
+    };
+    world_islands_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tracker_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IslandPositionRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["IslandPositionRequest"];
+                "multipart/form-data": components["schemas"]["IslandPositionRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IslandPosition"];
                 };
             };
         };

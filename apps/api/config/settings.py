@@ -33,6 +33,7 @@ INSTALLED_APPS = [
     "tracking",
     "progression",
     "email_import",
+    "world",
     "health",
 ]
 

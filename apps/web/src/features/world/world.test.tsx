@@ -13,6 +13,7 @@ vi.mock('./renderer', () => ({
     zoom() {},
     pan() {},
     home() {},
+    moveIsland: (_id: number, dx: number, dz: number) => ({ x: dx, z: dz }),
     dispose() {},
   }),
 }))
@@ -62,6 +63,7 @@ beforeEach(() => {
     'GET /api/accounts/me/': me,
     'GET /api/trackers/': { status: 200, body: [tracker] },
     'GET /api/trackers/?archived=true': { status: 200, body: [] },
+    'GET /api/world/islands/': { status: 200, body: [] },
     'GET /api/items/': {
       status: 200,
       body: [item(1, 1), ...crowded],
@@ -163,6 +165,7 @@ describe('World', () => {
       'GET /api/trackers/?archived=true': { status: 200, body: [resting] },
       'GET /api/items/': { status: 200, body: [] },
       'GET /api/tasks/upcoming/': { status: 200, body: [] },
+      'GET /api/world/islands/': { status: 200, body: [] },
       'POST /api/trackers/8/restore/': {
         status: 200,
         body: { ...resting, archived_at: null },
@@ -186,5 +189,34 @@ describe('World', () => {
     expect(
       await screen.findByRole('button', { name: 'Focus on Old hunt' }),
     ).toBeVisible()
+  })
+
+  it('moves the focused Island with the arrow keys and saves where it went', async () => {
+    const replies = {
+      'GET /api/accounts/me/': me,
+      'GET /api/trackers/': { status: 200, body: [tracker] },
+      'GET /api/trackers/?archived=true': { status: 200, body: [] },
+      'GET /api/world/islands/': { status: 200, body: [] },
+      'GET /api/items/': { status: 200, body: [] },
+      'GET /api/tasks/upcoming/': { status: 200, body: [] },
+      'PUT /api/world/islands/7/': {
+        status: 200,
+        body: { tracker: 7, x: 1, z: 0 },
+      },
+    }
+    const sent = stubApi(replies)
+    renderWorld()
+    const user = userEvent.setup()
+
+    const name = await screen.findByRole('button', {
+      name: 'Focus on Job Search 2027',
+    })
+    name.focus()
+    await user.keyboard('{ArrowRight}')
+
+    await vi.waitFor(() =>
+      expect(sent['PUT /api/world/islands/7/']).toEqual({ x: 1, z: 0 }),
+    )
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

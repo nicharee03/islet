@@ -3,12 +3,20 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { World } from './describeWorld'
 import { createTheme, readPalette, type Part } from './theme'
 
-/** A label drawn as HTML over the canvas, kept over its point in the World. */
-export type Label = { el: HTMLElement; x: number; y: number; z: number }
+/** A label drawn as HTML over the canvas, kept over its point in the World, and on its Island. */
+export type Label = {
+  el: HTMLElement
+  x: number
+  y: number
+  z: number
+  trackerId: number
+}
 
 type Options = {
   /** Called when an islet itself is clicked. */
   onZone: (trackerId: number) => void
+  /** Called when an Island is dropped somewhere new, with where it now sits. */
+  onMoveIsland: (trackerId: number, at: { x: number; z: number }) => void
 }
 
 const OFFSET = new THREE.Vector3(0, 30, 30)
@@ -18,7 +26,7 @@ export function renderWorld(
   container: HTMLElement,
   world: World,
   labels: Label[],
-  { onZone }: Options,
+  { onZone, onMoveIsland }: Options,
 ) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
@@ -52,8 +60,7 @@ export function renderWorld(
       islet.add(...theme.growth(island.tier))
       islet.position.set(zone.x, 0, zone.z)
       islet.traverse((o) => (o.userData.trackerId = island.trackerId))
-      // A Dormant Island opens nothing; its label offers Restore.
-      if (!island.dormant) hits.push(islet)
+      hits.push(islet)
       g.add(islet)
       const prev = island.zones[k - 1]
       if (prev)
@@ -68,6 +75,7 @@ export function renderWorld(
         }
     })
     g.userData.phase = i * 1.3
+    g.userData.trackerId = island.trackerId
     islands.push(g)
     scene.add(g)
   })
@@ -182,12 +190,19 @@ export function renderWorld(
   size()
   home()
 
-  // A click on an islet opens its Tracker's Board, unless the pointer moved (that was a pan)
+  const byTracker = new Map(islands.map((g) => [g.userData.trackerId, g]))
+  const anchorOf = new Map(world.islands.map((i) => [i.trackerId, i]))
+  // The Island's group is offset from where the description put it; its new anchor adds that.
+  const anchor = (g: THREE.Group) => {
+    const a = anchorOf.get(g.userData.trackerId)!
+    return { x: a.x + g.position.x, z: a.z + g.position.z }
+  }
+
+  // Dragging an islet moves its Island. A click without moving opens its Tracker's Board,
+  // and dragging the sea pans.
   const ray = new THREE.Raycaster()
-  let down: { x: number; y: number } | null = null
-  const onDown = (e: PointerEvent) => (down = { x: e.clientX, y: e.clientY })
-  const onUp = (e: PointerEvent) => {
-    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) return
+  const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
+  const point = (e: PointerEvent) => {
     const r = renderer.domElement.getBoundingClientRect()
     ray.setFromCamera(
       new THREE.Vector2(
@@ -196,10 +211,50 @@ export function renderWorld(
       ),
       camera,
     )
-    const hit = ray.intersectObjects(hits, true)[0]
-    if (hit) onZone(hit.object.userData.trackerId)
+    return ray.ray.intersectPlane(ground, new THREE.Vector3())
   }
-  renderer.domElement.addEventListener('pointerdown', onDown)
+  let down: {
+    x: number
+    y: number
+    island: THREE.Group | null
+    from: THREE.Vector3 | null
+    start: THREE.Vector3
+  } | null = null
+  const onDown = (e: PointerEvent) => {
+    const from = point(e)
+    const hit = ray.intersectObjects(hits, true)[0]
+    const island = hit ? byTracker.get(hit.object.userData.trackerId)! : null
+    if (island) {
+      controls.enabled = false
+      renderer.domElement.setPointerCapture(e.pointerId)
+    }
+    down = {
+      x: e.clientX,
+      y: e.clientY,
+      island,
+      from,
+      start: island ? island.position.clone() : new THREE.Vector3(),
+    }
+  }
+  const onMove = (e: PointerEvent) => {
+    if (!down?.island || !down.from) return
+    const to = point(e)
+    if (!to) return
+    down.island.position.x = down.start.x + to.x - down.from.x
+    down.island.position.z = down.start.z + to.z - down.from.z
+  }
+  const onUp = (e: PointerEvent) => {
+    const was = down
+    down = null
+    controls.enabled = true
+    if (!was?.island) return
+    if (Math.hypot(e.clientX - was.x, e.clientY - was.y) > 5)
+      onMoveIsland(was.island.userData.trackerId, anchor(was.island))
+    else if (!was.island.userData.dormant) onZone(was.island.userData.trackerId)
+  }
+  // Capture runs before OrbitControls' own listener, so grabbing an Island never starts a pan.
+  renderer.domElement.addEventListener('pointerdown', onDown, true)
+  renderer.domElement.addEventListener('pointermove', onMove)
   renderer.domElement.addEventListener('pointerup', onUp)
 
   const v = new THREE.Vector3()
@@ -214,7 +269,12 @@ export function renderWorld(
     const w = container.clientWidth
     const h = container.clientHeight
     for (const label of labels) {
-      v.set(label.x, label.y, label.z).project(camera)
+      const g = byTracker.get(label.trackerId)
+      v.set(
+        label.x + (g?.position.x ?? 0),
+        label.y,
+        label.z + (g?.position.z ?? 0),
+      ).project(camera)
       label.el.style.transform = `translate(${((v.x + 1) / 2) * w}px, ${((1 - v.y) / 2) * h}px) translate(-50%, -100%)`
     }
   })
@@ -245,11 +305,20 @@ export function renderWorld(
       camera.position.add(step)
     },
     home,
+    /** Nudges an Island by whole world units, as the keyboard does, and returns where it now sits. */
+    moveIsland(trackerId: number, dx: number, dz: number) {
+      const g = byTracker.get(trackerId)
+      if (!g) return null
+      g.position.x += dx
+      g.position.z += dz
+      return anchor(g)
+    },
     dispose() {
       renderer.setAnimationLoop(null)
       observer.disconnect()
       controls.dispose()
-      renderer.domElement.removeEventListener('pointerdown', onDown)
+      renderer.domElement.removeEventListener('pointerdown', onDown, true)
+      renderer.domElement.removeEventListener('pointermove', onMove)
       renderer.domElement.removeEventListener('pointerup', onUp)
       scene.traverse((o) => {
         if (o instanceof THREE.Mesh) o.geometry.dispose()

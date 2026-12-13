@@ -119,6 +119,43 @@ describe('describeWorld', () => {
     )
   })
 
+  it('puts a moved Island where it was saved, with its Zones around it', () => {
+    const w = describeWorld(
+      {
+        trackers: [tracker(1, stages(3))],
+        items: [],
+        tasks: [],
+        positions: [{ tracker: 1, x: 40, z: -20 }],
+      },
+      'across',
+    )
+
+    expect([w.islands[0].x, w.islands[0].z]).toEqual([40, -20])
+    expect(w.islands[0].zones.map((z) => z.x)).toEqual([
+      40 - ZONE_SPACING,
+      40,
+      40 + ZONE_SPACING,
+    ])
+  })
+
+  it('never puts a new Island over a moved one', () => {
+    // Tracker 1 was moved onto the row Tracker 2 would take
+    const w = describeWorld(
+      {
+        trackers: [tracker(1, stages(3)), tracker(2, stages(3))],
+        items: [],
+        tasks: [],
+        positions: [{ tracker: 1, x: 0, z: ISLAND_SPACING / 2 }],
+      },
+      'across',
+    )
+
+    const [moved, fresh] = w.islands
+    expect(Math.abs(fresh.z - moved.z)).toBeGreaterThanOrEqual(
+      ISLAND_SPACING - 1,
+    )
+  })
+
   it('gives the first, middle and last Zones their roles, whatever the Stages are called', () => {
     const roles = (n: number) =>
       world([tracker(1, stages(n))], [], 'across').islands[0].zones.map(
