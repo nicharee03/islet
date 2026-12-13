@@ -189,7 +189,7 @@ export function createTheme(palette: Palette) {
       ...grove(
         rnd(42) < 0.5 ? -1.9 : 1.9,
         -0.8,
-        0.5,
+        0.36,
         Math.floor(rnd(40) * 3),
         rnd,
         41,
