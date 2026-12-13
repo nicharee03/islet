@@ -309,7 +309,7 @@ function place(
 }
 
 /** How high an islet's upper level stands above its lower one. */
-export const PLATFORM = 0.55
+export const PLATFORM = 0.36
 
 /**
  * The upper level of an islet: a round of land one step up, relative to the islet's centre.
