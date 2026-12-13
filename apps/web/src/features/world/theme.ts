@@ -962,10 +962,10 @@ export function createTheme(palette: Palette) {
     const oar = (side: number) => {
       const g = new THREE.Group()
       g.add(
-        mesh(new THREE.BoxGeometry(0.5, 0.02, 0.025), mat('path'), [0, 0, 0]),
+        mesh(new THREE.BoxGeometry(0.5, 0.02, 0.025), mat('cream'), [0, 0, 0]),
         mesh(
           new THREE.BoxGeometry(0.14, 0.012, 0.06),
-          mat('path'),
+          mat('cream'),
           [0.3, 0, 0],
         ),
       )
@@ -990,25 +990,25 @@ export function createTheme(palette: Palette) {
         mat('wood'),
         [0, 0, 0],
       ),
-      // The gunwale, the plank floor inside it, and two green thwarts
+      // The pale gunwale, the green floor inside it, and two sand thwarts
       mesh(
         hull(new THREE.TorusGeometry(0.22, 0.016, 6, 20).rotateX(Math.PI / 2)),
-        mat('path'),
+        mat('cream'),
         [0, 0, 0],
       ),
       mesh(
         hull(new THREE.CylinderGeometry(0.205, 0.205, 0.02, 14)),
-        mat('path'),
+        mat('teal'),
         [0, -0.035, 0],
       ),
       mesh(
         new THREE.BoxGeometry(0.07, 0.02, 0.32),
-        mat('teal'),
+        mat('path'),
         [0.1, -0.01, 0],
       ),
       mesh(
         new THREE.BoxGeometry(0.07, 0.02, 0.3),
-        mat('teal'),
+        mat('path'),
         [-0.12, -0.01, 0],
       ),
       mesh(
