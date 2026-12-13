@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ISLAND_TIER_THRESHOLDS } from './tiers'
+import { ISLAND_TIER_THRESHOLDS, islandTier } from './tiers'
 import {
   CLUSTER_THRESHOLD,
   describeWorld,
@@ -64,14 +64,22 @@ describe('describeWorld', () => {
     expect(w.islands[0].zones[0].stageId).toBe(100)
   })
 
-  it('leaves out Archived Trackers', () => {
-    const w = world(
-      [tracker(1, stages(3)), tracker(2, stages(3), true)],
-      [],
-      'across',
-    )
+  it('keeps Archived Trackers as Dormant Islands, growth and all', () => {
+    const archived = { ...tracker(2, stages(3), true), milestones: 40 }
 
-    expect(w.islands.map((i) => i.trackerId)).toEqual([1])
+    const w = world([tracker(1, stages(3)), archived])
+
+    expect(w.islands.map((i) => [i.trackerId, i.dormant])).toEqual([
+      [1, false],
+      [2, true],
+    ])
+    expect(w.islands[1].tier).toBe(islandTier(40))
+  })
+
+  it('has no Island for a Tracker that is gone', () => {
+    expect(
+      world([tracker(1, stages(3))]).islands.map((i) => i.trackerId),
+    ).toEqual([1])
   })
 
   it.each([3, 4, 5, 6, 7, 8])(

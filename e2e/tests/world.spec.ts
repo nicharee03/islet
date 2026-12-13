@@ -66,3 +66,25 @@ test('an Item shows on its Zone in the World, follows a move, and opens', async 
   await expect(page.getByRole('heading', { name: 'Acme' })).toBeVisible()
   await expect(page).toHaveURL(/\/items\/\d+$/)
 })
+
+test('an archived Tracker rests as a Dormant Island and comes back when restored', async ({
+  page,
+}) => {
+  await signUp(page, uniqueEmail())
+  await page.getByLabel('Name').fill('Job Search 2027')
+  await page.getByRole('button', { name: 'Create Tracker' }).click()
+  await expect(
+    page.getByRole('heading', { name: 'Job Search 2027' }),
+  ).toBeVisible()
+  await page.getByRole('button', { name: 'Archive Tracker' }).click()
+  await expect(page.getByText('No Trackers yet.')).toBeVisible()
+
+  await page.getByRole('link', { name: 'World' }).click()
+  await page
+    .getByRole('button', { name: 'Restore Job Search 2027, a Dormant Island' })
+    .click()
+
+  await expect(
+    page.getByRole('button', { name: 'Focus on Job Search 2027' }),
+  ).toBeVisible()
+})
