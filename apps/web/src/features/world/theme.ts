@@ -477,7 +477,7 @@ export function createTheme(palette: Palette) {
   }
 
   /**
-   * Detail on the grass, in the islet's final size: patches of darker and lighter grass, a
+   * Detail on the grass, in the islet's final size: a
    * stone path in from the front, and tufts of blades.
    */
   function ground(rnd: (slot: number) => number): THREE.Object3D[] {
@@ -497,8 +497,6 @@ export function createTheme(palette: Palette) {
       m.castShadow = false
       out.push(m)
     }
-    flat(-0.9 + 0.4 * rnd(180), 0.9, 0.55, 'grassDark')
-    flat(1.0, -0.2 + 0.5 * rnd(181), 0.5, 'grassDark')
     // The path: flat stones winding in from the front edge
     for (let k = 0; k < 4; k++)
       flat(
@@ -623,16 +621,29 @@ export function createTheme(palette: Palette) {
         ? palette.flower.clone().offsetHSL(-0.02, 0.15, -0.12)
         : palette.flower.clone().lerp(WHITE, 0.35)
     const shade = new THREE.Color()
+    // No two alike: each flower takes its own size and one of three shapes from where it
+    // stands: the plain lotus, a star of many slender petals, or a full cup of broad ones
+    const pick = (n: number) => {
+      const v = Math.sin(x * 12.9898 + z * 78.233 + y * 3.7 + n) * 43758.5453
+      return v - Math.floor(v)
+    }
+    size *= 0.85 + 0.4 * pick(1)
+    const [more, wide, spread] = [
+      [0, 1, 1],
+      [2, 0.72, 1.12],
+      [-1, 1.25, 0.78],
+    ][Math.floor(pick(2) * 3)]
     let ring = 0
-    for (const [count, tilt, long] of [
+    for (const [n, tilt, long] of [
       [8, 1.15, 1],
       [7, 0.75, 0.95],
       [5, 0.35, 0.85],
     ]) {
-      const lean = tilt * (0.15 + 0.85 * open)
+      const count = n + more
+      const lean = tilt * spread * (0.15 + 0.85 * open)
       const blush = 0.75 + 0.25 * ring++
       const geo = new THREE.SphereGeometry(1, 6, 4).scale(
-        0.17 * size,
+        0.17 * size * wide,
         0.34 * size * long,
         0.07 * size,
       )
@@ -821,15 +832,15 @@ export function createTheme(palette: Palette) {
     if (kind === 0) {
       leaf(0.1 + j(1), 1.55, -0.1, 0.62, 'moss')
       leaf(-0.45, 0.95 + j(2), 0.1, 0.5, 'lime')
-      leaf(0.5, 0.65, 0.2 + j(3), 0.55, 'leaf')
+      leaf(0.5, 0.75, 0.2 + j(3), 0.55, 'leaf')
       bloom(0.05, 2.3, 0.05, 0.85, 'cream')
       bud(-0.6, 1.9 + j(4), -0.15, 'cream')
     } else if (kind === 1) {
-      leaf(0, 0.45, 0, 0.6, 'leaf')
-      leaf(-0.55, 0.3 + j(1), 0.25, 0.45, 'leaf')
-      leaf(0.5, 0.7, -0.15 + j(2), 0.5, 'moss')
-      bloom(-0.15, 1.15, 0.1, 0.8, 'flower')
-      bloom(0.1, 1.6, -0.25, 0.45, 'flower', 0)
+      leaf(0, 0.85, 0, 0.6, 'leaf')
+      leaf(-0.55, 0.65 + j(1), 0.25, 0.45, 'leaf')
+      leaf(0.5, 1.1, -0.15 + j(2), 0.5, 'moss')
+      bloom(-0.15, 1.55, 0.1, 0.8, 'flower')
+      bloom(0.1, 1.95, -0.25, 0.45, 'flower', 0)
     } else {
       for (let k = 0; k < 5; k++) {
         const [dx, dz] = [
@@ -848,9 +859,9 @@ export function createTheme(palette: Palette) {
             ]),
           )
       }
-      leaf(-0.4, 0.25, 0.4, 0.42, 'lime')
-      leaf(0.4, 0.4, 0.3, 0.36, 'leaf')
-      bloom(0.05, 0.55, 0.5, 0.5, rnd(slot + 5) < 0.5 ? 'cream' : 'flower')
+      leaf(-0.4, 0.7, 0.4, 0.42, 'lime')
+      leaf(0.4, 0.9, 0.3, 0.36, 'leaf')
+      bloom(0.05, 1.15, 0.5, 0.5, rnd(slot + 5) < 0.5 ? 'cream' : 'flower')
     }
     const g = new THREE.Group()
     g.add(...out)
@@ -1684,12 +1695,12 @@ export function createTheme(palette: Palette) {
         out.push(leaf)
       }
     if (tier >= 2)
-      // Lotuses by the pond on the shelf at the front left
+      // Lotuses afloat on the pond on the shelf at the front left
       for (const [x, z, size] of [
-        [-2.6, 1.85, 0.4],
-        [-1.75, 2.85, 0.3],
+        [-2.43, 2.11, 0.4],
+        [-2.03, 2.5, 0.3],
       ])
-        out.push(...lotus(x, -0.33, z, size, size < 0.4 ? 'cream' : 'flower'))
+        out.push(...lotus(x, -0.32, z, size, size < 0.4 ? 'cream' : 'flower'))
     if (tier >= 3)
       // A pair of lamps at the rim, either side of the way in
       for (const [x, z] of [
@@ -1940,7 +1951,8 @@ export function createTheme(palette: Palette) {
       b(0.06, 0.6, 0.05, 'moss', [0.62, 1.2, 0.52]),
       b(0.06, 0.4, 0.05, 'lime', [1.08, 1.3, 0.52]),
       b(0.06, 0.45, 0.05, 'moss', [-0.85, 0.58, 0.57]),
-      ...lotus(-0.75, 0.02, 0.85, 0.5),
+      bent(-0.75, 0.55, 0.85, 0.02, 'leaf'),
+      ...lotus(-0.75, 0.55, 0.85, 0.5),
       // Aged: rust plates, a damp stain, a crack, and rubble by the wall
       b(0.03, 0.9, 0.5, 'roof', [1.21, 0.6, -0.1]),
       b(0.4, 0.22, 0.03, 'rock', [-0.7, 0.12, 0.56]),
