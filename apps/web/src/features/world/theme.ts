@@ -645,10 +645,17 @@ export function createTheme(palette: Palette) {
     slot: number,
   ): THREE.Object3D[] {
     const out: THREE.Object3D[] = []
-    const stem = (dx: number, tall: number, dz: number, lean = 0) => {
+    // A stem takes its leaf's green, so each pad and its stalk read as one plant
+    const stem = (
+      dx: number,
+      tall: number,
+      dz: number,
+      lean = 0,
+      key: keyof Palette = 'moss',
+    ) => {
       const m = mesh(
         new THREE.CylinderGeometry(0.03, 0.045, tall, 5),
-        mat('moss'),
+        mat(key),
         [dx, tall / 2, dz],
       )
       m.rotation.z = lean
@@ -662,7 +669,7 @@ export function createTheme(palette: Palette) {
       r: number,
       key: Parameters<typeof pad>[4],
     ) => {
-      stem(dx, tall, dz)
+      stem(dx, tall, dz, 0, key)
       out.push(...pad(dx, tall, dz, r, key))
     }
     const bloom = (
@@ -741,17 +748,23 @@ export function createTheme(palette: Palette) {
    */
   function tree(x: number, z: number, rnd: (slot: number) => number) {
     const kind = Math.floor(rnd(90) * 3)
-    const stalk = (dx: number, tall: number, dz: number, thick = 0.06) =>
-      mesh(
-        new THREE.CylinderGeometry(thick * 0.7, thick, tall, 6),
-        mat('moss'),
-        [x + dx, tall / 2, z + dz],
-      )
+    const stalk = (
+      dx: number,
+      tall: number,
+      dz: number,
+      thick = 0.06,
+      key: keyof Palette = 'moss',
+    ) =>
+      mesh(new THREE.CylinderGeometry(thick * 0.7, thick, tall, 6), mat(key), [
+        x + dx,
+        tall / 2,
+        z + dz,
+      ])
     if (kind === 0)
       return [
-        stalk(0, 2.25, 0, 0.08),
+        stalk(0, 2.25, 0, 0.08, 'leaf'),
         ...pad(x, 2.25, z, 0.85, 'leaf'),
-        stalk(0.45, 1.3, 0.3),
+        stalk(0.45, 1.3, 0.3, 0.06, 'lime'),
         ...pad(x + 0.45, 1.3, z + 0.3, 0.5, 'lime'),
         ...(rnd(95) < 0.5
           ? lotus(x - 0.5, 2.3, z + 0.35, 0.5, 'flower', 0.8)
@@ -760,7 +773,7 @@ export function createTheme(palette: Palette) {
     if (kind === 1) {
       // A seed head: a flat-topped cup dotted with seeds
       const out: THREE.Object3D[] = [
-        stalk(0, 2.0, 0, 0.07),
+        stalk(0, 2.0, 0, 0.07, 'lime'),
         mesh(new THREE.CylinderGeometry(0.42, 0.14, 0.4, 10), mat('lime'), [
           x,
           2.15,
@@ -797,7 +810,10 @@ export function createTheme(palette: Palette) {
           ]),
         )
     }
-    out.push(stalk(0.4, 0.5, 0.35), ...pad(x + 0.4, 0.5, z + 0.35, 0.4, 'lime'))
+    out.push(
+      stalk(0.4, 0.5, 0.35, 0.06, 'lime'),
+      ...pad(x + 0.4, 0.5, z + 0.35, 0.4, 'lime'),
+    )
     return out
   }
 
