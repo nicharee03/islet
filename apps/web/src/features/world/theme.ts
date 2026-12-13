@@ -147,7 +147,7 @@ export function createTheme(palette: Palette) {
       base.add(tuft)
     }
     // Vines hanging thick over the rock, each ending in a leafy tuft
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 4; i++) {
       const a = rnd(10 + i) * Math.PI * 2
       const k = edge(a, seed) * 0.97 * r + 0.05
       const long = 0.5 + 1.4 * rnd(20 + i)
@@ -169,28 +169,6 @@ export function createTheme(palette: Palette) {
     }
     g.add(base)
 
-    // A lower ledge at the back, on most islets
-    if (rnd(7) < 0.6) {
-      const a = Math.PI + (rnd(8) - 0.5) * 1.6
-      const [x, z] = [Math.sin(a) * r * 0.95, Math.cos(a) * r * 0.95]
-      g.add(
-        mesh(new THREE.CylinderGeometry(0.85, 0.8, 0.25, 10), mat('grass'), [
-          x,
-          -1.1,
-          z,
-        ]),
-        mesh(
-          new THREE.ConeGeometry(0.8, 1.3, 8).rotateX(Math.PI),
-          mat('rock'),
-          [x, -1.88, z],
-        ),
-        mesh(new THREE.IcosahedronGeometry(0.3, 0), mat('grassDark'), [
-          x + 0.2,
-          -0.85,
-          z - 0.1,
-        ]),
-      )
-    }
     // Rocks floating below, as if broken off
     for (let i = 0; i < 2; i++) {
       const a = rnd(30 + i) * Math.PI * 2
@@ -205,18 +183,16 @@ export function createTheme(palette: Palette) {
     }
     // Land features above shrink with the land; what stands on it is drawn larger, below.
     const decor: THREE.Object3D[] = []
-    // Two plant clusters of different kinds, out on the rim each side and behind the buildings,
-    // so they frame the buildings without covering them
-    const kind = Math.floor(rnd(40) * 3)
+    // One plant cluster, to one side and behind the buildings, so it frames them without
+    // covering them. Kept well inside the rim, so nothing hangs off the land.
     decor.push(
-      ...grove(-2.55, -0.65, 0.6, kind, rnd, 41),
       ...grove(
-        2.55,
-        -0.45,
-        0.5,
-        (kind + 1 + Math.floor(rnd(50) * 2)) % 3,
+        rnd(42) < 0.5 ? -1.9 : 1.9,
+        -0.8,
+        0.36,
+        Math.floor(rnd(40) * 3),
         rnd,
-        51,
+        41,
       ),
     )
     // A waterfall off one side into a lily pond floating below, on some islets
@@ -275,8 +251,7 @@ export function createTheme(palette: Palette) {
 
   /**
    * Height and depth on an islet, in its final size: a raised terrace at the back left with
-   * steps up to it, a cliff of rounded rock pillars along the back with a waterfall into a
-   * pool, and a low shelf with a pond off the front.
+   * steps up to it, a cliff of rounded rock pillars along the back and a low shelf with a pond off the front.
    */
   function terrain(rnd: (slot: number) => number): THREE.Object3D[] {
     const out: THREE.Object3D[] = []
@@ -303,8 +278,7 @@ export function createTheme(palette: Palette) {
         ]),
       )
     // The cliff: pillars of different heights, tallest near the middle of the back
-    const count = 4 + Math.floor(rnd(140) * 2)
-    let peak = { x: 0, z: 0, tall: 0, wide: 0 }
+    const count = 3
     for (let k = 0; k < count; k++) {
       const a =
         Math.PI - 0.25 + (k / (count - 1)) * 1.35 + (rnd(141 + k) - 0.5) * 0.12
@@ -312,7 +286,6 @@ export function createTheme(palette: Palette) {
       const wide = 0.3 + 0.2 * rnd(153 + k)
       const tall = (k === 1 ? 2.3 : 0.9) + 1.1 * rnd(159 + k)
       const [x, z] = [Math.sin(a) * d, Math.cos(a) * d]
-      if (tall > peak.tall) peak = { x, z, tall, wide }
       out.push(
         mesh(
           new THREE.CylinderGeometry(wide, wide * 1.15, tall, 7),
@@ -338,28 +311,6 @@ export function createTheme(palette: Palette) {
           mat(GREENS[k % 5]),
           [x, tall + wide * 0.25 - 0.1, z],
         ),
-        mesh(
-          new THREE.IcosahedronGeometry(wide * 0.6, 0),
-          mat(GREENS[(k + 3) % 5]),
-          [x + wide * 0.5, 0.12, z + wide * 0.7],
-        ),
-      )
-    }
-    // On half the islets, water falls down the tallest pillar into a pool at its foot
-    if (rnd(170) < 0.5) {
-      const fall = mesh(
-        new THREE.BoxGeometry(0.22, peak.tall, 0.05),
-        mat('water', true),
-        [peak.x, peak.tall / 2 - 0.1, peak.z + peak.wide * 1.1],
-      )
-      fall.castShadow = false
-      out.push(
-        fall,
-        mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.05, 12), mat('water'), [
-          peak.x,
-          0.02,
-          peak.z + peak.wide + 0.45,
-        ]),
       )
     }
     // A low shelf off the front, one side or the other, with a pond and a step down to it
@@ -393,7 +344,7 @@ export function createTheme(palette: Palette) {
 
   /**
    * Detail on the grass, in the islet's final size: patches of darker and lighter grass, a
-   * stone path in from the front, tufts of blades and a few pebbles.
+   * stone path in from the front, and tufts of blades.
    */
   function ground(rnd: (slot: number) => number): THREE.Object3D[] {
     const out: THREE.Object3D[] = []
@@ -414,7 +365,6 @@ export function createTheme(palette: Palette) {
     }
     flat(-0.9 + 0.4 * rnd(180), 0.9, 0.55, 'grassDark')
     flat(1.0, -0.2 + 0.5 * rnd(181), 0.5, 'lime')
-    flat(0.2, -0.9, 0.45, 'grassDark')
     // The path: flat stones winding in from the front edge
     for (let k = 0; k < 4; k++)
       flat(
@@ -425,7 +375,7 @@ export function createTheme(palette: Palette) {
         0.025,
       )
     // Tufts of three blades, kept off the middle where the buildings stand
-    for (let k = 0; k < 10; k++) {
+    for (let k = 0; k < 5; k++) {
       const a = rnd(190 + k) * Math.PI * 2
       const d = 1.0 + 0.75 * rnd(200 + k)
       const [x, z] = [Math.sin(a) * d, Math.cos(a) * d * 0.95]
@@ -440,16 +390,6 @@ export function createTheme(palette: Palette) {
         blade.castShadow = false
         out.push(blade)
       }
-    }
-    for (let k = 0; k < 3; k++) {
-      const a = rnd(220 + k) * Math.PI * 2
-      out.push(
-        mesh(
-          new THREE.DodecahedronGeometry(0.06 + 0.04 * rnd(223 + k), 0),
-          mat('rock'),
-          [Math.sin(a) * 1.5, 0.04, Math.cos(a) * 1.5],
-        ),
-      )
     }
     return out
   }
@@ -468,27 +408,6 @@ export function createTheme(palette: Palette) {
       return [Math.sin(a) * d, Math.cos(a) * d] as const
     }
     const pool: (() => void)[] = []
-    pool.push(() => {
-      // A giant lotus on a tall stem, with one broad leaf
-      const [x, z] = around(101, 2, 1.95)
-      const tall = 1.2 + 0.7 * rnd(102)
-      out.push(
-        mesh(new THREE.CylinderGeometry(0.04, 0.06, tall, 6), mat('moss'), [
-          x,
-          tall / 2,
-          z,
-        ]),
-        ...pad(x + 0.35, tall * 0.45, z + 0.1, 0.5),
-        ...lotus(
-          x,
-          tall,
-          z,
-          1.7,
-          rnd(103) < 0.6 ? 'flower' : 'cream',
-          [1, 0.5, 0.1][Math.floor(rnd(104) * 3)],
-        ),
-      )
-    })
     pool.push(() => {
       // Spotted mushrooms around the edge
       for (let i = 0; i < 1 + Math.floor(rnd(110) * 2); i++) {
@@ -775,21 +694,16 @@ export function createTheme(palette: Palette) {
       leaf(0.1 + j(1), 1.55, -0.1, 0.62, 'moss')
       leaf(-0.45, 0.95 + j(2), 0.1, 0.5, 'lime')
       leaf(0.5, 0.65, 0.2 + j(3), 0.55, 'leaf')
-      leaf(-0.1, 0.3, 0.45, 0.42, 'moss')
       bloom(0.05, 2.3, 0.05, 0.85, 'cream')
-      bloom(-0.3, 1.5, 0.35, 0.6, 'cream', 0.45)
       bud(-0.6, 1.9 + j(4), -0.15, 'cream')
     } else if (kind === 1) {
       leaf(0, 0.45, 0, 0.6, 'leaf')
       leaf(-0.55, 0.3 + j(1), 0.25, 0.45, 'leaf')
       leaf(0.5, 0.7, -0.15 + j(2), 0.5, 'moss')
-      leaf(0.25, 0.2, 0.5, 0.35, 'lime')
       bloom(-0.15, 1.15, 0.1, 0.8, 'flower')
-      bloom(0.45, 1.3 + j(3), 0.25, 0.55, 'flower', 0.4)
-      bud(-0.5, 0.95, -0.2, 'flower')
       bloom(0.1, 1.6, -0.25, 0.45, 'flower', 0)
     } else {
-      for (let k = 0; k < 7; k++) {
+      for (let k = 0; k < 5; k++) {
         const [dx, dz] = [
           (rnd(slot + 10 + k) - 0.5) * 0.8,
           (rnd(slot + 20 + k) - 0.5) * 0.6,
@@ -906,13 +820,8 @@ export function createTheme(palette: Palette) {
         ),
       ]
     if (role === 'middle')
-      // A pond with a glowing lamp
+      // A glowing lamp
       return [
-        mesh(
-          new THREE.CylinderGeometry(0.7, 0.7, 0.06, 20),
-          mat('water'),
-          [0.7, 0.02, -1.3],
-        ),
         mesh(
           new THREE.CylinderGeometry(0.04, 0.04, 1.2, 6),
           mat('rockDark'),
@@ -1220,7 +1129,7 @@ export function createTheme(palette: Palette) {
         w * 0.14,
         w * 0.25,
       ]),
-      // A bud on the moss, a doorstep, a lantern on a post, and vines down the front
+      // A bud on the moss and a doorstep
       part(
         new THREE.ConeGeometry(w * 0.07, w * 0.2, 5),
         'flower',
@@ -1231,32 +1140,6 @@ export function createTheme(palette: Palette) {
         0,
         0.015,
         bounds.max.z + w * 0.16,
-      ]),
-      part(new THREE.CylinderGeometry(0.012, 0.012, top * 0.6, 5), 'rockDark', [
-        w * 0.55,
-        top * 0.3,
-        bounds.max.z,
-      ]),
-      part(
-        new THREE.SphereGeometry(w * 0.07, 8, 6),
-        'glow',
-        [w * 0.55, top * 0.62, bounds.max.z],
-        true,
-      ),
-      part(new THREE.BoxGeometry(0.025, top * 0.5, 0.025), 'moss', [
-        -w * 0.25,
-        top * 0.72,
-        bounds.max.z * 0.9,
-      ]),
-      part(new THREE.IcosahedronGeometry(w * 0.06, 0), 'lime', [
-        -w * 0.25,
-        top * 0.45,
-        bounds.max.z * 0.9,
-      ]),
-      part(new THREE.BoxGeometry(0.025, top * 0.3, 0.025), 'lime', [
-        w * 0.3,
-        top * 0.82,
-        bounds.max.z * 0.9,
       ]),
     ]
   }
