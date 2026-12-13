@@ -1040,9 +1040,9 @@ export function createTheme(palette: Palette) {
         [0.36, 0.01, 0.02],
       ),
     )
-    boat.scale.setScalar(2)
+    boat.scale.setScalar(2.8)
     // Docked broadside: lying along the rim beside a little jetty, tied fore and aft
-    boat.position.set(2.62, 0, 0.55)
+    boat.position.set(2.8, 0.05, 0.55)
     boat.rotation.y = -Math.PI / 2
     const b = (
       w: number,
@@ -1053,8 +1053,8 @@ export function createTheme(palette: Palette) {
     ) => mesh(new THREE.BoxGeometry(w, h, d), mat(key), at)
     return [
       boat,
-      b(0.42, 0.04, 1.3, 'wood', [2.02, 0.03, 0.55]),
-      ...[-0.05, 1.15].flatMap((z) => [
+      b(0.42, 0.04, 1.8, 'wood', [2.02, 0.03, 0.55]),
+      ...[-0.3, 1.4].flatMap((z) => [
         b(0.06, 0.5, 0.06, 'wood', [2.2, 0, z]),
         b(0.2, 0.015, 0.015, 'cream', [2.29, 0.2, z]),
       ]),
