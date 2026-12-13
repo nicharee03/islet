@@ -197,18 +197,28 @@ export function createTheme(palette: Palette) {
     }
     // Land features above shrink with the land; what stands on it is drawn larger, below.
     const decor: THREE.Object3D[] = []
-    // One plant cluster, on the right, where the water never is. It stands on the lower ground
-    // clear of the upper level and its slope: beside the building when that is raised, and
-    // behind it when the upper level is at the back.
+    // Each islet is composed, not scattered. The building is the middle. Plants mass on the
+    // right: a low cluster beside the building and the tall plant behind it, on the low ground,
+    // since it is tall enough already. Water keeps to the left. The upper level carries low
+    // things only: the building, or the role's marker. The rest is left as open grass.
+    const high = raisedSpot(seed, things) === 0
     const groveSide = 1
-    const [gx, gz] = raisedSpot(seed, things) === 0 ? [2.1, 0.5] : [1.9, -0.8]
-    decor.push(...grove(gx, gz, 0.36, Math.floor(rnd(40) * 3), rnd, 41))
+    const groveAt = pre(high ? [1.47, 0.35] : [1.45, 0.45])
+    const treeAt = pre([1.25, -1.15])
+    decor.push(
+      ...grove(groveAt[0], groveAt[1], 0.36, Math.floor(rnd(40) * 3), rnd, 41),
+    )
     // The tree keeps its own size; only its place moves in with the land
-    const tall = tree(-1.5, -1.45, rnd)
-    g.add(...tall)
+    g.add(...tree(treeAt[0], treeAt[1], rnd))
     // Things made of several pieces go up a level together; loose growth goes piece by piece
-    const bunches = [[...decor], salvage(rnd), props(role)]
-    const loose = growth(tier)
+    const bunches = [
+      [...decor],
+      // A piece of salvage only where the front left is otherwise empty
+      high || rnd(231) < 0.5 ? [] : moved(salvage(rnd), pre([-1.3, 0.55])),
+      // The role's marker stands on the upper level, behind and left of the building
+      moved(props(role), pre(high ? [-0.95, -1.05] : [-0.65, -1.1])),
+    ]
+    const loose = growth(tier, treeAt)
     decor.push(...bunches[1], ...bunches[2], ...loose)
     // Smaller land, larger things on it, so each islet reads as a few big, different pieces
     base.scale.x *= LAND
@@ -237,62 +247,17 @@ export function createTheme(palette: Palette) {
     bunches.forEach(raise)
     loose.forEach((o) => raise([o]))
     g.add(...decor)
-    const terrace = up(TERRACE_AT[0], TERRACE_AT[1])
-    for (const o of tall) o.position.y += TERRACE + terrace
     g.add(
-      ...terrain(rnd, terrace),
+      ...terrain(rnd),
       ...upper(seed, things, rnd, groveSide),
       ...ground(rnd),
     )
     return bake(g)
   }
 
-  /**
-   * Height and depth on an islet, in its final size: a small top terrace at the back left with
-   * steps up to it (standing on the upper level where that reaches it), and a low shelf with a
-   * pond off the front.
-   */
-  function terrain(
-    rnd: (slot: number) => number,
-    lift: number,
-  ): THREE.Object3D[] {
+  /** Depth on an islet, in its final size: a low shelf with a pond off the front. */
+  function terrain(rnd: (slot: number) => number): THREE.Object3D[] {
     const out: THREE.Object3D[] = []
-    // The terrace the tall plant stands on
-    const [tx, tz] = TERRACE_AT
-    const [t1, t2] = [rnd(233) * 6.3, rnd(234) * 6.3]
-    const T = (a: number) =>
-      0.68 + 0.07 * Math.sin(2 * a + t1) + 0.05 * Math.sin(3 * a + t2)
-
-    out.push(
-      mesh(
-        bank(
-          TERRACE,
-          12,
-          (a) => T(a) - 0.03,
-          (a) => T(a) + 0.08,
-        ),
-        mat('rock'),
-        [tx, lift + TERRACE / 2, tz],
-      ),
-      mesh(
-        bank(
-          0.1,
-          12,
-          (a) => T(a) + 0.02,
-          (a) => T(a) - 0.03,
-        ),
-        mat('grass'),
-        [tx, lift + TERRACE, tz],
-      ),
-    )
-    for (let k = 0; k < 3; k++)
-      out.push(
-        mesh(new THREE.BoxGeometry(0.42, 0.12, 0.2), mat('path'), [
-          tx + 0.42 + k * 0.13,
-          lift + TERRACE * (1 - (k + 0.5) / 3) - 0.04,
-          tz + 0.42 + k * 0.13,
-        ]),
-      )
     // A low shelf off the front, one side or the other, with a pond and a step down to it
     const side = rnd(171) < 0.5 ? -1 : 1
     const [sx, sz] = [side * 1.45, 1.6]
@@ -1627,41 +1592,46 @@ export function createTheme(palette: Palette) {
   ]
 
   /** What an islet gains as its Island tier rises. Tier 0 is the plain, lived-in islet. */
-  function growth(tier: number): THREE.Object3D[] {
+  function growth(tier: number, tree: readonly number[]): THREE.Object3D[] {
     const out: THREE.Object3D[] = []
     if (tier >= 1)
-      // A big fern unfurling at the back
+      // A big fern unfurling at the foot of the tall plant
       for (let k = 0; k < 5; k++) {
         const a = (k / 5) * Math.PI * 2
         const leaf = mesh(
           new THREE.SphereGeometry(0.3, 6, 4).scale(1.4, 0.12, 0.45),
           mat(k % 2 ? 'leaf' : 'lime'),
-          [1.55 + Math.cos(a) * 0.3, 0.25, -1.0 + Math.sin(a) * 0.3],
+          [tree[0] + Math.cos(a) * 0.3, 0.25, tree[1] + Math.sin(a) * 0.3],
         )
         leaf.rotation.set(0, -a, 0.5)
         out.push(leaf)
       }
     if (tier >= 2)
+      // Lotuses along the right rim, between the tall plant and the cluster
       for (const [x, z] of [
-        [-0.5, -1.9],
-        [-0.2, -2.05],
-        [0.15, -1.95],
+        [2.43, -0.64],
+        [2.14, -0.43],
+        [2.46, -0.14],
       ])
-        out.push(...lotus(x, 0.02, z, 0.4, x < -0.3 ? 'cream' : 'flower'))
+        out.push(...lotus(x, 0.02, z, 0.4, z < -0.5 ? 'cream' : 'flower'))
     if (tier >= 3)
-      for (const x of [-2.2, 2.2]) {
+      // A lamp at the left rim and one by the way in at the front
+      for (const [x, z] of [
+        [-2.29, -0.29],
+        [1.57, 1.93],
+      ]) {
         out.push(
           mesh(
             new THREE.CylinderGeometry(0.03, 0.03, 0.9, 6),
             mat('rockDark'),
-            [x, 0.45, -0.55],
+            [x, 0.45, z],
           ),
         )
         out.push(
           mesh(new THREE.SphereGeometry(0.09, 8, 6), mat('glow', true), [
             x,
             0.95,
-            -0.55,
+            z,
           ]),
         )
       }
@@ -1948,10 +1918,20 @@ export function createTheme(palette: Palette) {
 /** How much an islet's land shrinks, and how much the things standing on it grow. */
 const LAND = 0.7
 /** How high the terrace at the back of an islet stands. */
-const TERRACE = 0.4
-/** Where the top terrace stands on an islet, in its final size. */
-const TERRACE_AT = [-1.05, -1.0] as const
 const DECOR = 1.5
+
+/** A place on the finished islet, as the place to build at before the land shrinks. */
+const pre = ([x, z]: number[]) => [x / LAND, z / LAND] as const
+
+/** Moves a thing made of several pieces, whole, so its middle is at a place. */
+function moved(objs: THREE.Object3D[], [x, z]: readonly number[]) {
+  const mid = (axis: 'x' | 'z') =>
+    objs.reduce((sum, o) => sum + o.position[axis], 0) / (objs.length || 1)
+  const [dx, dz] = [x - mid('x'), z - mid('z')]
+  for (const o of objs)
+    o.position.set(o.position.x + dx, o.position.y, o.position.z + dz)
+  return objs
+}
 
 /** Merges an islet into one mesh per material, so a richer islet costs no more draw calls. */
 function bake(g: THREE.Group): THREE.Group {
