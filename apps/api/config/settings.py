@@ -34,6 +34,7 @@ INSTALLED_APPS = [
     "progression",
     "email_import",
     "world",
+    "portability",
     "health",
 ]
 
