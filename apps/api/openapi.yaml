@@ -752,6 +752,48 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/portability/export/:
+    get:
+      operationId: portability_export_retrieve
+      description: All the user's data as one versioned JSON file, downloaded.
+      tags:
+      - portability
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/portability/import/:
+    post:
+      operationId: portability_import_create
+      description: Restores an export into this account, if it's empty. Changes nothing
+        if anything fails.
+      tags:
+      - portability
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          description: No response body
   /api/stages/{id}/:
     patch:
       operationId: stages_partial_update
