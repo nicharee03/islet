@@ -58,9 +58,8 @@ export function renderWorld(
   world.islands.forEach((island, i) => {
     const g = new THREE.Group()
     island.zones.forEach((zone, k) => {
-      const islet = theme.islet(zone.role, zone.stageId)
-      islet.add(...theme.growth(island.tier))
-      islet.position.set(zone.x, 0, zone.z)
+      const islet = theme.islet(zone.role, zone.stageId, island.tier)
+      islet.position.set(zone.x, zone.y, zone.z)
       islet.traverse((o) => (o.userData.trackerId = island.trackerId))
       hits.push(islet)
       g.add(islet)
@@ -70,7 +69,7 @@ export function renderWorld(
           const s = theme.stone()
           s.position.set(
             prev.x + (zone.x - prev.x) * t,
-            -0.25,
+            prev.y + (zone.y - prev.y) * t - 0.25,
             prev.z + (zone.z - prev.z) * t,
           )
           g.add(s)
@@ -87,13 +86,15 @@ export function renderWorld(
   const instanced = (
     parent: THREE.Object3D,
     parts: Part[],
-    at: { x: number; z: number }[],
+    at: { x: number; y: number; z: number }[],
   ) => {
     if (!at.length) return
     const m = new THREE.Matrix4()
     for (const { geometry, material } of parts) {
       const mesh = new THREE.InstancedMesh(geometry, material, at.length)
-      at.forEach((p, k) => mesh.setMatrixAt(k, m.makeTranslation(p.x, 0, p.z)))
+      at.forEach((p, k) =>
+        mesh.setMatrixAt(k, m.makeTranslation(p.x, p.y, p.z)),
+      )
       mesh.castShadow = mesh.receiveShadow = true
       parent.add(mesh)
     }
@@ -150,6 +151,7 @@ export function renderWorld(
   // Frame the whole World
   const box = new THREE.Box3()
   islands.forEach((g) => box.expandByObject(g))
+  if (!box.isEmpty()) scene.add(theme.clouds(box))
   const centre = box.isEmpty()
     ? new THREE.Vector3()
     : box.getCenter(new THREE.Vector3())

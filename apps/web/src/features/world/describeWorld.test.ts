@@ -48,6 +48,23 @@ const world = (
 ) => describeWorld({ trackers, items, tasks }, layout)
 
 describe('describeWorld', () => {
+  it('floats islets at different heights, with their Items and features on them', () => {
+    const t = tracker(1, stages(5))
+
+    const [island] = world(
+      [t],
+      [item(1, 100), item(2, 103), item(3, 103, true)],
+    ).islands
+
+    const heights = island.zones.map((z) => z.y)
+    expect(new Set(heights).size).toBeGreaterThan(1)
+    for (const y of heights) expect(Math.abs(y)).toBeLessThanOrEqual(0.6)
+    expect(world([t]).islands[0].zones.map((z) => z.y)).toEqual(heights)
+    for (const zone of island.zones)
+      for (const thing of [...zone.objects, ...zone.features])
+        expect(thing.y).toBe(zone.y)
+  })
+
   it('makes one Island per Tracker and one Zone per Stage, in Stage order', () => {
     const t = tracker(1, ['Wishlist', 'Applied', 'Offer'])
     t.stages.reverse() // the API's order isn't trusted: position is

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { ZoneRole } from './describeWorld'
 
 /** The MVP's one Island theme: a moss garden, built in code from shapes and the design tokens (ADR-0006). */
@@ -15,6 +16,7 @@ const TOKENS = {
   path: '--world-path',
   gold: '--world-gold',
   flower: '--world-flower',
+  cloud: '--world-cloud',
 } as const
 type Palette = Record<keyof typeof TOKENS, THREE.Color>
 export type Part = { geometry: THREE.BufferGeometry; material: THREE.Material }
@@ -65,45 +67,178 @@ export function createTheme(palette: Palette) {
     return m
   }
 
-  /** One Zone's floating islet, with the props its role gets. */
-  function islet(role: ZoneRole, seed: number): THREE.Group {
+  /**
+   * One Zone's floating islet, in layers: grass, soil, rock and a long tip, with bushes, flowers
+   * and hanging vines, the props its role gets and what its Island tier has grown. Every islet's
+   * shape and extras come from its seed, so it looks the same on every visit.
+   */
+  function islet(role: ZoneRole, seed: number, tier = 0): THREE.Group {
     const g = new THREE.Group()
     const r = 2.8
-    g.add(
+    const rnd = (slot: number) => rand(seed, slot)
+    // The land, stretched, turned and deepened per islet. Never narrower, so Items stay on it.
+    const base = new THREE.Group()
+    base.scale.set(1 + 0.06 * rnd(2), 0.8 + 0.7 * rnd(3), 1)
+    base.rotation.y = rnd(5) * Math.PI * 2
+    base.add(
       mesh(
         wobbly(new THREE.CylinderGeometry(r, r * 0.97, 0.35, 28), seed),
         mat('grass'),
         [0, -0.175, 0],
       ),
       mesh(
-        wobbly(
-          new THREE.CylinderGeometry(r * 0.97, r * 0.55, 1.4, 14, 2),
-          seed,
-        ),
-        mat('rock'),
-        [0, -1.05, 0],
+        wobbly(new THREE.CylinderGeometry(r * 0.985, r * 0.96, 0.3, 28), seed),
+        mat('wood'),
+        [0, -0.48, 0],
       ),
       mesh(
         wobbly(
-          new THREE.ConeGeometry(r * 0.55, 1.9, 10, 2).rotateX(Math.PI),
+          new THREE.CylinderGeometry(r * 0.96, r * 0.55, 1.4, 14, 2),
+          seed,
+        ),
+        mat('rock'),
+        [0, -1.3, 0],
+      ),
+      mesh(
+        wobbly(
+          new THREE.ConeGeometry(r * 0.55, 1.6 + 1.2 * rnd(6), 10, 2).rotateX(
+            Math.PI,
+          ),
           seed,
         ),
         mat('rockDark'),
-        [0, -2.7, 0],
+        [0, -2.8 - 0.6 * rnd(6), 0],
       ),
     )
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2
+      const k = edge(a, seed)
       const tuft = mesh(
         new THREE.IcosahedronGeometry(0.22, 0),
         mat(i % 3 ? 'grassDark' : 'grass'),
-        [Math.sin(a) * r, -0.3, Math.cos(a) * r],
+        [Math.sin(a) * r * k, -0.3, Math.cos(a) * r * k],
       )
       tuft.scale.y = 1.6
-      g.add(tuft)
+      base.add(tuft)
     }
-    g.add(...tree(-1.5, -1.2), ...props(role))
-    return g
+    // Vines hanging over the rock, some ending in a leafy tuft
+    for (let i = 0; i < 7; i++) {
+      const a = rnd(10 + i) * Math.PI * 2
+      const k = edge(a, seed) * 0.97 * r + 0.05
+      const long = 0.5 + 1.4 * rnd(20 + i)
+      const [x, z] = [Math.sin(a) * k, Math.cos(a) * k]
+      base.add(
+        mesh(new THREE.BoxGeometry(0.07, long, 0.07), mat('grassDark'), [
+          x,
+          -0.3 - long / 2,
+          z,
+        ]),
+      )
+      if (i % 2)
+        base.add(
+          mesh(new THREE.IcosahedronGeometry(0.14, 0), mat('grass'), [
+            x,
+            -0.3 - long,
+            z,
+          ]),
+        )
+    }
+    g.add(base)
+
+    // A lower ledge at the back, on most islets
+    if (rnd(7) < 0.6) {
+      const a = Math.PI + (rnd(8) - 0.5) * 1.6
+      const [x, z] = [Math.sin(a) * r * 0.95, Math.cos(a) * r * 0.95]
+      g.add(
+        mesh(new THREE.CylinderGeometry(0.85, 0.8, 0.25, 10), mat('grass'), [
+          x,
+          -1.1,
+          z,
+        ]),
+        mesh(
+          new THREE.ConeGeometry(0.8, 1.3, 8).rotateX(Math.PI),
+          mat('rock'),
+          [x, -1.88, z],
+        ),
+        mesh(new THREE.IcosahedronGeometry(0.3, 0), mat('grassDark'), [
+          x + 0.2,
+          -0.85,
+          z - 0.1,
+        ]),
+      )
+    }
+    // Rocks floating below, as if broken off
+    for (let i = 0; i < 2; i++) {
+      const a = rnd(30 + i) * Math.PI * 2
+      const size = 0.22 + 0.25 * rnd(32 + i)
+      g.add(
+        mesh(new THREE.DodecahedronGeometry(size, 0), mat('rockDark'), [
+          Math.sin(a) * (r + 0.2),
+          -2.2 - 1.2 * rnd(34 + i),
+          Math.cos(a) * (r + 0.2),
+        ]),
+      )
+    }
+    // Bushes along the back, flowers in the grass
+    for (let i = 0; i < 4; i++) {
+      const a = Math.PI + (i - 1.5) * 0.7 + (rnd(40 + i) - 0.5) * 0.3
+      const d = 2.15 + 0.25 * rnd(44 + i)
+      const size = 0.28 + 0.18 * rnd(48 + i)
+      g.add(
+        mesh(
+          new THREE.IcosahedronGeometry(size, 0),
+          mat(i % 2 ? 'grassDark' : 'grass'),
+          [Math.sin(a) * d, size * 0.6, Math.cos(a) * d],
+        ),
+      )
+    }
+    for (let i = 0; i < 9; i++) {
+      const a = rnd(60 + i) * Math.PI * 2
+      const d = 1.6 + 0.8 * rnd(70 + i)
+      g.add(
+        mesh(
+          new THREE.SphereGeometry(0.075, 6, 4),
+          mat(i % 3 ? 'cream' : 'flower'),
+          [Math.sin(a) * d, 0.07, Math.cos(a) * d],
+        ),
+      )
+    }
+    // A waterfall off one side into a lily pond floating below, on some islets
+    if (rnd(80) < 0.4) {
+      const side = rnd(81) < 0.5 ? -1 : 1
+      const [x, z] = [side * (r * 0.92), 0.6]
+      const fall = mesh(new THREE.BoxGeometry(0.06, 3.2, 0.4), mat('water'), [
+        x + side * 0.08,
+        -1.6,
+        z,
+      ])
+      fall.castShadow = false
+      g.add(
+        fall,
+        mesh(new THREE.CylinderGeometry(0.85, 0.75, 0.12, 16), mat('water'), [
+          x + side * 0.5,
+          -3.25,
+          z,
+        ]),
+        mesh(new THREE.CylinderGeometry(0.9, 0.5, 0.35, 12), mat('rock'), [
+          x + side * 0.5,
+          -3.45,
+          z,
+        ]),
+        mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.03, 10), mat('grassDark'), [
+          x + side * 0.75,
+          -3.17,
+          z + 0.3,
+        ]),
+        mesh(new THREE.SphereGeometry(0.11, 8, 6), mat('flower'), [
+          x + side * 0.3,
+          -3.1,
+          z - 0.35,
+        ]),
+      )
+    }
+    g.add(...tree(-1.5, -1.2), ...props(role), ...growth(tier))
+    return bake(g)
   }
 
   function tree(x: number, z: number) {
@@ -316,10 +451,39 @@ export function createTheme(palette: Palette) {
   /** A Cluster: a stack of crates standing for the Items that don't fit. */
   const cluster: Part[] = [part(box(0.5, 0.7, 0.5), 'wood', [0, 0.35, 0])]
 
+  /** Soft clouds drifting around and below the Islands, as one mesh. */
+  function clouds(around: THREE.Box3): THREE.Group {
+    const g = new THREE.Group()
+    const size = around.getSize(new THREE.Vector3())
+    const count = Math.round(4 + (size.x * size.z) / 70)
+    for (let i = 0; i < count; i++) {
+      const x = around.min.x - 4 + rand(i, 1) * (size.x + 8)
+      const z = around.min.z - 4 + rand(i, 2) * (size.z + 8)
+      // Below the Islands, so they never cover one
+      const y = -6 - 2 * rand(i, 4)
+      for (let k = 0; k < 4; k++) {
+        const puff = mesh(
+          new THREE.IcosahedronGeometry(0.4 + 0.35 * rand(i, 10 + k), 1),
+          mat('cloud'),
+          [
+            x + (k - 1.5) * 0.55,
+            y + 0.3 * rand(i, 20 + k),
+            z + 0.4 * rand(i, 30 + k),
+          ],
+        )
+        puff.scale.y = 0.6
+        puff.castShadow = false
+        g.add(puff)
+      }
+    }
+    return bake(g)
+  }
+
   const dispose = () => mats.forEach((m) => m.dispose())
 
   return {
     islet,
+    clouds,
     growth,
     stone,
     tiers,
@@ -331,18 +495,56 @@ export function createTheme(palette: Palette) {
   }
 }
 
+/** Merges an islet into one mesh per material, so a richer islet costs no more draw calls. */
+function bake(g: THREE.Group): THREE.Group {
+  g.updateMatrixWorld(true)
+  const byMaterial = new Map<THREE.Material, THREE.BufferGeometry[]>()
+  const noShadow = new Set<THREE.Material>()
+  g.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return
+    const geo = (
+      o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()
+    ).applyMatrix4(o.matrixWorld)
+    geo.deleteAttribute('uv')
+    o.geometry.dispose()
+    const m = o.material as THREE.Material
+    if (!o.castShadow) noShadow.add(m)
+    byMaterial.set(m, [...(byMaterial.get(m) ?? []), geo])
+  })
+  const out = new THREE.Group()
+  for (const [m, geos] of byMaterial) {
+    const merged = new THREE.Mesh(mergeGeometries(geos)!, m)
+    merged.castShadow = !noShadow.has(m)
+    merged.receiveShadow = true
+    out.add(merged)
+    geos.forEach((geo) => geo.dispose())
+  }
+  return out
+}
+
+/** A number from 0 to 1 that's always the same for the same seed and slot. */
+function rand(seed: number, slot: number) {
+  const r = Math.sin(seed * 12.9898 + slot * 78.233) * 43758.5453
+  return r - Math.floor(r)
+}
+
+/** How far out an islet's edge reaches at angle a, as a share of its radius. */
+function edge(a: number, seed: number) {
+  return (
+    1 +
+    0.07 * Math.sin(a * 3 + seed) +
+    0.05 * Math.sin(a * 5 + seed * 2.3) +
+    0.03 * Math.sin(a * 9 + seed * 0.7)
+  )
+}
+
 /** Gives a round shape an uneven, hand-made edge. The same seed always gives the same edge. */
 function wobbly(geo: THREE.BufferGeometry, seed: number) {
   const p = geo.attributes.position
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i)
     const z = p.getZ(i)
-    const a = Math.atan2(x, z)
-    const k =
-      1 +
-      0.07 * Math.sin(a * 3 + seed) +
-      0.05 * Math.sin(a * 5 + seed * 2.3) +
-      0.03 * Math.sin(a * 9 + seed * 0.7)
+    const k = edge(Math.atan2(x, z), seed)
     p.setXYZ(i, x * k, p.getY(i), z * k)
   }
   geo.computeVertexNormals()
