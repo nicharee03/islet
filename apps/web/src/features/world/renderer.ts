@@ -171,7 +171,10 @@ export function renderWorld(
   // Frame the whole World
   const box = new THREE.Box3().setFromObject(homeIslet)
   islands.forEach((g) => box.expandByObject(g))
-  scene.add(theme.clouds(box))
+  const clouds = theme.clouds(box)
+  // Clouds stay white: no islet's shadow falls on them
+  clouds.traverse((o) => (o.receiveShadow = false))
+  scene.add(clouds)
 
   // Koi swim round every other islet, just below its grass. They ride on the Island, so they move and bob with it.
   const koi: {

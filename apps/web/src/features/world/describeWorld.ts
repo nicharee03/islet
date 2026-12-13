@@ -85,7 +85,8 @@ export const ZONE_SPACING = 6
 /** An islet shows this many open Items as buildings; a Zone with more gets a Cluster for the rest. */
 export const CLUSTER_THRESHOLD = 1
 const KEY_FIELDS = 2
-export const ISLAND_SPACING = 8
+// Wide enough that one row of Islands never covers the next on screen
+export const ISLAND_SPACING = 11
 // Every other islet steps a little aside, so an Island reads as a path, not a ruler.
 const ZIG = 0.9
 
@@ -343,10 +344,10 @@ export function raisedSpot(stageId: number, things: number) {
   return things > 0 && r - Math.floor(r) < 0.5 ? 0 : -1
 }
 
-/** How high an islet floats, from -1.8 to 1.8. The same Stage always floats at the same height. */
+/** How high an islet floats, from -1 to 1. The same Stage always floats at the same height. */
 export function isletHeight(stageId: number) {
   const r = Math.sin(stageId * 12.9898) * 43758.5453
-  return (r - Math.floor(r) - 0.5) * 3.6
+  return (r - Math.floor(r) - 0.5) * 2
 }
 
 function roleOf(i: number, n: number): ZoneRole {
@@ -357,27 +358,36 @@ function roleOf(i: number, n: number): ZoneRole {
 
 /**
  * Where objects stand on an islet, relative to its centre: one big building in the middle, and
- * the Cluster, when there is one, down at the front.
+ * the Cluster, when there is one, at the front, right of the path so the way in stays clear.
  */
 export const SPOTS: [number, number][] = [
   [0, 0.1],
-  [-0.15, 1.45],
+  [0.72, 1.2],
 ]
 
 /**
- * Where Outcome features stand: around the islet's edge, outside the objects' spots, starting
- * at the back.
+ * Where Outcome features stand. The first few have places kept free for them: two at the
+ * front left, either side of the water, then one between the plants and one behind. The rest
+ * go round the back of the rim, inside the edge.
  * shortcut: past these spots features share places; fine until an Island has years of history.
  */
-export const RIM: [number, number][] = Array.from({ length: 16 }, (_, k) => {
-  const a = Math.PI + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * ((2 * Math.PI) / 16)
-  return [1.95 * Math.sin(a), 1.95 * Math.cos(a)]
-})
+export const RIM: [number, number][] = [
+  [-0.8, 1.45],
+  [-1.58, 0.5],
+  [1.58, -0.42],
+  [0.3, -1.6],
+  ...Array.from({ length: 12 }, (_, k): [number, number] => {
+    const a = Math.PI + (k % 2 ? 1 : -1) * Math.ceil((k + 1) / 2) * 0.24
+    return [1.7 * Math.sin(a), 1.7 * Math.cos(a)]
+  }),
+]
 
-/** Where details tuck in: the back half of an islet, between the theme's props. */
-const NOOKS: [number, number][] = Array.from({ length: 8 }, (_, k) => {
-  const a = Math.PI + (k - 3.5) * 0.3
-  return [1.6 * Math.sin(a), 1.6 * Math.cos(a)]
-})
+/** Where details stand: in pairs either side of the path, lighting the way in. */
+const NOOKS: [number, number][] = [
+  [-0.32, 1.36],
+  [0.32, 1.36],
+  [-0.32, 1.1],
+  [0.32, 1.1],
+]
 // shortcut: details stop showing past this many; raise it if long-lived Islands look finished.
 const MAX_DETAILS = 64
