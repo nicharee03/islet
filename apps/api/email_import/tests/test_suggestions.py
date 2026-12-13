@@ -557,3 +557,22 @@ def test_a_stale_suggestion_cannot_be_accepted_only_dismissed(
     assert response.status_code == 400
     assert response.json() == {"detail": [f"This Suggestion no longer applies. {reason}"]}
     assert api.delete(f"/api/email/suggestions/{suggestion.pk}/").status_code == 204
+
+
+@pytest.mark.django_db(transaction=True)
+def test_accepting_works_outside_a_test_transaction(
+    api: APIClient, tracker: Tracker, gmail: dict[str, Any]
+) -> None:
+    """As in a real request: accept locks rows, which needs its own transaction."""
+    item = create_item(tracker, "Acme", {})
+    add(gmail, email("m1"), claude.Reading(title="Globex", values={}))
+    rejected = outcome(tracker, "Rejected")
+    add(
+        gmail,
+        email("m2", day=2),
+        claude.Reading(kind="close", item_id=item.pk, outcome_id=rejected.pk),
+    )
+    check(api, tracker)
+
+    for suggestion in Suggestion.objects.all():
+        assert accept(api, suggestion).status_code == 201

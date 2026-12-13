@@ -267,7 +267,6 @@ def gmail_link(account: str, gmail_id: str) -> str:
     return f"https://mail.google.com/mail/{query}#all/{urllib.parse.quote(gmail_id, safe='')}"
 
 
-@transaction.atomic
 def stale_reason(suggestion: Suggestion, item: Item | None = None) -> str | None:
     """Why a move or close no longer applies to its Item, or None if it still does.
 
@@ -275,7 +274,7 @@ def stale_reason(suggestion: Suggestion, item: Item | None = None) -> str | None
     """
     if suggestion.kind == SuggestionKind.NEW_ITEM:
         return None
-    if suggestion.matched:
+    if item is None and suggestion.matched:
         item = suggestion.item
         if item is None:
             return "Its Item was deleted."
@@ -294,6 +293,7 @@ def stale_reason(suggestion: Suggestion, item: Item | None = None) -> str | None
     return None
 
 
+@transaction.atomic
 def accept(
     suggestion: Suggestion,
     title: str | None = None,
@@ -320,7 +320,14 @@ def accept(
             raise ValidationError({"item": ["Pick the Item this email is about."]})
         elif item.tracker_id != tracker.pk:
             raise ValidationError({"item": ["This Item belongs to another Tracker."]})
-        reason = stale_reason(suggestion, item)
+        if item is not None:
+            # Locked, so a change made meanwhile (closing it in another tab) is seen.
+            item = Item.objects.select_for_update().filter(pk=item.pk).first()
+            if item is None and not suggestion.matched:
+                raise ValidationError({"item": ["There is no such Item."]})
+        reason = stale_reason(suggestion, item) or (
+            "Its Item was deleted." if item is None else None
+        )
         if reason or item is None:  # A gone Item always has a reason
             raise ValidationError({"detail": [f"This Suggestion no longer applies. {reason}"]})
         if suggestion.kind == SuggestionKind.MOVE and suggestion.stage:
