@@ -123,6 +123,8 @@ def _skipped(phrases: tuple[str, ...], email: google.Email) -> bool:
     return any(phrase in text for phrase in phrases)
 
 
+# shortcut: runs inside the request, so a big first import keeps the user waiting; move it
+# to a background job if imports get slow.
 def check_email(tracker: Tracker) -> ImportResult:
     """Reads the Tracker's new matching emails and saves a Suggestion for each new Item.
 

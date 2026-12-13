@@ -1,3 +1,4 @@
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -41,7 +42,7 @@ def field_id(tracker: Tracker, name: str) -> str:
 
 
 @pytest.fixture
-def gmail(ada: User, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+def gmail(ada: User, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, Any]]:
     """Gmail and Claude, mocked. Ada has agreed to the notice and connected Gmail."""
     conn = services.connection(ada)
     conn.refresh_token = services.encrypt("refresh-secret")
@@ -97,7 +98,12 @@ def test_an_import_suggests_new_items_with_checked_values(
     response = check(api, tracker)
 
     assert response.status_code == 200
-    assert response.json() == {"suggested": 1, "failed": 0, "remaining": 0, "needs_reconnect": False}
+    assert response.json() == {
+        "suggested": 1,
+        "failed": 0,
+        "remaining": 0,
+        "needs_reconnect": False,
+    }
     [suggestion] = listed(api, tracker)
     assert suggestion["title"] == "Acme - Backend engineer"
     assert suggestion["values"] == {company: "Acme"}  # The bad Salary is dropped

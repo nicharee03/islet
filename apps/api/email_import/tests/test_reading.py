@@ -2,9 +2,12 @@
 
 import base64
 import json
+from collections.abc import Iterator
+from datetime import datetime
 from types import SimpleNamespace
 from typing import Any
 
+import anthropic
 import pytest
 from django.test import override_settings
 
@@ -12,7 +15,9 @@ from accounts.models import User
 from email_import import claude, google
 from tracking.services import create_tracker
 
-B64 = lambda text: base64.urlsafe_b64encode(text.encode()).decode().rstrip("=")  # noqa: E731
+
+def b64(text: str) -> str:
+    return base64.urlsafe_b64encode(text.encode()).decode().rstrip("=")
 
 
 def test_a_gmail_message_parses_to_its_headers_date_and_plain_text() -> None:
@@ -27,8 +32,8 @@ def test_a_gmail_message_parses_to_its_headers_date_and_plain_text() -> None:
                 {"name": "From", "value": "Acme <jobs@acme.example>"},
             ],
             "parts": [
-                {"mimeType": "text/html", "body": {"data": B64("<p>html</p>")}},
-                {"mimeType": "text/plain", "body": {"data": B64("Hello\n\n  Ada")}},
+                {"mimeType": "text/html", "body": {"data": b64("<p>html</p>")}},
+                {"mimeType": "text/plain", "body": {"data": b64("Hello\n\n  Ada")}},
             ],
         },
     }
@@ -44,14 +49,14 @@ def test_an_html_only_message_falls_back_to_its_text() -> None:
     message = {
         "id": "m1",
         "internalDate": "0",
-        "payload": {"mimeType": "text/html", "body": {"data": B64("<b>Hi</b> &amp; bye")}},
+        "payload": {"mimeType": "text/html", "body": {"data": b64("<b>Hi</b> &amp; bye")}},
     }
 
     assert google.parse_message(message).body == "Hi & bye"
 
 
 @pytest.fixture
-def reply(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+def reply(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, Any]]:
     """The Claude client, mocked to return one reply and record the request."""
     state: dict[str, Any] = {}
 
@@ -63,7 +68,7 @@ def reply(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
         )
 
     client = SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(create=create)))
-    monkeypatch.setattr(claude.anthropic, "Anthropic", lambda api_key: client)
+    monkeypatch.setattr(anthropic, "Anthropic", lambda api_key: client)
     with override_settings(ANTHROPIC_API_KEY="test-key"):
         yield state
 
@@ -77,7 +82,7 @@ def test_claude_reads_a_new_item_keyed_by_field_id(ada: User, reply: dict[str, A
         "title": " Acme - SRE ",
         "values": {f"field_{company.pk}": "Acme", f"field_{mode.pk}": None},
     }
-    email = google.Email("m1", "Thanks", "jobs@acme.example", google.datetime.now(), "s", "b")
+    email = google.Email("m1", "Thanks", "jobs@acme.example", datetime.now(), "s", "b")
 
     reading = claude.read(email, fields, [])
 
@@ -102,14 +107,14 @@ def test_claude_suggests_nothing_for_other_emails(
     reply: dict[str, Any], data: dict[str, Any], stop_reason: str
 ) -> None:
     reply["data"], reply["stop_reason"] = data, stop_reason
-    email = google.Email("m1", "Hi", "x@example.com", google.datetime.now(), "s", "b")
+    email = google.Email("m1", "Hi", "x@example.com", datetime.now(), "s", "b")
 
     assert claude.read(email, [], []) is None
 
 
 def test_claude_stopping_early_is_an_error_to_retry(reply: dict[str, Any]) -> None:
     reply["data"], reply["stop_reason"] = {}, "max_tokens"
-    email = google.Email("m1", "Hi", "x@example.com", google.datetime.now(), "s", "b")
+    email = google.Email("m1", "Hi", "x@example.com", datetime.now(), "s", "b")
 
     with pytest.raises(claude.ClaudeError):
         claude.read(email, [], [])
