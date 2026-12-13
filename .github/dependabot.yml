@@ -33,3 +33,9 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+
+  # Base images of the production Dockerfile and the development ones.
+  - package-ecosystem: docker
+    directories: [/, /apps/api, /apps/web]
+    schedule:
+      interval: weekly
