@@ -175,10 +175,15 @@ def check_email(tracker: Tracker) -> ImportResult:
         return email, claude.read(email, fields, open_items)
 
     suggested = failed = 0
+    unavailable: claude.ClaudeUnavailable | None = None
     with ThreadPoolExecutor(READERS) as pool:
         for gmail_id, future in zip(batch, [pool.submit(read, i) for i in batch], strict=True):
             try:
                 email, reading = future.result()
+            except claude.ClaudeUnavailable as e:
+                unavailable = e  # Not this email's fault, so it counts no attempt
+                pool.shutdown(wait=False, cancel_futures=True)
+                break
             except (google.GoogleError, claude.ClaudeError, KeyError, ValueError):
                 if _give_up(tracker, gmail_id):
                     continue
@@ -203,6 +208,8 @@ def check_email(tracker: Tracker) -> ImportResult:
             except IntegrityError:
                 continue  # Another import handled it at the same time
 
+    if unavailable:
+        raise unavailable  # The cursor stays put, so the next check reads these emails again
     remaining = len(new_ids) - len(batch)
     if not failed and not remaining:
         since = started

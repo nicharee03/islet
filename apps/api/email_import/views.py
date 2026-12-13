@@ -11,7 +11,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from accounts.models import User
-from email_import import google, services
+from email_import import claude, google, services
 from email_import.models import Suggestion
 from email_import.serializers import (
     AcceptSerializer,
@@ -120,7 +120,7 @@ def check_email(request: Request, tracker_id: int) -> Response:
         result = services.check_email(tracker)
     except DjangoValidationError as e:
         raise ValidationError({"detail": e.messages}) from e
-    except google.GoogleError as e:
+    except (google.GoogleError, claude.ClaudeUnavailable) as e:
         return Response({"detail": [str(e)]}, status=status.HTTP_502_BAD_GATEWAY)
     return Response(ImportResultSerializer(result).data)
 

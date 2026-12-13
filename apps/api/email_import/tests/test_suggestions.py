@@ -374,3 +374,23 @@ def test_a_suggestion_is_only_accepted_once(
 
     assert Item.objects.filter(tracker=tracker).count() == 1
     assert first.title == "Acme"
+
+
+def test_claude_being_unavailable_stops_the_check_and_blames_no_email(
+    api: APIClient, tracker: Tracker, gmail: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    add(gmail, email("m1"), claude.Reading(title="Acme", values={}))
+    add(gmail, email("m2", day=2), claude.Reading(title="Globex", values={}))
+
+    def unavailable(e: google.Email, fields: Any, open_items: Any) -> Any:
+        gmail["read"].append(e.gmail_id)
+        raise claude.ClaudeUnavailable("Your Claude account has no credit left.")
+
+    monkeypatch.setattr(claude, "read", unavailable)
+    responses = [check(api, tracker) for _ in range(4)]
+
+    assert {r.status_code for r in responses} == {502}
+    assert responses[0].json() == {"detail": ["Your Claude account has no credit left."]}
+    assert not FailedEmail.objects.exists()
+    assert not HandledEmail.objects.exists()  # Nothing given up on
+    assert not TrackerEmailImport.objects.filter(since__gt=timezone.now() - timedelta(days=29))
