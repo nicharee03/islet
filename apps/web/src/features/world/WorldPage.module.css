@@ -1,22 +1,57 @@
 .page {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: var(--space-3);
+  min-height: 0;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The map fills what the header leaves; the controls float over it */
+.frame {
+  position: relative;
+  flex: 1;
+  min-height: 240px;
 }
 
 .tools {
+  position: absolute;
+  right: var(--space-3);
+  bottom: var(--space-3);
+  z-index: 2;
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.tools button {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--color-bg);
+  font-size: var(--font-size-md);
+  line-height: 1;
 }
 
 .stage {
-  position: relative;
-  height: 70vh;
-  min-height: 320px;
+  position: absolute;
+  inset: 0;
   overflow: hidden;
   border-radius: var(--radius-lg);
-  background: var(--world-sky);
+  background: radial-gradient(
+    ellipse at 50% 30%,
+    #24304a,
+    var(--world-sky) 70%
+  );
 }
 
 .stage:focus-visible {
@@ -35,9 +70,10 @@
   left: 0;
   min-height: 32px;
   padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background: var(--color-bg);
+  background: rgb(14 18 32 / 85%);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 30%);
   color: var(--color-text);
   font-size: var(--font-size-sm);
   white-space: nowrap;

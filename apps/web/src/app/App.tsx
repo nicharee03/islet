@@ -1,4 +1,4 @@
-import { Link, Navigate, Outlet, Route, Routes } from 'react-router'
+import { Link, Navigate, NavLink, Outlet, Route, Routes } from 'react-router'
 import { api } from '../shared/api/client'
 import { AuthProvider } from '../features/auth/AuthProvider'
 import { useAuth } from '../features/auth/authContext'
@@ -62,9 +62,9 @@ function SignedInLayout() {
           <Link to="/">Islet</Link>
         </h1>
         <nav className={styles.nav}>
-          <Link to="/world">World</Link>
-          <Link to="/upcoming">Upcoming</Link>
-          <Link to="/profile">Profile</Link>
+          <NavLink to="/world">World</NavLink>
+          <NavLink to="/upcoming">Upcoming</NavLink>
+          <NavLink to="/profile">Profile</NavLink>
           <button type="button" onClick={signOut}>
             Sign out
           </button>

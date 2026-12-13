@@ -1,18 +1,30 @@
 .main {
-  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  padding: var(--space-3) var(--space-4);
+}
+
+/* A page that fills the window (the World) gets exactly the window: no page scrolling */
+.main:has([data-fill]) {
+  height: 100dvh;
 }
 
 .header {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: var(--space-3);
   margin-bottom: var(--space-3);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .title {
   margin: 0;
-  font-size: var(--font-size-xl);
+  font-size: var(--font-size-lg);
+  letter-spacing: 0.02em;
 }
 
 .title a {
@@ -22,10 +34,29 @@
 
 .nav {
   display: flex;
-  align-items: baseline;
-  gap: var(--space-3);
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.nav a {
+  padding: var(--space-1) var(--space-3);
+  border-radius: 999px;
+  color: var(--color-text-muted);
+  text-decoration: none;
+}
+
+.nav a:hover {
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.nav a[aria-current='page'] {
+  color: var(--color-bg);
+  background: var(--color-accent);
 }
 
 .footer {
-  margin-top: var(--space-5);
+  margin-top: auto;
+  padding-top: var(--space-3);
 }
