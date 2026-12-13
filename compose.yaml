@@ -25,6 +25,8 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # The e2e run raises it: every journey signs up, faster than a person would.
+      DJANGO_AUTH_THROTTLE_RATE: ${DJANGO_AUTH_THROTTLE_RATE:-20/min}
     ports:
       - "8000:8000"
     volumes:
