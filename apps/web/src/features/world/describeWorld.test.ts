@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  CLUSTER_THRESHOLD,
   describeWorld,
   ISLAND_SPACING,
   SPOTS,
@@ -10,6 +11,13 @@ const tracker = (id: number, stageNames: string[], archived = false) => ({
   id,
   name: `Tracker ${id}`,
   archived_at: archived ? '2026-12-12T00:00:00Z' : null,
+  fields: [] as {
+    id: number
+    name: string
+    type: 'text' | 'number'
+    choices: string[]
+    position: number
+  }[],
   stages: stageNames.map((name, position) => ({
     id: id * 100 + position,
     name,
@@ -17,43 +25,52 @@ const tracker = (id: number, stageNames: string[], archived = false) => ({
   })),
 })
 const stages = (n: number) => Array.from({ length: n }, (_, i) => `Stage ${i}`)
+const item = (id: number, stage: number, closed = false) => ({
+  id,
+  title: `Item ${id}`,
+  stage,
+  closed_at: closed ? '2026-12-12T00:00:00Z' : null,
+  values: {} as Record<string, unknown>,
+})
+const world = (
+  trackers: ReturnType<typeof tracker>[],
+  items: ReturnType<typeof item>[] = [],
+  layout: 'across' | 'down' = 'across',
+  tasks: { item: number; title: string; day: string }[] = [],
+) => describeWorld({ trackers, items, tasks }, layout)
 
 describe('describeWorld', () => {
   it('makes one Island per Tracker and one Zone per Stage, in Stage order', () => {
     const t = tracker(1, ['Wishlist', 'Applied', 'Offer'])
     t.stages.reverse() // the API's order isn't trusted: position is
 
-    const world = describeWorld([t, tracker(2, ['Idea', 'Done'])], [], 'across')
+    const w = world([t, tracker(2, ['Idea', 'Done'])])
 
-    expect(world.islands.map((i) => i.trackerId)).toEqual([1, 2])
-    expect(world.islands[0].name).toBe('Tracker 1')
-    expect(world.islands[0].zones.map((z) => z.name)).toEqual([
+    expect(w.islands.map((i) => i.trackerId)).toEqual([1, 2])
+    expect(w.islands[0].name).toBe('Tracker 1')
+    expect(w.islands[0].zones.map((z) => z.name)).toEqual([
       'Wishlist',
       'Applied',
       'Offer',
     ])
-    expect(world.islands[0].zones[0].stageId).toBe(100)
+    expect(w.islands[0].zones[0].stageId).toBe(100)
   })
 
   it('leaves out Archived Trackers', () => {
-    const world = describeWorld(
+    const w = world(
       [tracker(1, stages(3)), tracker(2, stages(3), true)],
       [],
       'across',
     )
 
-    expect(world.islands.map((i) => i.trackerId)).toEqual([1])
+    expect(w.islands.map((i) => i.trackerId)).toEqual([1])
   })
 
   it.each([3, 4, 5, 6, 7, 8])(
     'lays %i Zones out evenly, centred, one step apart',
     (n) => {
       for (const layout of ['across', 'down'] as const) {
-        const [island] = describeWorld(
-          [tracker(1, stages(n))],
-          [],
-          layout,
-        ).islands
+        const [island] = world([tracker(1, stages(n))], [], layout).islands
         const along = island.zones.map((z) => (layout === 'across' ? z.x : z.z))
         const aside = island.zones.map((z) => (layout === 'across' ? z.z : z.x))
 
@@ -69,8 +86,8 @@ describe('describeWorld', () => {
   it('stacks Islands the other way from their Zones, without overlap', () => {
     const trackers = [tracker(1, stages(3)), tracker(2, stages(8))]
 
-    const across = describeWorld(trackers, [], 'across').islands
-    const down = describeWorld(trackers, [], 'down').islands
+    const across = world(trackers, [], 'across').islands
+    const down = world(trackers, [], 'down').islands
 
     const rowOf = (zones: { z: number }[]) =>
       zones.reduce((s, z) => s + z.z, 0) / zones.length
@@ -88,7 +105,7 @@ describe('describeWorld', () => {
 
   it('gives the first, middle and last Zones their roles, whatever the Stages are called', () => {
     const roles = (n: number) =>
-      describeWorld([tracker(1, stages(n))], [], 'across').islands[0].zones.map(
+      world([tracker(1, stages(n))], [], 'across').islands[0].zones.map(
         (z) => z.role,
       )
 
@@ -99,14 +116,8 @@ describe('describeWorld', () => {
 
   it("puts each open Item on its Stage's islet, once, and leaves closed Items out", () => {
     const t = tracker(1, ['Wishlist', 'Applied'])
-    const item = (id: number, stage: number, closed = false) => ({
-      id,
-      title: `Item ${id}`,
-      stage,
-      closed_at: closed ? '2026-12-12T00:00:00Z' : null,
-    })
 
-    const [island] = describeWorld(
+    const [island] = world(
       [t],
       [item(3, 101), item(1, 100), item(2, 100), item(4, 100, true)],
       'across',
@@ -130,5 +141,51 @@ describe('describeWorld', () => {
   it('gives every object its own spot until the islet is full', () => {
     expect(new Set(SPOTS.map(String)).size).toBe(SPOTS.length)
     expect(SPOTS.length).toBeGreaterThanOrEqual(25)
+  })
+
+  it('shows every Item in a Zone at the threshold, and gathers the rest into a Cluster above it', () => {
+    const t = tracker(1, ['Wishlist'])
+    const items = (n: number) =>
+      Array.from({ length: n }, (_, k) => item(k + 1, 100))
+
+    const at = world([t], items(CLUSTER_THRESHOLD)).islands[0].zones[0]
+    const over = world([t], items(CLUSTER_THRESHOLD + 1)).islands[0].zones[0]
+    const many = world([t], items(50)).islands[0].zones[0]
+
+    expect(at.objects).toHaveLength(CLUSTER_THRESHOLD)
+    expect(at.cluster).toBeNull()
+    expect(over.objects).toHaveLength(CLUSTER_THRESHOLD - 1)
+    expect(over.cluster?.count).toBe(2)
+    expect(many.objects.length + many.cluster!.count).toBe(50)
+    const spots = [...many.objects, many.cluster!].map((o) => `${o.x},${o.z}`)
+    expect(new Set(spots).size).toBe(spots.length)
+  })
+
+  it('sums up an Item with its first filled-in Fields and its next dated Task', () => {
+    const t = tracker(1, ['Wishlist'])
+    t.fields = [
+      { id: 3, name: 'Notes', type: 'text', choices: [], position: 2 },
+      { id: 1, name: 'Company', type: 'text', choices: [], position: 0 },
+      { id: 2, name: 'Salary', type: 'number', choices: [], position: 1 },
+    ]
+    const acme = {
+      ...item(1, 100),
+      values: { 1: 'Acme', 2: null, 3: 'Remote' },
+    }
+    const tasks = [
+      { item: 1, title: 'Send CV', day: '2027-01-05' },
+      { item: 1, title: 'Follow up', day: '2027-01-09' },
+    ]
+
+    const [object] = world([t], [acme, item(2, 100)], 'across', tasks)
+      .islands[0].zones[0].objects
+
+    expect(object.summary).toEqual({
+      fields: [
+        { name: 'Company', value: 'Acme' },
+        { name: 'Notes', value: 'Remote' },
+      ],
+      nextTask: { title: 'Send CV', day: '2027-01-05' },
+    })
   })
 })

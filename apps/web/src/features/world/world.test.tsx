@@ -1,0 +1,152 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { App } from '../../app/App'
+import { stubApi } from '../../test/stubApi'
+import { CLUSTER_THRESHOLD } from './describeWorld'
+
+// jsdom has no WebGL: the renderer is replaced, and everything else is real.
+vi.mock('./renderer', () => ({
+  renderWorld: () => ({
+    focus() {},
+    zoom() {},
+    pan() {},
+    home() {},
+    dispose() {},
+  }),
+}))
+
+const me = { status: 200, body: { email: 'a@example.com', time_zone: 'UTC' } }
+const stages = ['Wishlist', 'Applied'].map((name, position) => ({
+  id: position + 1,
+  name,
+  position,
+}))
+const fields = [
+  { id: 1, name: 'Company', type: 'text', choices: [], position: 0 },
+]
+const tracker = {
+  id: 7,
+  name: 'Job Search 2027',
+  template: 'job-applications',
+  created_at: '2026-12-12T00:00:00Z',
+  archived_at: null,
+  milestones: 0,
+  stages,
+  fields,
+}
+const item = (id: number, stage: number) => ({
+  id,
+  tracker: 7,
+  stage,
+  title: `Item ${id}`,
+  values: { 1: `Company ${id}` },
+  outcome: null,
+  closed_at: null,
+  created_at: '2026-12-12T00:00:00Z',
+  updated_at: '2026-12-12T00:00:00Z',
+})
+const crowded = Array.from({ length: CLUSTER_THRESHOLD + 3 }, (_, k) =>
+  item(k + 10, 2),
+)
+
+beforeEach(() => {
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  }))
+  stubApi({
+    'GET /api/accounts/me/': me,
+    'GET /api/trackers/': { status: 200, body: [tracker] },
+    'GET /api/items/?closed=false': {
+      status: 200,
+      body: [item(1, 1), ...crowded],
+    },
+    'GET /api/tasks/upcoming/': {
+      status: 200,
+      body: [
+        {
+          id: 5,
+          item: 1,
+          item_title: 'Item 1',
+          tracker: 7,
+          tracker_name: 'Job Search 2027',
+          title: 'Send CV',
+          due_date: '2027-01-05',
+          day: '2027-01-05',
+          urgency: 'later',
+        },
+      ],
+    },
+    'GET /api/trackers/7/': {
+      status: 200,
+      body: { ...tracker, outcomes: [] },
+    },
+    'GET /api/items/?tracker=7&closed=false': {
+      status: 200,
+      body: [item(1, 1), ...crowded],
+    },
+  })
+})
+
+function renderWorld() {
+  render(
+    <MemoryRouter initialEntries={['/world']}>
+      <App />
+    </MemoryRouter>,
+  )
+}
+
+describe('World', () => {
+  it('sums up an Item when its object gets keyboard focus, and hides it on blur', async () => {
+    renderWorld()
+    const user = userEvent.setup()
+    const wishlist = await screen.findByRole('group', { name: 'Wishlist' })
+
+    const object = within(wishlist).getByRole('button', { name: 'Item 1' })
+    // Tab until Item 1's object has focus, as a keyboard user would
+    while (document.activeElement !== object) await user.tab()
+    expect(object).toHaveFocus()
+
+    const summary = screen.getByRole('tooltip')
+    expect(object).toHaveAccessibleDescription(/Item 1/)
+    expect(summary).toHaveTextContent('Company: Company 1')
+    expect(summary).toHaveTextContent(/Next: Send CV/)
+
+    await user.tab()
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+
+  it('shows a Cluster with the count of Items that do not fit, which opens the Board at that Stage', async () => {
+    renderWorld()
+    const user = userEvent.setup()
+    const applied = await screen.findByRole('group', { name: 'Applied' })
+
+    const objects = within(applied).getAllByRole('button', { name: /^Item/ })
+    expect(objects).toHaveLength(CLUSTER_THRESHOLD - 1)
+    const cluster = within(applied).getByRole('button', {
+      name: '4 more Items in Applied',
+    })
+    expect(cluster).toHaveTextContent('+4')
+
+    await user.click(cluster)
+
+    const columns = within(
+      await screen.findByRole('list', { name: 'Stages' }),
+    ).getAllByRole('heading')
+    expect(columns.map((c) => c.textContent)).toEqual(['Applied'])
+    expect(screen.getByRole('link', { name: 'Show all Stages' })).toBeVisible()
+  })
+
+  it('sums up an Item on hover too', async () => {
+    renderWorld()
+    const user = userEvent.setup()
+    const wishlist = await screen.findByRole('group', { name: 'Wishlist' })
+
+    await user.hover(within(wishlist).getByRole('button', { name: 'Item 1' }))
+
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Item 1')
+  })
+})

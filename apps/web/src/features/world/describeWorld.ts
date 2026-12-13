@@ -1,4 +1,5 @@
 import type { Schemas } from '../../shared/api/client'
+import { formatValue } from '../../shared/formatValue'
 
 /** Wide screens lay each Island's islets out across, tall screens down. */
 export type Layout = 'across' | 'down'
@@ -14,6 +15,8 @@ export type WorldZone = {
   x: number
   z: number
   objects: WorldObject[]
+  /** The Items that don't fit, shown as one object with their count. */
+  cluster: { count: number; x: number; z: number } | null
 }
 
 /** One open Item, drawn as an object on its Stage's islet. */
@@ -22,6 +25,13 @@ export type WorldObject = {
   title: string
   x: number
   z: number
+  summary: Summary
+}
+
+/** What hovering or focusing an object shows. */
+export type Summary = {
+  fields: { name: string; value: string }[]
+  nextTask: { title: string; day: string } | null
 }
 
 export type WorldIsland = {
@@ -33,20 +43,33 @@ export type WorldIsland = {
 export type World = { layout: Layout; islands: WorldIsland[] }
 
 export const ZONE_SPACING = 7
+/** A Zone with more open Items than this shows one fewer objects and a Cluster for the rest. */
+export const CLUSTER_THRESHOLD = 12
+const KEY_FIELDS = 2
 export const ISLAND_SPACING = 9
 // Every other islet steps a little aside, so an Island reads as a path, not a ruler.
 const ZIG = 0.9
 
 type TrackerInput = Pick<
   Schemas['Tracker'],
-  'id' | 'name' | 'archived_at' | 'stages'
+  'id' | 'name' | 'archived_at' | 'stages' | 'fields'
 >
-type ItemInput = Pick<Schemas['Item'], 'id' | 'title' | 'stage' | 'closed_at'>
+type ItemInput = Pick<
+  Schemas['Item'],
+  'id' | 'title' | 'stage' | 'closed_at' | 'values'
+>
+type TaskInput = Pick<Schemas['UpcomingTask'], 'item' | 'title' | 'day'>
+
+export type WorldData = {
+  trackers: TrackerInput[]
+  items: ItemInput[]
+  /** Open dated Tasks, soonest first, as the Upcoming endpoint gives them. */
+  tasks: TaskInput[]
+}
 
 /** Turns tracking data into a render-ready World: one Island per Tracker, one islet per Stage. */
 export function describeWorld(
-  trackers: TrackerInput[],
-  items: ItemInput[],
+  { trackers, items, tasks }: WorldData,
   layout: Layout,
 ): World {
   const live = trackers.filter((t) => !t.archived_at)
@@ -54,7 +77,24 @@ export function describeWorld(
   for (const item of [...items].sort((a, b) => a.id - b.id))
     if (!item.closed_at)
       byStage.set(item.stage, [...(byStage.get(item.stage) ?? []), item])
+  const nextTask = new Map<number, TaskInput>()
+  for (const task of tasks)
+    if (!nextTask.has(task.item)) nextTask.set(task.item, task)
   const islands = live.map((tracker, row) => {
+    const fields = [...tracker.fields].sort((a, b) => a.position - b.position)
+    const summarise = (item: ItemInput): Summary => {
+      const task = nextTask.get(item.id)
+      return {
+        fields: fields
+          .map((f) => ({
+            name: f.name,
+            value: formatValue(f, item.values?.[f.id]),
+          }))
+          .filter((f) => f.value)
+          .slice(0, KEY_FIELDS),
+        nextTask: task ? { title: task.title, day: task.day } : null,
+      }
+    }
     const stages = [...tracker.stages].sort((a, b) => a.position - b.position)
     const n = stages.length
     return {
@@ -71,17 +111,36 @@ export function describeWorld(
           name: stage.name,
           role: roleOf(i, n),
           ...centre,
-          objects: (byStage.get(stage.id) ?? []).map((item, k) => ({
-            itemId: item.id,
-            title: item.title,
-            x: centre.x + SPOTS[k % SPOTS.length][0],
-            z: centre.z + SPOTS[k % SPOTS.length][1],
-          })),
+          ...place(byStage.get(stage.id) ?? [], centre, summarise),
         }
       }),
     }
   })
   return { layout, islands }
+}
+
+function place(
+  items: ItemInput[],
+  centre: { x: number; z: number },
+  summarise: (item: ItemInput) => Summary,
+) {
+  const crowded = items.length > CLUSTER_THRESHOLD
+  const shown = crowded ? items.slice(0, CLUSTER_THRESHOLD - 1) : items
+  const at = (k: number) => ({
+    x: centre.x + SPOTS[k][0],
+    z: centre.z + SPOTS[k][1],
+  })
+  return {
+    objects: shown.map((item, k) => ({
+      itemId: item.id,
+      title: item.title,
+      ...at(k),
+      summary: summarise(item),
+    })),
+    cluster: crowded
+      ? { count: items.length - shown.length, ...at(shown.length) }
+      : null,
+  }
 }
 
 function roleOf(i: number, n: number): ZoneRole {
@@ -90,11 +149,7 @@ function roleOf(i: number, n: number): ZoneRole {
   return i === Math.floor((n - 1) / 2) ? 'middle' : null
 }
 
-/**
- * Where objects stand on an islet, relative to its centre, front first. The back is left to the
- * theme's props.
- * shortcut: past these spots objects share places, until Clusters gather crowded Zones.
- */
+/** Where objects stand on an islet, relative to its centre, front first. The back is left to the theme's props. */
 export const SPOTS: [number, number][] = (() => {
   const spots: [number, number][] = []
   for (let x = -2.1; x <= 2.11; x += 0.6)

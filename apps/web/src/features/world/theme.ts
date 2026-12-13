@@ -202,9 +202,15 @@ export function createTheme(palette: Palette) {
     material: mat('cream'),
   }
 
+  /** A Cluster: a stack of crates standing for the Items that don't fit. */
+  const cluster = {
+    geometry: new THREE.BoxGeometry(0.5, 0.7, 0.5).translate(0, 0.35, 0),
+    material: mat('wood'),
+  }
+
   const dispose = () => mats.forEach((m) => m.dispose())
 
-  return { islet, stone, object, dispose }
+  return { islet, stone, object, cluster, dispose }
 }
 
 /** Gives a round shape an uneven, hand-made edge. The same seed always gives the same edge. */

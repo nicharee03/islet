@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, type Schemas } from '../../shared/api/client'
 import form from '../../shared/forms/Form.module.css'
 import { Field, FormErrors } from '../../shared/forms/FormParts'
@@ -12,6 +12,8 @@ type Loaded = { tracker: Schemas['TrackerDetail']; items: Schemas['Item'][] }
 /** A Tracker's Board: one column per Stage, in order, holding its Items. */
 export function BoardPage() {
   const id = Number(useParams().id)
+  // A Cluster in the World opens the Board showing only its Stage.
+  const onlyStage = Number(useSearchParams()[0].get('stage')) || null
   const navigate = useNavigate()
   const [loaded, setLoaded] = useState<Loaded | 'missing' | null>(null)
   const [restored, setRestored] = useState(0) // reloads the Board after a restore
@@ -139,47 +141,55 @@ export function BoardPage() {
           Closed Items
         </label>
       </fieldset>
+      {onlyStage && (
+        <p>
+          <Link to={`/trackers/${tracker.id}`}>Show all Stages</Link>
+        </p>
+      )}
       <ol className={styles.board} aria-label="Stages">
-        {tracker.stages.map((stage) => {
-          const here = items.filter((item) => item.stage === stage.id)
-          return (
-            <li key={stage.id} className={styles.column}>
-              <h3 className={styles.stage}>{stage.name}</h3>
-              {here.length === 0 ? (
-                <p className={styles.empty}>No Items</p>
-              ) : (
-                <ul className={styles.items} aria-label={stage.name}>
-                  {here.map((item) => (
-                    <li key={item.id} className={styles.item}>
-                      <Link to={`/items/${item.id}`}>{item.title}</Link>
-                      {item.closed_at ? (
-                        <p className={styles.outcome}>
-                          {
-                            tracker.outcomes.find((o) => o.id === item.outcome)
-                              ?.label
-                          }
-                        </p>
-                      ) : (
-                        <select
-                          aria-label={`Move ${item.title}`}
-                          className={styles.move}
-                          value={item.stage}
-                          onChange={(e) => move(item, Number(e.target.value))}
-                        >
-                          {tracker.stages.map((s) => (
-                            <option key={s.id} value={s.id}>
-                              {s.name}
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </li>
-          )
-        })}
+        {tracker.stages
+          .filter((stage) => !onlyStage || stage.id === onlyStage)
+          .map((stage) => {
+            const here = items.filter((item) => item.stage === stage.id)
+            return (
+              <li key={stage.id} className={styles.column}>
+                <h3 className={styles.stage}>{stage.name}</h3>
+                {here.length === 0 ? (
+                  <p className={styles.empty}>No Items</p>
+                ) : (
+                  <ul className={styles.items} aria-label={stage.name}>
+                    {here.map((item) => (
+                      <li key={item.id} className={styles.item}>
+                        <Link to={`/items/${item.id}`}>{item.title}</Link>
+                        {item.closed_at ? (
+                          <p className={styles.outcome}>
+                            {
+                              tracker.outcomes.find(
+                                (o) => o.id === item.outcome,
+                              )?.label
+                            }
+                          </p>
+                        ) : (
+                          <select
+                            aria-label={`Move ${item.title}`}
+                            className={styles.move}
+                            value={item.stage}
+                            onChange={(e) => move(item, Number(e.target.value))}
+                          >
+                            {tracker.stages.map((s) => (
+                              <option key={s.id} value={s.id}>
+                                {s.name}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            )
+          })}
       </ol>
 
       {!showClosed && (
