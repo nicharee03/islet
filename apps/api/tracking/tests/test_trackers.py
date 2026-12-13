@@ -75,12 +75,13 @@ def test_the_list_carries_each_trackers_stages_in_order(api: APIClient) -> None:
     assert [s["name"] for s in listed] == [s["name"] for s in reversed(stages)]
 
 
-def test_the_list_carries_each_trackers_fields(api: APIClient) -> None:
+def test_the_list_carries_each_trackers_fields_and_outcomes(api: APIClient) -> None:
     tracker = create(api).json()
 
-    listed = api.get("/api/trackers/").json()[0]["fields"]
+    listed = api.get("/api/trackers/").json()[0]
 
-    assert listed == tracker["fields"]
+    assert listed["fields"] == tracker["fields"]
+    assert listed["outcomes"] == tracker["outcomes"]
 
 
 def test_users_only_see_their_own_trackers(api: APIClient, grace: User) -> None:

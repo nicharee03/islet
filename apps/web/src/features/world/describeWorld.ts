@@ -1,5 +1,6 @@
 import type { Schemas } from '../../shared/api/client'
 import { formatValue } from '../../shared/formatValue'
+import { itemTier, outcomeFeature, type OutcomeFeature } from './tiers'
 
 /** Wide screens lay each Island's islets out across, tall screens down. */
 export type Layout = 'across' | 'down'
@@ -17,12 +18,26 @@ export type WorldZone = {
   objects: WorldObject[]
   /** The Items that don't fit, shown as one object with their count. */
   cluster: { count: number; x: number; z: number } | null
+  /** Closed Items that reached this Stage, kept as permanent features. */
+  features: WorldFeature[]
+}
+
+/** A closed Item, drawn as a lasting feature where it ended up. */
+export type WorldFeature = {
+  itemId: number
+  title: string
+  outcome: string
+  kind: OutcomeFeature
+  x: number
+  z: number
 }
 
 /** One open Item, drawn as an object on its Stage's islet. */
 export type WorldObject = {
   itemId: number
   title: string
+  /** How built-up it looks, from 0 to ITEM_TIERS - 1. */
+  tier: number
   x: number
   z: number
   summary: Summary
@@ -52,11 +67,11 @@ const ZIG = 0.9
 
 type TrackerInput = Pick<
   Schemas['Tracker'],
-  'id' | 'name' | 'archived_at' | 'stages' | 'fields'
+  'id' | 'name' | 'archived_at' | 'stages' | 'fields' | 'outcomes'
 >
 type ItemInput = Pick<
   Schemas['Item'],
-  'id' | 'title' | 'stage' | 'closed_at' | 'values'
+  'id' | 'title' | 'stage' | 'closed_at' | 'values' | 'outcome'
 >
 type TaskInput = Pick<Schemas['UpcomingTask'], 'item' | 'title' | 'day'>
 
@@ -73,10 +88,12 @@ export function describeWorld(
   layout: Layout,
 ): World {
   const live = trackers.filter((t) => !t.archived_at)
-  const byStage = new Map<number | undefined, ItemInput[]>()
-  for (const item of [...items].sort((a, b) => a.id - b.id))
-    if (!item.closed_at)
-      byStage.set(item.stage, [...(byStage.get(item.stage) ?? []), item])
+  const open = new Map<number | undefined, ItemInput[]>()
+  const closed = new Map<number | undefined, ItemInput[]>()
+  for (const item of [...items].sort((a, b) => a.id - b.id)) {
+    const into = item.closed_at ? closed : open
+    into.set(item.stage, [...(into.get(item.stage) ?? []), item])
+  }
   const nextTask = new Map<number, TaskInput>()
   for (const task of tasks)
     if (!nextTask.has(task.item)) nextTask.set(task.item, task)
@@ -97,6 +114,7 @@ export function describeWorld(
     }
     const stages = [...tracker.stages].sort((a, b) => a.position - b.position)
     const n = stages.length
+    const outcomes = new Map(tracker.outcomes.map((o) => [o.id, o]))
     return {
       trackerId: tracker.id,
       name: tracker.name,
@@ -111,7 +129,19 @@ export function describeWorld(
           name: stage.name,
           role: roleOf(i, n),
           ...centre,
-          ...place(byStage.get(stage.id) ?? [], centre, summarise),
+          ...place(open.get(stage.id) ?? [], centre, itemTier(i, n), summarise),
+          features: (closed.get(stage.id) ?? []).map((item, k) => {
+            const outcome = outcomes.get(item.outcome ?? -1)
+            const [dx, dz] = RIM[k % RIM.length]
+            return {
+              itemId: item.id,
+              title: item.title,
+              outcome: outcome?.label ?? 'Closed',
+              kind: outcomeFeature(outcome?.kind ?? 'neutral'),
+              x: centre.x + dx,
+              z: centre.z + dz,
+            }
+          }),
         }
       }),
     }
@@ -122,6 +152,7 @@ export function describeWorld(
 function place(
   items: ItemInput[],
   centre: { x: number; z: number },
+  tier: number,
   summarise: (item: ItemInput) => Summary,
 ) {
   const crowded = items.length > CLUSTER_THRESHOLD
@@ -134,6 +165,7 @@ function place(
     objects: shown.map((item, k) => ({
       itemId: item.id,
       title: item.title,
+      tier,
       ...at(k),
       summary: summarise(item),
     })),
@@ -157,3 +189,13 @@ export const SPOTS: [number, number][] = (() => {
       if (Math.hypot(x, z) <= 2.2 && z > -0.6) spots.push([x, z])
   return spots.sort((a, b) => b[1] - a[1] || Math.abs(a[0]) - Math.abs(b[0]))
 })()
+
+/**
+ * Where Outcome features stand: around the islet's edge, outside the objects' spots, starting
+ * at the back.
+ * shortcut: past these spots features share places; fine until an Island has years of history.
+ */
+export const RIM: [number, number][] = Array.from({ length: 16 }, (_, k) => {
+  const a = Math.PI + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * ((2 * Math.PI) / 16)
+  return [2.35 * Math.sin(a), 2.35 * Math.cos(a)]
+})

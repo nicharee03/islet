@@ -821,6 +821,7 @@ export interface components {
             readonly milestones: number;
             readonly stages: components["schemas"]["Stage"][];
             readonly fields: components["schemas"]["Field"][];
+            readonly outcomes: components["schemas"]["Outcome"][];
         };
         TrackerCreateRequest: {
             name: string;

@@ -35,6 +35,7 @@ const tracker = {
   milestones: 0,
   stages,
   fields,
+  outcomes: [{ id: 1, label: 'Rejected', kind: 'negative', position: 0 }],
 }
 const item = (id: number, stage: number) => ({
   id,
@@ -60,7 +61,7 @@ beforeEach(() => {
   stubApi({
     'GET /api/accounts/me/': me,
     'GET /api/trackers/': { status: 200, body: [tracker] },
-    'GET /api/items/?closed=false': {
+    'GET /api/items/': {
       status: 200,
       body: [item(1, 1), ...crowded],
     },
@@ -80,10 +81,7 @@ beforeEach(() => {
         },
       ],
     },
-    'GET /api/trackers/7/': {
-      status: 200,
-      body: { ...tracker, outcomes: [] },
-    },
+    'GET /api/trackers/7/': { status: 200, body: tracker },
     'GET /api/items/?tracker=7&closed=false': {
       status: 200,
       body: [item(1, 1), ...crowded],

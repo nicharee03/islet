@@ -35,7 +35,8 @@ export function WorldPage() {
     // Fetched each time the World opens, so it always matches the conventional views.
     Promise.all([
       api.GET('/api/trackers/'),
-      api.GET('/api/items/', { params: { query: { closed: false } } }),
+      // Closed Items too: they stay as Outcome features
+      api.GET('/api/items/'),
       api.GET('/api/tasks/upcoming/'),
     ])
       .then(([trackers, items, tasks]) =>
@@ -79,7 +80,7 @@ export function WorldPage() {
           y: ZONE_LABEL_Y,
           z: zone.z,
         },
-        ...zone.objects.map((o) => ({
+        ...[...zone.objects, ...zone.features].map((o) => ({
           el: labels.current.get(`item-${o.itemId}`)!,
           x: o.x,
           y: 0,
@@ -208,6 +209,18 @@ export function WorldPage() {
                         onFocus={(e) => show(o, e.currentTarget)}
                         onPointerLeave={() => setActive(null)}
                         onBlur={() => setActive(null)}
+                      />
+                    ))}
+                    {zone.features.map((f) => (
+                      <button
+                        key={f.itemId}
+                        type="button"
+                        className={styles.object}
+                        aria-label={`${f.title}, ${f.outcome}`}
+                        ref={(el) => {
+                          if (el) labels.current.set(`item-${f.itemId}`, el)
+                        }}
+                        onClick={() => navigate(`/items/${f.itemId}`)}
                       />
                     ))}
                     {zone.cluster && (

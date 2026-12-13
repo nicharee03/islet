@@ -87,7 +87,7 @@ class TrackerViewSet(
         if self.action == "list":
             archived = self.request.query_params.get("archived") == "true"
             return trackers.filter(archived_at__isnull=not archived).prefetch_related(
-                "stages", "fields"
+                "stages", "fields", "outcomes"
             )
         # Retrieve still finds an Archived Tracker, so it can be shown as archived and restored.
         return trackers.prefetch_related("stages", "fields", "outcomes")

@@ -13,8 +13,11 @@ const TOKENS = {
   water: '--world-water',
   glow: '--world-glow',
   path: '--world-path',
+  gold: '--world-gold',
+  flower: '--world-flower',
 } as const
 type Palette = Record<keyof typeof TOKENS, THREE.Color>
+export type Part = { geometry: THREE.BufferGeometry; material: THREE.Material }
 
 export function readPalette(el: Element = document.documentElement): Palette {
   const css = getComputedStyle(el)
@@ -194,23 +197,70 @@ export function createTheme(palette: Palette) {
       [0, -0.25, 0],
     )
 
-  /** The shape every Item object shares: a small tent. Item tiers will grow it later. */
-  const object = {
-    geometry: new THREE.ConeGeometry(0.28, 0.55, 4)
-      .rotateY(Math.PI / 4)
-      .translate(0, 0.275, 0),
-    material: mat('cream'),
-  }
+  /** One piece of an instanced shape: drawn once per object, in one draw call. */
+  const part = (
+    geo: THREE.BufferGeometry,
+    key: keyof Palette,
+    [x, y, z]: [number, number, number],
+    glow = false,
+  ): Part => ({ geometry: geo.translate(x, y, z), material: mat(key, glow) })
+  const box = (w: number, h: number, d: number) =>
+    new THREE.BoxGeometry(w, h, d)
+  const roof = (r: number, h: number) =>
+    new THREE.ConeGeometry(r, h, 4).rotateY(Math.PI / 4)
+
+  /** Item objects by Item tier, from a tent to a tower. */
+  const tiers: Part[][] = [
+    [part(roof(0.28, 0.55), 'cream', [0, 0.275, 0])],
+    [
+      part(box(0.5, 0.4, 0.5), 'cream', [0, 0.2, 0]),
+      part(roof(0.42, 0.32), 'roof', [0, 0.56, 0]),
+    ],
+    [
+      part(box(0.6, 0.8, 0.55), 'cream', [0, 0.4, 0]),
+      part(box(0.68, 0.08, 0.62), 'rockDark', [0, 0.84, 0]),
+      part(box(0.2, 0.25, 0.02), 'glow', [0, 0.45, 0.28], true),
+    ],
+    [
+      part(box(0.6, 1.5, 0.6), 'cream', [0, 0.75, 0]),
+      part(box(0.7, 0.1, 0.7), 'rockDark', [0, 1.55, 0]),
+      part(box(0.18, 0.9, 0.02), 'glow', [0, 0.9, 0.31], true),
+      part(
+        new THREE.CylinderGeometry(0.02, 0.02, 0.5, 6),
+        'wood',
+        [0.2, 1.85, -0.2],
+      ),
+    ],
+  ]
+
+  /** A closed Item with a positive Outcome: a golden obelisk on a plinth. */
+  const landmark: Part[] = [
+    part(box(0.6, 0.2, 0.6), 'rock', [0, 0.1, 0]),
+    part(roof(0.22, 1.2), 'gold', [0, 0.8, 0]),
+  ]
+
+  /** A closed Item with any other Outcome: a small flower bed. */
+  const garden: Part[] = [
+    part(
+      new THREE.CylinderGeometry(0.3, 0.3, 0.1, 12),
+      'grassDark',
+      [0, 0.05, 0],
+    ),
+    ...[
+      [-0.1, -0.08],
+      [0.12, -0.05],
+      [0, 0.12],
+    ].map(([x, z]) =>
+      part(new THREE.SphereGeometry(0.08, 8, 6), 'flower', [x, 0.15, z]),
+    ),
+  ]
 
   /** A Cluster: a stack of crates standing for the Items that don't fit. */
-  const cluster = {
-    geometry: new THREE.BoxGeometry(0.5, 0.7, 0.5).translate(0, 0.35, 0),
-    material: mat('wood'),
-  }
+  const cluster: Part[] = [part(box(0.5, 0.7, 0.5), 'wood', [0, 0.35, 0])]
 
   const dispose = () => mats.forEach((m) => m.dispose())
 
-  return { islet, stone, object, cluster, dispose }
+  return { islet, stone, tiers, landmark, garden, cluster, dispose }
 }
 
 /** Gives a round shape an uneven, hand-made edge. The same seed always gives the same edge. */
