@@ -1,7 +1,7 @@
 import secrets
 
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.http import HttpRequest, HttpResponseRedirect
+from django.http import Http404, HttpRequest, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
@@ -144,6 +144,8 @@ def accept_suggestion(request: Request, suggestion_id: int) -> Response:
         item = services.accept(
             suggestion, edits.validated_data.get("title"), edits.validated_data.get("values")
         )
+    except Suggestion.DoesNotExist as e:
+        raise Http404 from e  # Accepted or rejected by another request meanwhile
     except DjangoValidationError as e:
         raise ValidationError({"values": e.message_dict}) from e
     return Response(ItemSerializer(item).data, status=status.HTTP_201_CREATED)

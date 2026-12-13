@@ -15,7 +15,13 @@ from django.utils import timezone
 
 from accounts.models import User
 from email_import import claude, google
-from email_import.models import GmailConnection, HandledEmail, Suggestion, TrackerEmailImport
+from email_import.models import (
+    FailedEmail,
+    GmailConnection,
+    HandledEmail,
+    Suggestion,
+    TrackerEmailImport,
+)
 from tracking import services as tracking
 from tracking.models import Field, Item, Note, Tracker
 
@@ -97,8 +103,10 @@ def access_for_import(user: User) -> str | None:
 
 LOOKBACK = timedelta(days=30)  # How far back a Tracker's first import looks
 OVERLAP = timedelta(days=1)  # Gmail's after: can round to the day; handled emails are skipped
-MAX_EMAILS = 200
-READERS = 4  # Emails read at once; each waits on Gmail and Claude, not on Islet
+MAX_EMAILS = 50  # Per import, so one check finishes within a request; the rest wait
+READERS = 8  # Emails read at once; each waits on Gmail and Claude, not on Islet
+MAX_ATTEMPTS = 3  # An email that fails this often is given up on
+MAX_OPEN_ITEMS = 200  # Open Items shown to Claude for matching, most recently changed first
 
 
 @dataclass(frozen=True)
@@ -140,8 +148,9 @@ def check_email(tracker: Tracker) -> ImportResult:
     if token is None:
         return ImportResult(suggested=0, failed=0, remaining=0, needs_reconnect=True)
 
+    account = connection(tracker.user).google_email
     started = timezone.now()
-    cursor = TrackerEmailImport.objects.filter(tracker=tracker).first()
+    cursor = TrackerEmailImport.objects.filter(tracker=tracker, account=account).first()
     since = cursor.since - OVERLAP if cursor else started - LOOKBACK
     ids = google.message_ids(token, f"({hints.search}) after:{int(since.timestamp())}")
     handled = set(
@@ -156,7 +165,7 @@ def check_email(tracker: Tracker) -> ImportResult:
     shown = [f for f in fields if f.name in hints.match_fields]
     open_items = [
         {"title": item.title} | {f.name: item.values.get(str(f.pk)) for f in shown}
-        for item in tracker.items.filter(closed_at=None)
+        for item in tracker.items.filter(closed_at=None).order_by("-updated_at")[:MAX_OPEN_ITEMS]
     ]
 
     def read(gmail_id: str) -> tuple[google.Email, claude.Reading | None]:
@@ -171,15 +180,19 @@ def check_email(tracker: Tracker) -> ImportResult:
             try:
                 email, reading = future.result()
             except (google.GoogleError, claude.ClaudeError, KeyError, ValueError):
+                if _give_up(tracker, gmail_id):
+                    continue
                 failed += 1
                 continue
             try:
                 with transaction.atomic():
                     HandledEmail.objects.create(tracker=tracker, gmail_id=gmail_id)
+                    FailedEmail.objects.filter(tracker=tracker, gmail_id=gmail_id).delete()
                     if reading:
                         Suggestion.objects.create(
                             tracker=tracker,
                             gmail_id=gmail_id,
+                            account=account,
                             subject=email.subject,
                             sender=email.sender,
                             email_date=email.date,
@@ -192,14 +205,32 @@ def check_email(tracker: Tracker) -> ImportResult:
 
     remaining = len(new_ids) - len(batch)
     if not failed and not remaining:
-        TrackerEmailImport.objects.update_or_create(tracker=tracker, defaults={"since": started})
+        since = started
+    elif cursor:
+        since = cursor.since  # Not past emails still to read
+    # Saved even on a first import with emails left, so its window doesn't slide past them.
+    TrackerEmailImport.objects.update_or_create(
+        tracker=tracker, defaults={"since": since, "account": account}
+    )
     return ImportResult(
         suggested=suggested, failed=failed, remaining=remaining, needs_reconnect=False
     )
 
 
-def gmail_link(user: User, gmail_id: str) -> str:
-    account = connection(user).google_email
+def _give_up(tracker: Tracker, gmail_id: str) -> bool:
+    """Counts a failed attempt. After too many, marks the email handled and returns True."""
+    failure, _ = FailedEmail.objects.get_or_create(tracker=tracker, gmail_id=gmail_id)
+    failure.attempts += 1
+    if failure.attempts < MAX_ATTEMPTS:
+        failure.save(update_fields=["attempts"])
+        return False
+    with transaction.atomic():
+        failure.delete()
+        HandledEmail.objects.get_or_create(tracker=tracker, gmail_id=gmail_id)
+    return True
+
+
+def gmail_link(account: str, gmail_id: str) -> str:
     query = f"?{urllib.parse.urlencode({'authuser': account})}" if account else ""
     return f"https://mail.google.com/mail/{query}#all/{urllib.parse.quote(gmail_id, safe='')}"
 
@@ -208,7 +239,11 @@ def gmail_link(user: User, gmail_id: str) -> str:
 def accept(
     suggestion: Suggestion, title: str | None = None, values: dict[str, Any] | None = None
 ) -> Item:
-    """Creates the suggested Item, with any edits, and a Note linking to its email."""
+    """Creates the suggested Item, with any edits, and a Note linking to its email.
+
+    Raises Suggestion.DoesNotExist if it was accepted or rejected meanwhile.
+    """
+    suggestion = Suggestion.objects.select_for_update().get(pk=suggestion.pk)
     tracker = suggestion.tracker
     if values is None:
         # Fields may have changed since the Suggestion was made.
@@ -220,7 +255,7 @@ def accept(
         text=(
             f"From email: {suggestion.subject or '(no subject)'}\n"
             f"Received {received} from {suggestion.sender}\n"
-            f"{gmail_link(tracker.user, suggestion.gmail_id)}"
+            f"{gmail_link(suggestion.account, suggestion.gmail_id)}"
         ),
     )
     suggestion.delete()

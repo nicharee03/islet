@@ -9,7 +9,7 @@ from rest_framework.test import APIClient
 
 from accounts.models import User
 from email_import import claude, google, services
-from email_import.models import HandledEmail, Suggestion, TrackerEmailImport
+from email_import.models import FailedEmail, HandledEmail, Suggestion, TrackerEmailImport
 from progression.models import Milestone
 from tracking.models import Item, Tracker
 from tracking.services import create_item, create_tracker
@@ -220,7 +220,12 @@ def test_an_import_reads_at_most_the_limit_and_leaves_the_rest_for_next_time(
 
     assert (first["suggested"], first["remaining"]) == (1, 1)
     assert gmail["read"] == ["old"]  # Oldest first
-    assert not TrackerEmailImport.objects.filter(tracker=tracker).exists()
+    since = TrackerEmailImport.objects.get(tracker=tracker).since
+    assert since < timezone.now() - timedelta(days=29)  # Not past the email still to read
+
+    second = check(api, tracker).json()
+    assert (second["suggested"], second["remaining"]) == (1, 0)
+    assert gmail["read"] == ["old", "new"]
 
 
 def test_accepting_creates_the_item_with_a_note_linking_to_the_email(
@@ -317,3 +322,55 @@ def test_signed_out_users_cannot_use_suggestions(tracker: Tracker) -> None:
 
     assert anon.post(f"/api/email/trackers/{tracker.pk}/check/").status_code == 403
     assert anon.get(f"/api/email/trackers/{tracker.pk}/suggestions/").status_code == 403
+
+
+def test_an_email_that_keeps_failing_is_given_up_on(
+    api: APIClient, tracker: Tracker, gmail: dict[str, Any]
+) -> None:
+    add(gmail, email("m1"), claude.Reading(title="Acme", values={}))
+    gmail["fail"].add("m1")
+
+    results = [check(api, tracker).json()["failed"] for _ in range(4)]
+
+    assert results == [1, 1, 0, 0]  # The third failure gives up; it isn't read a fourth time
+    assert gmail["read"] == ["m1", "m1", "m1"]
+    assert not FailedEmail.objects.exists()
+    assert TrackerEmailImport.objects.get(tracker=tracker).since > timezone.now() - timedelta(
+        minutes=1
+    )
+
+
+def test_another_gmail_account_starts_from_the_lookback(
+    ada: User, api: APIClient, tracker: Tracker, gmail: dict[str, Any]
+) -> None:
+    add(gmail, email("m1"), claude.Reading(title="Acme", values={}))
+    check(api, tracker)
+    conn = services.connection(ada)
+    conn.google_email = "ada.other@gmail.example"
+    conn.save()
+    add(gmail, email("m2"), claude.Reading(title="Globex", values={}))
+
+    before = timezone.now()
+    check(api, tracker)
+
+    after = datetime.fromtimestamp(int(gmail["queries"][-1].rsplit("after:", 1)[1]), tz=UTC)
+    assert abs(after - (before - timedelta(days=30))) < timedelta(minutes=1)
+    globex = Suggestion.objects.get(title="Globex")
+    accepted = api.post(f"/api/email/suggestions/{globex.pk}/accept/", {}, format="json")
+    note = Item.objects.get(pk=accepted.json()["id"]).notes.get()
+    assert "authuser=ada.other%40gmail.example#all/m2" in note.text
+
+
+def test_a_suggestion_is_only_accepted_once(
+    api: APIClient, tracker: Tracker, gmail: dict[str, Any]
+) -> None:
+    add(gmail, email("m1"), claude.Reading(title="Acme", values={}))
+    check(api, tracker)
+    suggestion = Suggestion.objects.get()
+
+    first = services.accept(suggestion)
+    with pytest.raises(Suggestion.DoesNotExist):
+        services.accept(suggestion)  # A stale copy, as a second request would hold
+
+    assert Item.objects.filter(tracker=tracker).count() == 1
+    assert first.title == "Acme"

@@ -2,6 +2,7 @@
 
 import base64
 import json
+import urllib.request
 from collections.abc import Iterator
 from datetime import datetime
 from types import SimpleNamespace
@@ -46,10 +47,11 @@ def test_a_gmail_message_parses_to_its_headers_date_and_plain_text() -> None:
 
 
 def test_an_html_only_message_falls_back_to_its_text() -> None:
+    markup = "<head><style>p{color:red}</style></head><!-- x --><b>Hi</b> &amp; bye"
     message = {
         "id": "m1",
         "internalDate": "0",
-        "payload": {"mimeType": "text/html", "body": {"data": b64("<b>Hi</b> &amp; bye")}},
+        "payload": {"mimeType": "text/html", "body": {"data": b64(markup)}},
     }
 
     assert google.parse_message(message).body == "Hi & bye"
@@ -118,3 +120,29 @@ def test_claude_stopping_early_is_an_error_to_retry(reply: dict[str, Any]) -> No
 
     with pytest.raises(claude.ClaudeError):
         claude.read(email, [], [])
+
+
+def test_a_reply_without_text_is_an_error_to_retry(
+    reply: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def create(**kwargs: Any) -> Any:
+        return SimpleNamespace(stop_reason="end_turn", content=[SimpleNamespace(type="thinking")])
+
+    client = SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(create=create)))
+    monkeypatch.setattr(anthropic, "Anthropic", lambda api_key: client)
+    email = google.Email("m1", "Hi", "x@example.com", datetime.now(), "s", "b")
+
+    with pytest.raises(claude.ClaudeError):
+        claude.read(email, [], [])
+
+
+def test_a_dropped_connection_to_google_is_a_google_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def reset(*args: Any, **kwargs: Any) -> Any:
+        raise ConnectionResetError
+
+    monkeypatch.setattr(urllib.request, "urlopen", reset)
+
+    with pytest.raises(google.GoogleError):
+        google.message("access", "m1")

@@ -2,6 +2,7 @@
 
 import base64
 import html
+import http.client
 import json
 import re
 import urllib.error
@@ -66,7 +67,7 @@ def _request(url: str, form: dict[str, str] | None = None, token: str = "") -> d
         if error == "invalid_grant":
             raise TokenRevoked from e
         raise GoogleError(f"Google answered {e.code}") from e
-    except (urllib.error.URLError, TimeoutError) as e:
+    except (OSError, http.client.HTTPException) as e:  # URLError and timeouts are OSErrors
         raise GoogleError("Google couldn't be reached") from e
 
 
@@ -108,7 +109,9 @@ def revoke(token: str) -> None:
     _request(REVOKE_URL, {"token": token})
 
 
-MAX_LISTED = 2000  # A ceiling on IDs listed in one import, however many match
+# shortcut: past this many matches the oldest are never listed; page by date if a
+# Template's search ever matches that many in one window.
+MAX_LISTED = 2000
 
 
 @dataclass(frozen=True)
@@ -156,6 +159,7 @@ def parse_message(message: dict[str, Any]) -> Email:
     headers = {h["name"].lower(): h["value"] for h in payload.get("headers", [])}
     body = _text(payload, "text/plain")
     if not body and (markup := _text(payload, "text/html")):
+        markup = re.sub(r"(?is)<(style|script|head)\b.*?</\1>|<!--.*?-->", " ", markup)
         body = html.unescape(re.sub(r"<[^>]+>", " ", markup))
     return Email(
         gmail_id=message["id"],

@@ -108,7 +108,9 @@ def read(email: Email, fields: Sequence[Field], open_items: list[dict[str, Any]]
         return None  # Declined to read it: nothing to suggest, and retrying won't change that
     if response.stop_reason != "end_turn":
         raise ClaudeError(f"Claude stopped early ({response.stop_reason}).")
-    text = next(block.text for block in response.content if block.type == "text")
+    text = next((block.text for block in response.content if block.type == "text"), None)
+    if text is None:
+        raise ClaudeError("Claude's reply had no text.")
     data = json.loads(text)
     if data["kind"] != "new_item" or not data["title"].strip():
         return None
