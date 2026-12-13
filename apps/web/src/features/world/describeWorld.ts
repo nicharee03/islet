@@ -76,11 +76,11 @@ export type WorldIsland = {
 
 export type World = { layout: Layout; islands: WorldIsland[] }
 
-export const ZONE_SPACING = 7
+export const ZONE_SPACING = 6
 /** A Zone with more open Items than this shows one fewer objects and a Cluster for the rest. */
 export const CLUSTER_THRESHOLD = 12
 const KEY_FIELDS = 2
-export const ISLAND_SPACING = 9
+export const ISLAND_SPACING = 8
 // Every other islet steps a little aside, so an Island reads as a path, not a ruler.
 const ZIG = 0.9
 
@@ -198,7 +198,7 @@ export function describeWorld(
 }
 
 /** An islet's reach from its centre, with a strip of sea, so Islands never touch. */
-const ISLET_REACH = 3
+const ISLET_REACH = 2.6
 
 /**
  * Moved Islands stay where the user put them. Each other Island takes its row, or the next row
@@ -291,9 +291,10 @@ function roleOf(i: number, n: number): ZoneRole {
 /** Where objects stand on an islet, relative to its centre, front first. The back is left to the theme's props. */
 export const SPOTS: [number, number][] = (() => {
   const spots: [number, number][] = []
-  for (let x = -2.1; x <= 2.11; x += 0.6)
-    for (let z = -2.1; z <= 2.11; z += 0.6)
-      if (Math.hypot(x, z) <= 2.2 && z > -0.6) spots.push([x, z])
+  // 0.75 apart, room for buildings about 0.7 wide, inside the islet's smallest edge
+  for (let x = -1.5; x <= 1.51; x += 0.75)
+    for (let z = -1.5; z <= 1.51; z += 0.75)
+      if (Math.hypot(x, z) <= 1.7 && z > -0.6) spots.push([x, z])
   return spots.sort((a, b) => b[1] - a[1] || Math.abs(a[0]) - Math.abs(b[0]))
 })()
 
@@ -304,13 +305,13 @@ export const SPOTS: [number, number][] = (() => {
  */
 export const RIM: [number, number][] = Array.from({ length: 16 }, (_, k) => {
   const a = Math.PI + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * ((2 * Math.PI) / 16)
-  return [2.35 * Math.sin(a), 2.35 * Math.cos(a)]
+  return [1.95 * Math.sin(a), 1.95 * Math.cos(a)]
 })
 
 /** Where details tuck in: the back half of an islet, between the theme's props. */
 const NOOKS: [number, number][] = Array.from({ length: 8 }, (_, k) => {
   const a = Math.PI + (k - 3.5) * 0.3
-  return [1.95 * Math.sin(a), 1.95 * Math.cos(a)]
+  return [1.6 * Math.sin(a), 1.6 * Math.cos(a)]
 })
 // shortcut: details stop showing past this many; raise it if long-lived Islands look finished.
 const MAX_DETAILS = 64

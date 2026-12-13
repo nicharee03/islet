@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { World } from './describeWorld'
-import { createTheme, readPalette, type Part } from './theme'
+import { buildingStyle, createTheme, readPalette, type Part } from './theme'
 
 /** A label drawn as HTML over the canvas, kept over its point in the World, and on its Island. */
 export type Label = {
@@ -101,11 +101,18 @@ export function renderWorld(
   }
   world.islands.forEach((island, i) => {
     const zones = island.zones
-    theme.tiers.forEach((parts, tier) =>
-      instanced(
-        islands[i],
-        parts,
-        zones.flatMap((z) => z.objects.filter((o) => o.tier === tier)),
+    // Each Item takes one of its tier's designs, so neighbours look different
+    theme.buildings[buildingStyle(island.trackerId)].forEach((designs, tier) =>
+      designs.forEach((parts, d) =>
+        instanced(
+          islands[i],
+          parts,
+          zones.flatMap((z) =>
+            z.objects.filter(
+              (o) => o.tier === tier && o.itemId % designs.length === d,
+            ),
+          ),
+        ),
       ),
     )
     instanced(islands[i], theme.detail, island.details)
