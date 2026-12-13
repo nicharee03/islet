@@ -313,9 +313,10 @@ export function createTheme(palette: Palette) {
   }
 
   /**
-   * The raised platform one building stands on, so buildings sit at different levels: a grassy
-   * rock step with stone stairs, or a wooden deck on stilts with plank stairs. describeWorld
-   * says which spot is raised (see raisedSpot) and lifts the building to match.
+   * The raised ground one building stands on, so buildings sit at different levels. It is made
+   * like the terrace (rock sides, grass top, stone steps) so it reads as part of the islet, with
+   * a grassy swell at its foot, moss and trailing vines. describeWorld says which spot is raised
+   * (see raisedSpot) and lifts the building to match.
    */
   function platform(
     seed: number,
@@ -326,61 +327,52 @@ export function createTheme(palette: Palette) {
     if (spot < 0) return []
     const [x, z] = SPOTS[spot]
     const top = PLATFORM
-    const b = (
-      w: number,
+    const turn = rnd(230) * Math.PI
+    const round = (
+      rt: number,
+      rb: number,
       h: number,
-      d: number,
       key: keyof Palette,
-      at: [number, number, number],
-    ) => mesh(new THREE.BoxGeometry(w, h, d), mat(key), at)
-    const out: THREE.Object3D[] = []
-    if (rnd(230) < 0.5) {
+      y: number,
+    ) => {
+      const m = mesh(new THREE.CylinderGeometry(rt, rb, h, 9), mat(key), [
+        x,
+        y,
+        z,
+      ])
+      m.rotation.y = turn
+      return m
+    }
+    const out: THREE.Object3D[] = [
+      round(0.86, 1.02, 0.1, 'grassDark', 0.05),
+      round(0.72, 0.82, top - 0.06, 'rock', (top - 0.06) / 2),
+      round(0.78, 0.72, 0.06, 'grass', top - 0.03),
+    ]
+    // Moss at the foot and vines over the rim, kept off the front where the steps are
+    for (const a of [2.9, 4.1, 5.5, 0.2]) {
+      const moss = mesh(new THREE.IcosahedronGeometry(0.17, 0), mat('moss'), [
+        x + Math.cos(a) * 0.86,
+        0.1,
+        z + Math.sin(a) * 0.86,
+      ])
+      moss.scale.y = 0.6
       out.push(
-        mesh(
-          new THREE.CylinderGeometry(0.72, 0.8, top - 0.06, 9),
-          mat('rock'),
-          [x, (top - 0.06) / 2, z],
-        ),
-        mesh(new THREE.CylinderGeometry(0.76, 0.72, 0.06, 9), mat('grass'), [
-          x,
-          top - 0.03,
-          z,
-        ]),
-        mesh(new THREE.IcosahedronGeometry(0.16, 0), mat('moss'), [
-          x - 0.7,
-          0.1,
-          z + 0.35,
+        moss,
+        mesh(new THREE.BoxGeometry(0.06, 0.28, 0.04), mat('leaf'), [
+          x + Math.cos(a + 0.6) * 0.78,
+          top - 0.17,
+          z + Math.sin(a + 0.6) * 0.78,
         ]),
       )
-      for (let k = 0; k < 3; k++)
-        out.push(
-          b(0.46, top / 3, 0.2, 'path', [
-            x,
-            top * (1 - (k + 0.5) / 3) - top / 6,
-            z + 0.78 + k * 0.18,
-          ]),
-        )
-    } else {
-      out.push(b(1.4, 0.07, 1.25, 'wood', [x, top - 0.035, z]))
-      for (const [dx, dz] of [
-        [-0.62, -0.54],
-        [0.62, -0.54],
-        [-0.62, 0.54],
-        [0.62, 0.54],
-      ])
-        out.push(b(0.08, top, 0.08, 'rockDark', [x + dx, top / 2, z + dz]))
-      // Plank stairs down the front, and a rail post each side of them
-      for (let k = 0; k < 4; k++)
-        out.push(
-          b(0.44, 0.04, 0.14, 'path', [
-            x,
-            top * (1 - (k + 1) / 5),
-            z + 0.72 + k * 0.15,
-          ]),
-        )
-      for (const dx of [-0.3, 0.3])
-        out.push(b(0.05, 0.3, 0.05, 'wood', [x + dx, top + 0.15, z + 0.6]))
     }
+    for (let k = 0; k < 3; k++)
+      out.push(
+        mesh(new THREE.BoxGeometry(0.46, top / 3, 0.2), mat('path'), [
+          x,
+          top * (1 - (k + 0.5) / 3) - top / 6,
+          z + 0.78 + k * 0.18,
+        ]),
+      )
     return out
   }
 
