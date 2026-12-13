@@ -81,6 +81,13 @@ export function createTheme(palette: Palette) {
     gradientMap: ramp,
   })
   mats.set('petals', petals)
+  // The boat's sail is one flat sheet, seen from both sides
+  const sail = new THREE.MeshToonMaterial({
+    color: palette.cream,
+    gradientMap: ramp,
+    side: THREE.DoubleSide,
+  })
+  mats.set('sail', sail)
   const mesh = (
     geo: THREE.BufferGeometry,
     material: THREE.Material,
@@ -841,69 +848,77 @@ export function createTheme(palette: Palette) {
         ),
       ]
     if (role === 'last') {
-      // The finish gate: an old concrete arch, one pillar broken, its girder sagging, still
-      // standing with one lantern lit. Where things end up.
-      const z = -1.55
-      const girder = mesh(
-        new THREE.BoxGeometry(1.15, 0.11, 0.14),
-        mat('roof'),
-        [0.8, 1.2, z],
+      // A little salvaged boat pulled up on the edge, sail patched, its lantern lit: where
+      // things end up, ready to sail off.
+      const boat = new THREE.Group()
+      boat.position.set(0.8, 0, -1.6)
+      boat.rotation.y = 0.35
+      const sheet = new THREE.Shape()
+      sheet.moveTo(0, 0)
+      sheet.lineTo(0, 0.8)
+      sheet.lineTo(0.5, 0)
+      const rope = mesh(
+        new THREE.BoxGeometry(0.36, 0.02, 0.02),
+        mat('cream'),
+        [-0.76, 0.28, 0.07],
       )
-      girder.rotation.z = -0.27
-      const rubble = mesh(new THREE.BoxGeometry(0.2, 0.12, 0.16), mat('rock'), [
-        1.5,
-        0.06,
-        z + 0.15,
-      ])
-      rubble.rotation.set(0.2, 0.6, 0.3)
-      return [
-        mesh(new THREE.BoxGeometry(0.22, 1.3, 0.22), mat('path'), [
-          0.35,
-          0.65,
-          z,
-        ]),
-        mesh(new THREE.BoxGeometry(0.22, 1.05, 0.22), mat('path'), [
-          1.25,
-          0.525,
-          z,
-        ]),
-        girder,
-        rubble,
-        // Moss settled on the high end, and on the broken pillar's top
+      rope.rotation.set(0, 0.35, -0.12)
+      boat.add(
+        // Hull, its deck of pale old planks, and a rusty patch on its side
         mesh(
-          new THREE.IcosahedronGeometry(0.2, 0).scale(1.3, 0.45, 1),
+          new THREE.SphereGeometry(
+            0.35,
+            14,
+            8,
+            0,
+            Math.PI * 2,
+            Math.PI / 2,
+            Math.PI / 2,
+          ).scale(1.7, 0.65, 0.75),
+          mat('wood'),
+          [0, 0.2, 0],
+        ),
+        mesh(
+          new THREE.CylinderGeometry(0.35, 0.35, 0.03, 14).scale(1.7, 1, 0.75),
+          mat('path'),
+          [0, 0.2, 0],
+        ),
+        mesh(
+          new THREE.BoxGeometry(0.25, 0.1, 0.02),
+          mat('roof'),
+          [-0.2, 0.13, 0.25],
+        ),
+        // Mast, sail with a patch, and the one lantern still lit
+        mesh(
+          new THREE.CylinderGeometry(0.025, 0.03, 1.1, 6),
+          mat('wood'),
+          [0.05, 0.75, 0],
+        ),
+        mesh(new THREE.ShapeGeometry(sheet), sail, [0.08, 0.35, 0]),
+        mesh(
+          new THREE.BoxGeometry(0.14, 0.12, 0.01),
+          mat('roof'),
+          [0.18, 0.5, 0.01],
+        ),
+        mesh(
+          new THREE.SphereGeometry(0.06, 10, 8),
+          mat('gold', true),
+          [0.05, 1.33, 0],
+        ),
+        // Moss on the bow, and a rope to a mooring post
+        mesh(
+          new THREE.IcosahedronGeometry(0.12, 0).scale(1.2, 0.5, 1),
           mat('moss'),
-          [0.38, 1.38, z],
+          [-0.5, 0.23, 0],
         ),
         mesh(
-          new THREE.IcosahedronGeometry(0.14, 0).scale(1, 0.5, 1),
-          mat('moss'),
-          [1.25, 1.08, z],
+          new THREE.CylinderGeometry(0.05, 0.06, 0.36, 6),
+          mat('wood'),
+          [-0.95, 0.18, 0.15],
         ),
-        // Vines hanging off the girder
-        ...[
-          [0.55, 0.45],
-          [0.95, 0.3],
-          [1.1, 0.55],
-        ].map(([x, long]) =>
-          mesh(new THREE.BoxGeometry(0.05, long, 0.05), mat('grassDark'), [
-            x,
-            1.2 - (x - 0.8) * 0.28 - long / 2,
-            z + 0.06,
-          ]),
-        ),
-        // The one lantern still lit
-        mesh(
-          new THREE.CylinderGeometry(0.012, 0.012, 0.22, 5),
-          mat('rockDark'),
-          [0.8, 1.06, z],
-        ),
-        mesh(new THREE.SphereGeometry(0.09, 10, 8), mat('gold', true), [
-          0.8,
-          0.9,
-          z,
-        ]),
-      ]
+        rope,
+      )
+      return [boat]
     }
     return []
   }
