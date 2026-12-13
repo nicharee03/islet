@@ -677,6 +677,29 @@ export function createTheme(palette: Palette) {
   }
 
   /**
+   * A thin stem that bends a little on its way up, each its own way. It stands at (x, z) and
+   * its top comes back over its foot's place, so what it carries sits where it was put.
+   */
+  const bent = (
+    x: number,
+    tall: number,
+    z: number,
+    r: number,
+    key: keyof Palette,
+    more = 0,
+  ) => {
+    const b =
+      Math.sin(x * 37.1 + z * 91.7 + tall * 13) * 0.16 * Math.min(1, tall) +
+      more
+    const curve = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(b, 0, b * 0.5),
+      new THREE.Vector3(-b, tall * 0.6, -b * 0.5),
+      new THREE.Vector3(0, tall, 0),
+    )
+    return mesh(new THREE.TubeGeometry(curve, 8, r, 5), mat(key), [x, 0, z])
+  }
+
+  /**
    * A lotus leaf: a round leaf that dips to its middle and curls in slow waves at its rim, with
    * one slit cut in to the middle and a few drops of dew. Each one waves and turns its own way.
    */
@@ -755,13 +778,7 @@ export function createTheme(palette: Palette) {
       lean = 0,
       key: keyof Palette = 'moss',
     ) => {
-      const m = mesh(
-        new THREE.CylinderGeometry(0.02, 0.028, tall, 5),
-        mat(key),
-        [dx, tall / 2, dz],
-      )
-      m.rotation.z = lean
-      out.push(m)
+      out.push(bent(dx, tall, dz, 0.022, key, lean * tall * 0.5))
     }
     // A pad on its stem; pads overlap at different heights like a stack of plates
     const leaf = (
@@ -857,11 +874,7 @@ export function createTheme(palette: Palette) {
       r: number,
       key: 'leaf' | 'lime' | 'moss',
     ) => [
-      mesh(new THREE.CylinderGeometry(0.022, 0.03, tall, 6), mat(key), [
-        x + dx,
-        tall / 2,
-        z + dz,
-      ]),
+      bent(x + dx, tall, z + dz, 0.026, key),
       ...pad(x + dx, tall, z + dz, r, key),
     ]
     const tall = 1.9 + 0.5 * rnd(90)
@@ -880,11 +893,7 @@ export function createTheme(palette: Palette) {
       // A flower on its own thin stem, held above the leaves
       ...(rnd(95) < 0.5
         ? [
-            mesh(
-              new THREE.CylinderGeometry(0.018, 0.025, tall + 0.35, 6),
-              mat('leaf'),
-              [x - 0.5, (tall + 0.35) / 2, z + 0.35],
-            ),
+            bent(x - 0.5, tall + 0.35, z + 0.35, 0.02, 'leaf'),
             ...lotus(x - 0.5, tall + 0.35, z + 0.35, 0.5, 'flower', 0.8),
           ]
         : []),
