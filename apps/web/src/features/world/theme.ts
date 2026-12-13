@@ -55,6 +55,8 @@ const ramp = new THREE.DataTexture(
 ramp.minFilter = ramp.magFilter = THREE.NearestFilter
 ramp.needsUpdate = true
 
+const WHITE = new THREE.Color(0xffffff)
+
 export function createTheme(palette: Palette) {
   const mats = new Map<string, THREE.Material>()
   const mat = (key: keyof Palette, glow = false) => {
@@ -70,6 +72,14 @@ export function createTheme(palette: Palette) {
       )
     return mats.get(id)!
   }
+  // Lotus petals carry their own colours, and glow a little so they read as lamps
+  const petals = new THREE.MeshToonMaterial({
+    vertexColors: true,
+    emissive: palette.flower,
+    emissiveIntensity: 0.35,
+    gradientMap: ramp,
+  })
+  mats.set('petals', petals)
   const mesh = (
     geo: THREE.BufferGeometry,
     material: THREE.Material,
@@ -195,13 +205,14 @@ export function createTheme(palette: Palette) {
     }
     // Land features above shrink with the land; what stands on it is drawn larger, below.
     const decor: THREE.Object3D[] = []
-    // Two plant clusters of different kinds, one each side, in place of loose bushes
+    // Two plant clusters of different kinds, out on the rim each side and behind the buildings,
+    // so they frame the buildings without covering them
     const kind = Math.floor(rnd(40) * 3)
     decor.push(
-      ...grove(-2.1, -0.55, 0.7, kind, rnd, 41),
+      ...grove(-2.55, -0.65, 0.6, kind, rnd, 41),
       ...grove(
-        2.1,
-        0.5,
+        2.55,
+        -0.45,
         0.5,
         (kind + 1 + Math.floor(rnd(50) * 2)) % 3,
         rnd,
@@ -408,25 +419,42 @@ export function createTheme(palette: Palette) {
     open = 1,
   ): THREE.Object3D[] {
     const out: THREE.Object3D[] = []
-    // Each ring takes its own tone, so the petals read apart
-    const other = colour === 'flower' ? 'cream' : 'flower'
-    for (const [count, tilt, long, key] of [
-      [8, 1.15, 1, colour],
-      [7, 0.75, 0.95, other],
-      [5, 0.35, 0.85, colour],
-    ] as const) {
+    // Petals fade from a pale base to a blushing tip; inner rings blush deeper
+    const base = palette.cream.clone().lerp(WHITE, 0.7)
+    const tip =
+      colour === 'flower'
+        ? palette.flower.clone().offsetHSL(-0.02, 0.15, -0.12)
+        : palette.flower.clone().lerp(WHITE, 0.35)
+    const shade = new THREE.Color()
+    let ring = 0
+    for (const [count, tilt, long] of [
+      [8, 1.15, 1],
+      [7, 0.75, 0.95],
+      [5, 0.35, 0.85],
+    ]) {
       const lean = tilt * (0.15 + 0.85 * open)
+      const blush = 0.75 + 0.25 * ring++
+      const geo = new THREE.SphereGeometry(1, 8, 6).scale(
+        0.17 * size,
+        0.34 * size * long,
+        0.07 * size,
+      )
+      const at = geo.attributes.position
+      const colours = new Float32Array(at.count * 3)
+      for (let i = 0; i < at.count; i++) {
+        // 0 at the petal's foot, 1 at its tip
+        const t = (at.getY(i) / (0.34 * size * long) + 1) / 2
+        shade.copy(base).lerp(tip, Math.min(1, t ** 1.8 * blush * 1.3))
+        shade.toArray(colours, i * 3)
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(colours, 3))
       for (let k = 0; k < count; k++) {
         const a = (k / count) * Math.PI * 2 + tilt
         const reach = Math.sin(lean) * 0.28 * size
         const petal = mesh(
-          // A soft, rounded petal: a flattened egg, widest below its middle
-          new THREE.SphereGeometry(1, 8, 6).scale(
-            0.17 * size,
-            0.34 * size * long,
-            0.07 * size,
-          ),
-          mat(key, true),
+          // A soft, rounded petal: a flattened egg
+          k ? geo.clone() : geo,
+          petals,
           [
             x + Math.sin(a) * reach,
             y + 0.3 * size * long * Math.cos(lean),
@@ -1337,7 +1365,7 @@ export function createTheme(palette: Palette) {
     )
     g.position.set(0, 0, 0.1)
     const baked = bake(g)
-    baked.scale.setScalar(1.1)
+    baked.scale.setScalar(0.95)
     return baked
   }
 
