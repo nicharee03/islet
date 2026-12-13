@@ -69,6 +69,9 @@ Settings come from environment variables:
 | `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Comma-separated                           |
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | `islet` |                    |
 | `POSTGRES_HOST`, `POSTGRES_PORT` | `localhost`, `5432` |                             |
+| `DATABASE_URL` | empty | Managed PostgreSQL's URL, e.g. `postgres://user:pass@host:5432/db?sslmode=require`. Wins over the `POSTGRES_*` variables |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | empty | Comma-separated, e.g. `https://islet.example.com` |
+| `PORT`, `WEB_CONCURRENCY` | `8000`, `2` | Production image: the port gunicorn listens on, and its worker count |
 | `DJANGO_EMAIL_BACKEND` | console backend       | Production sets SMTP (#10)                |
 | `DJANGO_DEFAULT_FROM_EMAIL` | `Islet <noreply@localhost>` |                     |
 | `DJANGO_AUTH_THROTTLE_RATE` | `20/min`         | Per-IP limit on sign-in, sign-up and password reset |
@@ -90,6 +93,21 @@ Email import reads Gmail through your own Google OAuth client in Testing mode (s
 In Testing mode, Google expires the connection after 7 days. Islet then shows **Reconnect Gmail**.
 
 To read email, also set `ANTHROPIC_API_KEY` in `.env` to a key from the [Claude Console](https://platform.claude.com/), then restart. On a Tracker whose Template has email hints (Job Applications does), **Check email** reads new matching emails from the last 30 days, or since the last check, and lists each new Item it finds as a Suggestion to accept, edit or reject. Each email costs one Claude request; emails the Template's skip rules match never reach Claude.
+
+## Deployment
+
+Production is one Docker image, built from the root [`Dockerfile`](Dockerfile): it builds the React app, and Django (gunicorn, as a non-root user) serves it together with the API. Static files are served by WhiteNoise. Each start runs migrations, then gunicorn.
+
+CI's `image` job builds that image on every PR, runs `manage.py check --deploy` against production settings, and starts it against PostgreSQL to check the health endpoint and the app.
+
+To set up a host (any that runs a Dockerfile, e.g. Render, Railway or Fly.io):
+
+1. Create managed PostgreSQL and a web service from this repo's root `Dockerfile`.
+2. Set these environment variables on the service: `DATABASE_URL`, `DJANGO_SECRET_KEY` (a long random string), `DJANGO_ALLOWED_HOSTS` and `DJANGO_CSRF_TRUSTED_ORIGINS` (the app's domain). Optional: SMTP (`DJANGO_EMAIL_BACKEND` and its settings), Gmail (`GOOGLE_*`, with `GOOGLE_REDIRECT_URI` on the deployed domain) and `ANTHROPIC_API_KEY`.
+3. Set the health check path to `/api/health/`.
+4. Deploy from `main`, only after CI passes (on Render: **Auto-Deploy: After CI Checks Pass**).
+
+With `DJANGO_DEBUG` off, the app redirects to HTTPS, sets secure cookies and sends HSTS. `/api/health/` is exempt from the redirect for the host's own checks.
 
 ## Quality checks
 

@@ -1,0 +1,14 @@
+**/node_modules
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/coverage
+**/coverage.xml
+**/.coverage
+apps/web/dist
+apps/api/staticfiles
+e2e
+.git
+.env
