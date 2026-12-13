@@ -1096,6 +1096,57 @@ paths:
                 items:
                   $ref: '#/components/schemas/Stage'
           description: ''
+  /api/world/islands/:
+    get:
+      operationId: world_islands_list
+      description: Where the user has moved their Islands. Islands never moved aren't
+        listed.
+      tags:
+      - world
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/IslandPosition'
+          description: ''
+  /api/world/islands/{tracker_id}/:
+    put:
+      operationId: world_islands_update
+      description: Saves where a Tracker's Island was moved to.
+      parameters:
+      - in: path
+        name: tracker_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - world
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IslandPositionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/IslandPositionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/IslandPositionRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IslandPosition'
+          description: ''
 components:
   schemas:
     ConnectUrl:
@@ -1193,6 +1244,42 @@ components:
       required:
       - database
       - status
+    IslandPosition:
+      type: object
+      properties:
+        tracker:
+          type: integer
+          readOnly: true
+        x:
+          type: number
+          format: double
+          maximum: 1000
+          minimum: -1000
+        z:
+          type: number
+          format: double
+          maximum: 1000
+          minimum: -1000
+      required:
+      - tracker
+      - x
+      - z
+    IslandPositionRequest:
+      type: object
+      properties:
+        x:
+          type: number
+          format: double
+          maximum: 1000
+          minimum: -1000
+        z:
+          type: number
+          format: double
+          maximum: 1000
+          minimum: -1000
+      required:
+      - x
+      - z
     Item:
       type: object
       description: 'An Item. When creating one, its Stage is optional: it starts in

@@ -88,3 +88,45 @@ test('an archived Tracker rests as a Dormant Island and comes back when restored
     page.getByRole('button', { name: 'Focus on Job Search 2027' }),
   ).toBeVisible()
 })
+
+test('drag an Island, reload, and it stays where it was moved to', async ({
+  page,
+}) => {
+  await signUp(page, uniqueEmail())
+  await page.getByLabel('Name').fill('Job Search 2027')
+  await page.getByRole('button', { name: 'Create Tracker' }).click()
+  await expect(
+    page.getByRole('heading', { name: 'Job Search 2027' }),
+  ).toBeVisible()
+  await page.getByRole('link', { name: 'World' }).click()
+
+  const name = page.getByRole('button', { name: 'Focus on Job Search 2027' })
+  await expect(page.locator('canvas')).toBeVisible()
+  // Grab the middle islet, just below its label, and drag it down
+  const zone = page.getByRole('button', { name: 'Interview', exact: true })
+  const box = (await zone.boundingBox())!
+  const saved = page.waitForResponse(
+    (r) => r.url().includes('/api/world/islands/') && r.request().method() === 'PUT',
+  )
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height + 30)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height + 130, {
+    steps: 10,
+  })
+  await page.mouse.up()
+  const put = await saved
+  expect(put.ok()).toBe(true)
+  const moved = put.request().postDataJSON()
+  // Dragged down the screen, so further into the World
+  expect(moved.z).toBeGreaterThan(1)
+
+  const loaded = page.waitForResponse(
+    (r) => r.url().endsWith('/api/world/islands/') && r.request().method() === 'GET',
+  )
+  await page.reload()
+
+  expect(await (await loaded).json()).toEqual([
+    expect.objectContaining({ x: moved.x, z: moved.z }),
+  ])
+  await expect(name).toBeVisible()
+})
