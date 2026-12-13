@@ -18,6 +18,9 @@ const TOKENS = {
   flower: '--world-flower',
   cloud: '--world-cloud',
   tech: '--world-tech',
+  moss: '--world-moss',
+  leaf: '--world-leaf',
+  lime: '--world-lime',
 } as const
 type Palette = Record<keyof typeof TOKENS, THREE.Color>
 export type Part = { geometry: THREE.BufferGeometry; material: THREE.Material }
@@ -38,6 +41,9 @@ export function readPalette(el: Element = document.documentElement): Palette {
     ]),
   ) as Palette
 }
+
+/** The greens, mixed through all the growth so no two clumps match. */
+const GREENS = ['grass', 'moss', 'lime', 'leaf', 'grassDark'] as const
 
 // Cel shading: four flat tones instead of smooth light.
 const ramp = new THREE.DataTexture(
@@ -118,38 +124,38 @@ export function createTheme(palette: Palette) {
         [0, -2.8 - 0.6 * rnd(6), 0],
       ),
     )
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2
+    // A thick lip of moss all round the edge
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2
       const k = edge(a, seed)
       const tuft = mesh(
-        new THREE.IcosahedronGeometry(0.22, 0),
-        mat(i % 3 ? 'grassDark' : 'grass'),
+        new THREE.IcosahedronGeometry(0.32, 0),
+        mat(GREENS[(i * 2) % 5]),
         [Math.sin(a) * r * k, -0.3, Math.cos(a) * r * k],
       )
       tuft.scale.y = 1.6
       base.add(tuft)
     }
-    // Vines hanging over the rock, some ending in a leafy tuft
-    for (let i = 0; i < 7; i++) {
+    // Vines hanging thick over the rock, each ending in a leafy tuft
+    for (let i = 0; i < 6; i++) {
       const a = rnd(10 + i) * Math.PI * 2
       const k = edge(a, seed) * 0.97 * r + 0.05
       const long = 0.5 + 1.4 * rnd(20 + i)
       const [x, z] = [Math.sin(a) * k, Math.cos(a) * k]
       base.add(
-        mesh(new THREE.BoxGeometry(0.07, long, 0.07), mat('grassDark'), [
+        mesh(new THREE.BoxGeometry(0.11, long, 0.11), mat('moss'), [
           x,
           -0.3 - long / 2,
           z,
         ]),
       )
-      if (i % 2)
-        base.add(
-          mesh(new THREE.IcosahedronGeometry(0.14, 0), mat('grass'), [
-            x,
-            -0.3 - long,
-            z,
-          ]),
-        )
+      base.add(
+        mesh(new THREE.IcosahedronGeometry(0.2, 0), mat('lime'), [
+          x,
+          -0.3 - long,
+          z,
+        ]),
+      )
     }
     g.add(base)
 
@@ -189,29 +195,35 @@ export function createTheme(palette: Palette) {
     }
     // Land features above shrink with the land; what stands on it is drawn larger, below.
     const decor: THREE.Object3D[] = []
-    // Two bushes along the back, a few flowers in the grass
-    for (let i = 0; i < 2; i++) {
-      const a = Math.PI + (i - 0.5) * 1.6 + (rnd(40 + i) - 0.5) * 0.3
-      const d = 2.15 + 0.25 * rnd(44 + i)
-      const size = 0.28 + 0.18 * rnd(48 + i)
+    // Big bush clumps all round, leaving the front open for the buildings
+    for (let i = 0; i < 3; i++) {
+      const a = 0.9 + (i / 2) * (Math.PI * 2 - 1.8) + (rnd(40 + i) - 0.5) * 0.3
+      const d = 2.15 + 0.2 * rnd(50 + i)
+      const size = 0.28 + 0.16 * rnd(60 + i)
+      const [x, z] = [Math.sin(a) * d, Math.cos(a) * d]
       decor.push(
+        mesh(new THREE.IcosahedronGeometry(size, 0), mat(GREENS[i % 5]), [
+          x,
+          size * 0.6,
+          z,
+        ]),
         mesh(
-          new THREE.IcosahedronGeometry(size, 0),
-          mat(i % 2 ? 'grassDark' : 'grass'),
-          [Math.sin(a) * d, size * 0.6, Math.cos(a) * d],
+          new THREE.IcosahedronGeometry(size * 0.6, 0),
+          mat(GREENS[(i + 2) % 5]),
+          [x + size * 0.6, size * 0.4, z - size * 0.3],
         ),
       )
-    }
-    for (let i = 0; i < 5; i++) {
-      const a = rnd(60 + i) * Math.PI * 2
-      const d = 1.6 + 0.8 * rnd(70 + i)
-      decor.push(
-        mesh(
-          new THREE.SphereGeometry(0.075, 6, 4),
-          mat(i % 3 ? 'cream' : 'flower'),
-          [Math.sin(a) * d, 0.07, Math.cos(a) * d],
-        ),
-      )
+      // Every other clump holds a small lotus
+      if (i % 2 === 0)
+        decor.push(
+          ...lotus(
+            x,
+            size * 0.95,
+            z + size * 0.3,
+            0.45,
+            i % 4 ? 'flower' : 'cream',
+          ),
+        )
     }
     // A waterfall off one side into a lily pond floating below, on some islets
     if (rnd(80) < 0.4) {
@@ -240,19 +252,12 @@ export function createTheme(palette: Palette) {
           -3.17,
           z + 0.3,
         ]),
-        mesh(new THREE.SphereGeometry(0.11, 8, 6), mat('flower'), [
-          x + side * 0.3,
-          -3.1,
-          z - 0.35,
-        ]),
+        ...lotus(x + side * 0.3, -3.2, z - 0.35, 0.5),
       )
     }
-    decor.push(
-      ...whimsy(rnd),
-      ...tree(-1.5, -1.2),
-      ...props(role),
-      ...growth(tier),
-    )
+    // The tree keeps its own size; only its place moves in with the land
+    g.add(...tree(-1.5, -1.45, rnd))
+    decor.push(...whimsy(rnd), ...props(role), ...growth(tier))
     // Smaller land, larger things on it, so each islet reads as a few big, different pieces
     base.scale.x *= LAND
     base.scale.z *= LAND
@@ -271,13 +276,12 @@ export function createTheme(palette: Palette) {
     return bake(g)
   }
 
-  const rodGeo = (h: number) => new THREE.CylinderGeometry(0.012, 0.012, h, 4)
   const hemisphere = (r: number) =>
     new THREE.SphereGeometry(r, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2)
 
   /**
-   * Three different extras per islet, picked from a pool, so no islet repeats one thing:
-   * a giant flower, mushrooms, a bunny, a bird, butterflies, crystals or a snail.
+   * One extra per islet, picked from a pool, so islets differ:
+   * a giant flower, mushrooms, a bunny, a bird or crystals.
    */
   function whimsy(rnd: (slot: number) => number): THREE.Object3D[] {
     const out: THREE.Object3D[] = []
@@ -287,39 +291,21 @@ export function createTheme(palette: Palette) {
     }
     const pool: (() => void)[] = []
     pool.push(() => {
-      // A giant flower standing at the back
+      // A giant lotus on a tall stem, with one broad leaf
       const [x, z] = around(101, 2, 1.95)
-      const tall = 1.3 + 0.9 * rnd(102)
-      const petal = rnd(103) < 0.5 ? 'flower' : 'gold'
+      const tall = 1.2 + 0.7 * rnd(102)
       out.push(
-        mesh(
-          new THREE.CylinderGeometry(0.04, 0.06, tall, 6),
-          mat('grassDark'),
-          [x, tall / 2, z],
-        ),
-        mesh(
-          new THREE.SphereGeometry(0.22, 8, 6).scale(1.4, 0.25, 0.7),
-          mat('grass'),
-          [x + 0.2, tall * 0.4, z],
-        ),
-      )
-      for (let k = 0; k < 6; k++) {
-        const a = (k / 6) * Math.PI * 2
-        out.push(
-          mesh(
-            new THREE.SphereGeometry(0.2, 8, 6).scale(1.2, 0.3, 0.75),
-            mat(petal),
-            [x + Math.cos(a) * 0.24, tall, z + Math.sin(a) * 0.24],
-          ),
-        )
-        out[out.length - 1].rotation.y = -a
-      }
-      out.push(
-        mesh(
-          new THREE.SphereGeometry(0.12, 8, 6),
-          mat(petal === 'gold' ? 'roof' : 'gold'),
-          [x, tall + 0.04, z],
-        ),
+        mesh(new THREE.CylinderGeometry(0.04, 0.06, tall, 6), mat('moss'), [
+          x,
+          tall / 2,
+          z,
+        ]),
+        mesh(new THREE.CylinderGeometry(0.45, 0.1, 0.08, 12), mat('leaf'), [
+          x + 0.35,
+          tall * 0.45,
+          z + 0.1,
+        ]),
+        ...lotus(x, tall, z, 1.7, rnd(103) < 0.6 ? 'flower' : 'cream'),
       )
     })
     pool.push(() => {
@@ -389,37 +375,15 @@ export function createTheme(palette: Palette) {
         mesh(
           new THREE.SphereGeometry(0.1, 8, 6).scale(1, 0.9, 1.2),
           mat('gold'),
-          [-1.35, 2.32, -1.0],
+          [-1.5, 2.38 / DECOR, -1.45],
         ),
         mesh(
           new THREE.ConeGeometry(0.03, 0.08, 5).rotateX(Math.PI / 2),
           mat('roof'),
-          [-1.35, 2.34, -0.86],
+          [-1.5, 2.4 / DECOR, -1.36],
         ),
       ),
     )
-    pool.push(() => {
-      // Butterflies drifting above the grass
-      for (let i = 0; i < 2; i++) {
-        const a = rnd(141 + i) * Math.PI * 2
-        const d = 0.8 + 1.4 * rnd(144 + i)
-        const [x, y, z] = [
-          Math.sin(a) * d,
-          0.8 + 0.7 * rnd(147 + i),
-          Math.cos(a) * d,
-        ]
-        const colour = i % 2 ? 'flower' : 'gold'
-        for (const side of [-1, 1]) {
-          const wing = mesh(
-            new THREE.BoxGeometry(0.12, 0.01, 0.1),
-            mat(colour),
-            [x + side * 0.06, y, z],
-          )
-          wing.rotation.z = side * 0.6
-          out.push(wing)
-        }
-      }
-    })
     pool.push(() => {
       // Glowing crystals growing from the grass
       const [x, z] = around(150, 3, 1.85)
@@ -436,47 +400,135 @@ export function createTheme(palette: Palette) {
         ),
       )
     })
-    pool.push(() => {
-      // A snail on its slow way round
-      const [x, z] = around(160, 4, 1.8)
-      out.push(
-        mesh(new THREE.BoxGeometry(0.26, 0.05, 0.08), mat('cream'), [
-          x,
-          0.03,
-          z,
-        ]),
-        mesh(new THREE.TorusGeometry(0.08, 0.045, 6, 12), mat('roof'), [
-          x - 0.03,
-          0.13,
-          z,
-        ]),
-        mesh(rodGeo(0.1), mat('cream'), [x + 0.11, 0.1, z - 0.02]),
-        mesh(rodGeo(0.1), mat('cream'), [x + 0.11, 0.1, z + 0.02]),
-      )
-    })
     // Shuffle by seed, then take three
     pool
       .map((add, i) => ({ add, key: rnd(200 + i) }))
       .sort((a, b) => a.key - b.key)
-      .slice(0, 3)
+      .slice(0, 1)
       .forEach(({ add }) => add())
     return out
   }
 
-  function tree(x: number, z: number) {
-    return [
-      mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.3, 8), mat('wood'), [
+  /** A lotus: two rings of pointed petals round a golden heart. Its petals glow like a lamp. */
+  function lotus(
+    x: number,
+    y: number,
+    z: number,
+    size: number,
+    colour: 'flower' | 'cream' = 'flower',
+  ): THREE.Object3D[] {
+    const out: THREE.Object3D[] = []
+    for (const [count, tilt, long] of [
+      [7, 1.05, 1],
+      [5, 0.45, 0.85],
+    ])
+      for (let k = 0; k < count; k++) {
+        const a = (k / count) * Math.PI * 2 + tilt
+        const reach = Math.sin(tilt) * 0.28 * size
+        const petal = mesh(
+          new THREE.ConeGeometry(0.26 * size, 0.6 * size * long, 4).scale(
+            1,
+            1,
+            0.35,
+          ),
+          mat(colour, true),
+          [
+            x + Math.sin(a) * reach,
+            y + 0.2 * size * long,
+            z + Math.cos(a) * reach,
+          ],
+        )
+        // Lean each petal out from the heart
+        petal.rotation.set(tilt, a, 0, 'YXZ')
+        petal.castShadow = false
+        out.push(petal)
+      }
+    out.push(
+      mesh(new THREE.SphereGeometry(0.1 * size, 8, 6), mat('gold', true), [
         x,
-        0.65,
+        y + 0.1 * size,
         z,
       ]),
-      mesh(new THREE.IcosahedronGeometry(0.75, 0), mat('grass'), [x, 1.6, z]),
-      mesh(new THREE.IcosahedronGeometry(0.55, 0), mat('grassDark'), [
-        x + 0.5,
-        1.4,
-        z + 0.2,
+    )
+    return out
+  }
+
+  /** One of three trees: a giant lotus leaf, a cloud tree in tiers, or a weeping tree. */
+  function tree(x: number, z: number, rnd: (slot: number) => number) {
+    const kind = Math.floor(rnd(90) * 3)
+    if (kind === 0)
+      return [
+        mesh(new THREE.CylinderGeometry(0.08, 0.13, 1.95, 6), mat('moss'), [
+          x,
+          0.97,
+          z,
+        ]),
+        mesh(new THREE.CylinderGeometry(1.15, 0.2, 0.22, 14), mat('leaf'), [
+          x,
+          1.98,
+          z,
+        ]),
+        mesh(new THREE.CylinderGeometry(0.05, 0.08, 1.2, 6), mat('moss'), [
+          x + 0.75,
+          0.6,
+          z + 0.35,
+        ]),
+        mesh(new THREE.CylinderGeometry(0.7, 0.12, 0.16, 12), mat('lime'), [
+          x + 0.75,
+          1.24,
+          z + 0.35,
+        ]),
+        ...lotus(x, 2.08, z, 0.6),
+      ]
+    if (kind === 1)
+      return [
+        mesh(new THREE.CylinderGeometry(0.1, 0.16, 1.5, 7), mat('wood'), [
+          x,
+          0.75,
+          z,
+        ]),
+        mesh(
+          new THREE.IcosahedronGeometry(0.85, 0).scale(1, 0.42, 1),
+          mat('moss'),
+          [x, 1.3, z],
+        ),
+        mesh(
+          new THREE.IcosahedronGeometry(0.62, 0).scale(1, 0.45, 1),
+          mat('leaf'),
+          [x + 0.25, 1.75, z + 0.1],
+        ),
+        mesh(
+          new THREE.IcosahedronGeometry(0.42, 0).scale(1, 0.5, 1),
+          mat('lime'),
+          [x - 0.1, 2.15, z],
+        ),
+      ]
+    const out = [
+      mesh(new THREE.CylinderGeometry(0.1, 0.15, 1.6, 7), mat('wood'), [
+        x,
+        0.8,
+        z,
       ]),
+      mesh(
+        new THREE.IcosahedronGeometry(0.72, 0).scale(1, 0.8, 1),
+        mat('leaf'),
+        [x, 1.8, z],
+      ),
     ]
+    // Long strands hanging from the crown
+    for (let k = 0; k < 9; k++) {
+      const a = (k / 9) * Math.PI * 2
+      const long = 0.6 + 0.6 * rnd(91 + k)
+      const [sx, sz] = [x + Math.sin(a) * 0.62, z + Math.cos(a) * 0.62]
+      out.push(
+        mesh(
+          new THREE.BoxGeometry(0.07, long, 0.07),
+          mat(k % 2 ? 'moss' : 'lime'),
+          [sx, 1.75 - long / 2, sz],
+        ),
+      )
+    }
+    return out
   }
 
   function props(role: ZoneRole): THREE.Object3D[] {
@@ -791,9 +843,36 @@ export function createTheme(palette: Palette) {
       first[style].map((design, tier) => [design, second[style][tier]]),
     ]),
   ) as Record<BuildingStyle, Part[][][]>
-  // Drawn larger than their 0.55-wide design, to fill a 0.75-wide spot
+  // Nature has grown over every building, which is drawn big: a few per islet, each a landmark
   for (const tiers of Object.values(buildings))
-    for (const { geometry } of tiers.flat(2)) geometry.scale(1.3, 1.3, 1.3)
+    for (const design of tiers.flat()) {
+      design.push(...overgrow(design))
+      for (const { geometry } of design) geometry.scale(2.3, 2.3, 2.3)
+    }
+
+  /** Moss on the roof, leafy clumps at the foot and a vine down the front of a building. */
+  function overgrow(design: Part[]): Part[] {
+    const bounds = new THREE.Box3()
+    for (const { geometry } of design) {
+      geometry.computeBoundingBox()
+      bounds.union(geometry.boundingBox!)
+    }
+    const size = bounds.getSize(new THREE.Vector3())
+    const w = Math.max(size.x, size.z)
+    const top = bounds.max.y
+    return [
+      part(new THREE.IcosahedronGeometry(w * 0.3, 0).scale(1, 0.3, 1), 'moss', [
+        w * 0.08,
+        top - w * 0.04,
+        0,
+      ]),
+      part(new THREE.IcosahedronGeometry(w * 0.2, 0), 'leaf', [
+        -w * 0.5,
+        w * 0.14,
+        w * 0.25,
+      ]),
+    ]
+  }
 
   /** A closed Item with a positive Outcome: a golden obelisk on a plinth. */
   const landmark: Part[] = [
@@ -813,7 +892,7 @@ export function createTheme(palette: Palette) {
       [0.12, -0.05],
       [0, 0.12],
     ].map(([x, z]) =>
-      part(new THREE.SphereGeometry(0.08, 8, 6), 'flower', [x, 0.15, z]),
+      part(new THREE.SphereGeometry(0.08, 8, 6), 'flower', [x, 0.15, z], true),
     ),
   ]
 
@@ -821,42 +900,24 @@ export function createTheme(palette: Palette) {
   function growth(tier: number): THREE.Object3D[] {
     const out: THREE.Object3D[] = []
     if (tier >= 1)
-      // A bench to sit and look out
-      out.push(
-        mesh(
-          new THREE.BoxGeometry(0.6, 0.05, 0.2),
-          mat('wood'),
-          [1.7, 0.25, -0.7],
-        ),
-        mesh(
-          new THREE.BoxGeometry(0.6, 0.2, 0.04),
-          mat('wood'),
-          [1.7, 0.4, -0.8],
-        ),
-        mesh(
-          new THREE.BoxGeometry(0.05, 0.25, 0.18),
-          mat('wood'),
-          [1.45, 0.12, -0.7],
-        ),
-        mesh(
-          new THREE.BoxGeometry(0.05, 0.25, 0.18),
-          mat('wood'),
-          [1.95, 0.12, -0.7],
-        ),
-      )
+      // A big fern unfurling at the back
+      for (let k = 0; k < 5; k++) {
+        const a = (k / 5) * Math.PI * 2
+        const leaf = mesh(
+          new THREE.SphereGeometry(0.3, 6, 4).scale(1.4, 0.12, 0.45),
+          mat(k % 2 ? 'leaf' : 'lime'),
+          [1.55 + Math.cos(a) * 0.3, 0.25, -1.0 + Math.sin(a) * 0.3],
+        )
+        leaf.rotation.set(0, -a, 0.5)
+        out.push(leaf)
+      }
     if (tier >= 2)
       for (const [x, z] of [
         [-0.5, -1.9],
         [-0.2, -2.05],
         [0.15, -1.95],
       ])
-        out.push(
-          mesh(new THREE.SphereGeometry(0.1, 8, 6), mat('flower'), [
-            x,
-            0.08,
-            z,
-          ]),
-        )
+        out.push(...lotus(x, 0.02, z, 0.4, x < -0.3 ? 'cream' : 'flower'))
     if (tier >= 3)
       for (const x of [-2.2, 2.2]) {
         out.push(
@@ -929,11 +990,80 @@ export function createTheme(palette: Palette) {
     return bake(g)
   }
 
+  /** A koi that flies round an islet, nose towards +x. Each one gets its own colours. */
+  function koi(seed: number): THREE.Group {
+    const [body, patch] = (
+      [
+        ['cream', 'tech'],
+        ['tech', 'cream'],
+        ['gold', 'flower'],
+      ] as const
+    )[Math.floor(rand(seed, 70) * 3)]
+    const g = new THREE.Group()
+    const fin = (
+      x: number,
+      y: number,
+      z: number,
+      long: number,
+      turn: number,
+    ) => {
+      const f = mesh(
+        new THREE.ConeGeometry(0.16, long, 4).scale(1, 1, 0.2),
+        mat(patch),
+        [x, y, z],
+      )
+      f.rotation.z = turn
+      return f
+    }
+    g.add(
+      mesh(
+        new THREE.SphereGeometry(0.5, 10, 8).scale(1, 0.5, 0.42),
+        mat(body),
+        [0, 0, 0],
+      ),
+      // Patches on the back
+      mesh(
+        new THREE.SphereGeometry(0.2, 8, 6).scale(1, 0.5, 0.9),
+        mat(patch),
+        [0.15, 0.17, 0],
+      ),
+      mesh(
+        new THREE.SphereGeometry(0.14, 8, 6).scale(1, 0.5, 0.9),
+        mat(patch),
+        [-0.2, 0.15, 0.03],
+      ),
+      mesh(
+        new THREE.SphereGeometry(0.04, 6, 5),
+        mat('wood'),
+        [0.4, 0.06, 0.11],
+      ),
+      mesh(
+        new THREE.SphereGeometry(0.04, 6, 5),
+        mat('wood'),
+        [0.4, 0.06, -0.11],
+      ),
+      // A long forked tail, then the back fin
+      fin(-0.72, 0.16, 0, 0.7, -2.2),
+      fin(-0.72, -0.16, 0, 0.7, -0.95),
+      fin(0, 0.3, 0, 0.3, 0.3),
+    )
+    for (const side of [-1, 1]) {
+      const f = fin(0.15, -0.1, side * 0.24, 0.4, -2.4)
+      f.rotation.x = side * 0.9
+      g.add(f)
+    }
+    g.traverse((o) => (o.castShadow = false))
+    const baked = bake(g)
+    baked.scale.setScalar(0.8)
+    return baked
+  }
+
   const dispose = () => mats.forEach((m) => m.dispose())
 
   return {
     islet,
     clouds,
+    koi,
     growth,
     stone,
     buildings,
@@ -946,8 +1076,8 @@ export function createTheme(palette: Palette) {
 }
 
 /** How much an islet's land shrinks, and how much the things standing on it grow. */
-const LAND = 0.85
-const DECOR = 1.25
+const LAND = 0.7
+const DECOR = 1.5
 
 /** Merges an islet into one mesh per material, so a richer islet costs no more draw calls. */
 function bake(g: THREE.Group): THREE.Group {

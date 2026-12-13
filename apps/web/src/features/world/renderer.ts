@@ -166,6 +166,41 @@ export function renderWorld(
   const box = new THREE.Box3().setFromObject(homeIslet)
   islands.forEach((g) => box.expandByObject(g))
   scene.add(theme.clouds(box))
+
+  // Koi fly round every other islet. They ride on the Island, so they move and bob with it.
+  const koi: {
+    fish: THREE.Group
+    x: number
+    y: number
+    z: number
+    phase: number
+  }[] = []
+  world.islands.forEach((island, i) => {
+    if (island.dormant) return
+    island.zones.forEach((zone, k) => {
+      if (k % 2) return
+      const fish = theme.koi(zone.stageId)
+      islands[i].add(fish)
+      koi.push({
+        fish,
+        x: zone.x,
+        y: zone.y + 1.5,
+        z: zone.z,
+        phase: zone.stageId * 2.4,
+      })
+    })
+  })
+  const swim = (ms: number) =>
+    koi.forEach(({ fish, x, y, z, phase }) => {
+      const a = ms / 5200 + phase
+      fish.position.set(
+        x + Math.sin(a) * 2.5,
+        y + Math.sin(a * 2.3) * 0.35,
+        z + Math.cos(a) * 2.5,
+      )
+      fish.rotation.set(0, a, Math.sin(ms / 300 + phase) * 0.12)
+    })
+  swim(0)
   const centre = box.getCenter(new THREE.Vector3())
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 500)
   const controls = new OrbitControls(camera, renderer.domElement)
@@ -280,6 +315,7 @@ export function renderWorld(
         if (!g.userData.dormant)
           g.position.y = Math.sin(ms / 1600 + g.userData.phase) * 0.15
       })
+    if (!calm) swim(ms)
     controls.update()
     renderer.render(scene, camera)
     const w = container.clientWidth
