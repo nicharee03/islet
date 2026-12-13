@@ -15,28 +15,28 @@
   --color-danger: #ff6b6b;
 
   /* World: the moss garden Island theme (ADR-0006) */
-  --world-sky: #a9d3ec;
-  --world-grass: #b9d98f;
-  --world-grass-dark: #97c27a;
-  --world-rock: #c9c3b8;
-  --world-rock-dark: #9a948c;
-  --world-wood: #b08a68;
-  --world-cream: #faf4e6;
-  --world-roof: #e89a82;
-  --world-water: #aee3e0;
-  --world-glow: #ffe6a0;
-  --world-path: #f1dfb8;
-  --world-gold: #f5d98a;
-  --world-flower: #f7bccb;
+  --world-sky: #8fc6ea;
+  --world-grass: #abd67a;
+  --world-grass-dark: #86bf62;
+  --world-rock: #bfb8ab;
+  --world-rock-dark: #8c867c;
+  --world-wood: #a07752;
+  --world-cream: #f9f2e0;
+  --world-roof: #e6836a;
+  --world-water: #9be0dc;
+  --world-glow: #ffe08a;
+  --world-path: #f0d8a6;
+  --world-gold: #f5d06c;
+  --world-flower: #f8adc2;
   --world-cloud: #fdfcf8;
-  --world-tech: #f6bd85;
-  --world-moss: #6fa27c;
-  --world-leaf: #8ec48a;
-  --world-lime: #e4eeaa;
-  --world-teal: #7fbdaf;
-  --world-olive: #a9b884;
-  --world-panel: #7f9cc0;
-  --world-tank: #c2b2e0;
+  --world-tech: #f7af6a;
+  --world-moss: #56986a;
+  --world-leaf: #78bd72;
+  --world-lime: #e0ed98;
+  --world-teal: #62b3a0;
+  --world-olive: #9db56c;
+  --world-panel: #5f86bd;
+  --world-tank: #b7a0e0;
 
   /* Typography */
   --font-family-base: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;

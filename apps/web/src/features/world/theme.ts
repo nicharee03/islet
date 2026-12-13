@@ -952,9 +952,9 @@ export function createTheme(palette: Palette) {
   }
 
   /**
-   * The last Zone's marker: a little wooden rowing boat afloat off the islet's right rim, where
-   * no stepping stones lead on. Oars shipped, a red cushion in the bow, its lantern lit, tied
-   * to a mooring post: where things end up, ready to set off again.
+   * The last Zone's marker: a little wooden rowing boat docked at a jetty on the islet's right
+   * rim, where no stepping stones lead on. A red cushion in the bow, its lantern lit, tied
+   * fore and aft: where things end up, ready to set off again.
    */
   function rowboat(): THREE.Object3D[] {
     const boat = new THREE.Group()
@@ -969,8 +969,9 @@ export function createTheme(palette: Palette) {
           [0.3, 0, 0],
         ),
       )
-      g.position.set(-0.02, 0.03, side * 0.2)
-      g.rotation.set(0, side * -1.1, 0.12)
+      // The oar on the jetty side is shipped, laid along the boat
+      g.position.set(-0.02, 0.03, side > 0 ? 0.06 : -0.2)
+      g.rotation.set(0, side > 0 ? 0.12 : 1.1, side > 0 ? 0 : 0.12)
       return g
     }
     boat.add(
@@ -1040,23 +1041,24 @@ export function createTheme(palette: Palette) {
       ),
     )
     boat.scale.setScalar(2)
-    // Lying aslant, bow out to the front right, stern in to the post
-    boat.position.set(2.75, 0, 1.1)
-    boat.rotation.y = -1.05
-    const rope = mesh(
-      new THREE.BoxGeometry(0.6, 0.015, 0.015),
-      mat('cream'),
-      [2.04, 0.15, 0.41],
-    )
-    rope.rotation.set(0, 0.14, -0.25)
+    // Docked broadside: lying along the rim beside a little jetty, tied fore and aft
+    boat.position.set(2.62, 0, 0.55)
+    boat.rotation.y = -Math.PI / 2
+    const b = (
+      w: number,
+      h: number,
+      d: number,
+      key: keyof Palette,
+      at: [number, number, number],
+    ) => mesh(new THREE.BoxGeometry(w, h, d), mat(key), at)
     return [
       boat,
-      mesh(
-        new THREE.CylinderGeometry(0.04, 0.05, 0.3, 6),
-        mat('wood'),
-        [1.75, 0.15, 0.45],
-      ),
-      rope,
+      b(0.42, 0.04, 1.3, 'wood', [2.02, 0.03, 0.55]),
+      ...[-0.05, 1.15].flatMap((z) => [
+        b(0.06, 0.5, 0.06, 'wood', [2.2, 0, z]),
+        b(0.2, 0.015, 0.015, 'cream', [2.29, 0.2, z]),
+      ]),
+      b(0.05, 0.4, 0.05, 'wood', [2.2, -0.12, 0.55]),
     ]
   }
 
