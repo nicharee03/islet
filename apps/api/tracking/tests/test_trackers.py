@@ -75,6 +75,14 @@ def test_the_list_carries_each_trackers_stages_in_order(api: APIClient) -> None:
     assert [s["name"] for s in listed] == [s["name"] for s in reversed(stages)]
 
 
+def test_the_list_carries_each_trackers_fields(api: APIClient) -> None:
+    tracker = create(api).json()
+
+    listed = api.get("/api/trackers/").json()[0]["fields"]
+
+    assert listed == tracker["fields"]
+
+
 def test_users_only_see_their_own_trackers(api: APIClient, grace: User) -> None:
     theirs = create_tracker(grace, "Grace's search", "job-applications")
     create(api, name="Mine")
