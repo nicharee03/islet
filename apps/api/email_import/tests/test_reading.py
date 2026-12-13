@@ -87,7 +87,7 @@ def test_claude_reads_a_new_item_keyed_by_field_id(ada: User, reply: dict[str, A
     }
     email = google.Email("m1", "Thanks", "jobs@acme.example", datetime.now(), "s", "b")
 
-    reading = claude.read(email, fields, [])
+    reading = claude.read(email, claude.Context(fields, [], []))
 
     assert reading == claude.Reading(title="Acme - SRE", values={str(company.pk): "Acme"})
     assert reply["request"]["model"] == "claude-haiku-5-5"
@@ -114,7 +114,7 @@ def test_claude_suggests_nothing_for_other_emails(
     reply["data"], reply["stop_reason"] = data, stop_reason
     email = google.Email("m1", "Hi", "x@example.com", datetime.now(), "s", "b")
 
-    assert claude.read(email, [], []) is None
+    assert claude.read(email, claude.Context([], [], [])) is None
 
 
 def test_claude_stopping_early_is_an_error_to_retry(reply: dict[str, Any]) -> None:
@@ -122,7 +122,7 @@ def test_claude_stopping_early_is_an_error_to_retry(reply: dict[str, Any]) -> No
     email = google.Email("m1", "Hi", "x@example.com", datetime.now(), "s", "b")
 
     with pytest.raises(claude.ClaudeError):
-        claude.read(email, [], [])
+        claude.read(email, claude.Context([], [], []))
 
 
 def test_a_reply_without_text_is_an_error_to_retry(
@@ -136,7 +136,7 @@ def test_a_reply_without_text_is_an_error_to_retry(
     email = google.Email("m1", "Hi", "x@example.com", datetime.now(), "s", "b")
 
     with pytest.raises(claude.ClaudeError):
-        claude.read(email, [], [])
+        claude.read(email, claude.Context([], [], []))
 
 
 def test_a_dropped_connection_to_google_is_a_google_error(
@@ -186,5 +186,48 @@ def test_account_and_service_errors_are_not_blamed_on_the_email(
     email = google.Email("m1", "Hi", "x@example.com", datetime.now(), "s", "b")
 
     with pytest.raises(expected) as raised:
-        claude.read(email, [], [])
+        claude.read(email, claude.Context([], [], []))
     assert type(raised.value) is expected
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("data", "expected"),
+    [
+        ({"kind": "move", "item": 2, "stage": "Interview"}, ("move", 102, "stage")),
+        ({"kind": "move", "item": None, "stage": "Interview"}, ("move", None, "stage")),
+        ({"kind": "move", "item": 9, "stage": "Interview"}, ("move", None, "stage")),
+        ({"kind": "close", "item": 1, "outcome": "Rejected"}, ("close", 101, "outcome")),
+        ({"kind": "move", "item": 1, "stage": None}, None),
+        ({"kind": "no_change", "item": 1}, None),
+    ],
+)
+def test_claude_reads_moves_and_closes_of_open_items(
+    ada: User, reply: dict[str, Any], data: dict[str, Any], expected: Any
+) -> None:
+    tracker = create_tracker(ada, "Jobs", "job-applications")
+    interview = tracker.stages.get(name="Interview")
+    rejected = tracker.outcomes.get(label="Rejected")
+    context = claude.Context(
+        [],
+        [{"number": 1}, {"number": 2}],
+        [101, 102],
+        [("an interview", interview)],
+        [("a rejection", rejected)],
+    )
+    reply["data"] = {"title": "", "values": {}, "stage": None, "outcome": None} | data
+    email = google.Email("m1", "Hi", "x@example.com", datetime.now(), "s", "b")
+
+    reading = claude.read(email, context)
+
+    if expected is None:
+        assert reading is None
+    else:
+        kind, item_id, target = expected
+        assert reading is not None
+        assert (reading.kind, reading.item_id) == (kind, item_id)
+        assert (reading.stage_id if target == "stage" else reading.outcome_id) == (
+            interview.pk if target == "stage" else rejected.pk
+        )
+    schema = reply["request"]["output_config"]["format"]["schema"]["properties"]
+    assert schema["stage"]["anyOf"][0]["enum"] == ["Interview"]

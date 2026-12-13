@@ -11,8 +11,8 @@ from accounts.models import User
 from email_import import claude, google, services
 from email_import.models import FailedEmail, HandledEmail, Suggestion, TrackerEmailImport
 from progression.models import Milestone
-from tracking.models import Item, Tracker
-from tracking.services import create_item, create_tracker
+from tracking.models import Item, StageChange, Tracker
+from tracking.services import close_item, create_item, create_tracker, move_item
 
 pytestmark = pytest.mark.django_db
 
@@ -56,9 +56,9 @@ def gmail(ada: User, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, Any]
         state["queries"].append(query)
         return list(reversed(state["emails"]))  # Newest first, like Gmail
 
-    def read(e: google.Email, fields: Any, open_items: list[dict[str, Any]]) -> Any:
+    def read(e: google.Email, context: claude.Context) -> Any:
         state["read"].append(e.gmail_id)
-        state["open_items"] = open_items
+        state["context"] = context
         if e.gmail_id in state["fail"]:
             raise claude.ClaudeError("overloaded")
         return state["readings"].get(e.gmail_id)
@@ -189,7 +189,9 @@ def test_emails_about_open_items_or_matching_skip_rules_make_no_suggestion(
 
     assert result["suggested"] == 0
     assert gmail["read"] == ["m1"]  # The job alert never reaches Claude
-    assert gmail["open_items"] == [{"title": "Acme", "Company": "Acme", "Role": None}]
+    assert gmail["context"].open_items == [
+        {"number": 1, "title": "Acme", "stage": "Wishlist", "Company": "Acme", "Role": None}
+    ]
     assert HandledEmail.objects.filter(tracker=tracker).count() == 2
 
 
@@ -382,7 +384,7 @@ def test_claude_being_unavailable_stops_the_check_and_blames_no_email(
     add(gmail, email("m1"), claude.Reading(title="Acme", values={}))
     add(gmail, email("m2", day=2), claude.Reading(title="Globex", values={}))
 
-    def unavailable(e: google.Email, fields: Any, open_items: Any) -> Any:
+    def unavailable(e: google.Email, context: Any) -> Any:
         gmail["read"].append(e.gmail_id)
         raise claude.ClaudeUnavailable("Your Claude account has no credit left.")
 
@@ -394,3 +396,183 @@ def test_claude_being_unavailable_stops_the_check_and_blames_no_email(
     assert not FailedEmail.objects.exists()
     assert not HandledEmail.objects.exists()  # Nothing given up on
     assert not TrackerEmailImport.objects.filter(since__gt=timezone.now() - timedelta(days=29))
+
+
+def stage(tracker: Tracker, name: str) -> Any:
+    return tracker.stages.get(name=name)
+
+
+def outcome(tracker: Tracker, label: str) -> Any:
+    return tracker.outcomes.get(label=label)
+
+
+def suggest(api: APIClient, tracker: Tracker, gmail: dict[str, Any], reading: Any) -> Any:
+    add(gmail, email("m1", subject="Interview invitation"), reading)
+    check(api, tracker)
+    return Suggestion.objects.get(gmail_id="m1")
+
+
+def accept(api: APIClient, suggestion: Any, body: dict[str, Any] | None = None) -> Any:
+    return api.post(f"/api/email/suggestions/{suggestion.pk}/accept/", body or {}, format="json")
+
+
+def test_import_gives_claude_the_open_items_and_the_templates_signals(
+    api: APIClient, tracker: Tracker, gmail: dict[str, Any]
+) -> None:
+    create_item(tracker, "Acme", {})
+    add(gmail, email("m1"))
+
+    check(api, tracker)
+
+    context = gmail["context"]
+    assert context.open_items[0]["stage"] == "Wishlist"
+    assert ("an interview is offered or arranged", stage(tracker, "Interview")) in (
+        context.stage_signals
+    )
+    assert [o.label for _, o in context.outcome_signals] == ["Rejected"]
+
+
+def test_an_accepted_move_is_recorded_at_the_emails_date(
+    api: APIClient, tracker: Tracker, gmail: dict[str, Any]
+) -> None:
+    item = create_item(tracker, "Acme", {})
+    StageChange.objects.filter(item=item).update(at=datetime(2026, 11, 1, tzinfo=UTC))
+    interview = stage(tracker, "Interview")
+    suggestion = suggest(
+        api, tracker, gmail, claude.Reading(kind="move", item_id=item.pk, stage_id=interview.pk)
+    )
+    [listed_one] = listed(api, tracker)
+    assert listed_one["kind"] == "move"
+    assert (listed_one["item_title"], listed_one["stage_name"]) == ("Acme", "Interview")
+    assert (listed_one["needs_item"], listed_one["no_longer_applies"]) == (False, None)
+
+    response = accept(api, suggestion)
+
+    assert response.status_code == 201
+    item.refresh_from_db()
+    assert item.stage == interview
+    change = StageChange.objects.filter(item=item).latest("at")
+    assert change.at == datetime(2026, 12, 1, 9, 30, tzinfo=UTC)
+    assert "Interview invitation" in item.notes.get().text
+    assert Milestone.objects.filter(item_id=item.pk, stage_id=interview.pk).count() == 1
+
+
+def test_a_move_is_never_dated_before_the_items_last_change(
+    api: APIClient, tracker: Tracker, gmail: dict[str, Any]
+) -> None:
+    item = create_item(tracker, "Acme", {})  # Created now, after the email
+    interview = stage(tracker, "Interview")
+    suggestion = suggest(
+        api, tracker, gmail, claude.Reading(kind="move", item_id=item.pk, stage_id=interview.pk)
+    )
+
+    accept(api, suggestion)
+
+    first, last = StageChange.objects.filter(item=item).order_by("at", "id")
+    assert last.to_stage == interview
+    assert last.at >= first.at
+
+
+def test_a_stage_reached_before_earns_no_second_milestone(
+    api: APIClient, tracker: Tracker, gmail: dict[str, Any]
+) -> None:
+    item = create_item(tracker, "Acme", {})
+    interview = stage(tracker, "Interview")
+    move_item(item, interview)
+    move_item(item, stage(tracker, "Applied"))
+    suggestion = suggest(
+        api, tracker, gmail, claude.Reading(kind="move", item_id=item.pk, stage_id=interview.pk)
+    )
+
+    assert accept(api, suggestion).status_code == 201
+    assert Milestone.objects.filter(item_id=item.pk, stage_id=interview.pk).count() == 1
+
+
+def test_a_close_suggestion_closes_the_item_with_the_templates_outcome(
+    api: APIClient, tracker: Tracker, gmail: dict[str, Any]
+) -> None:
+    item = create_item(tracker, "Acme", {})
+    rejected = outcome(tracker, "Rejected")
+    suggestion = suggest(
+        api, tracker, gmail, claude.Reading(kind="close", item_id=item.pk, outcome_id=rejected.pk)
+    )
+    assert listed(api, tracker)[0]["outcome_label"] == "Rejected"
+
+    assert accept(api, suggestion).status_code == 201
+
+    item.refresh_from_db()
+    assert (item.outcome, item.closed_at is not None) == (rejected, True)
+
+
+def test_an_unsure_match_asks_the_user_to_pick_the_item(
+    ada: User, grace: User, api: APIClient, tracker: Tracker, gmail: dict[str, Any]
+) -> None:
+    item = create_item(tracker, "Acme", {})
+    others = create_item(create_tracker(grace, "Grace's", "job-applications"), "Theirs", {})
+    interview = stage(tracker, "Interview")
+    suggestion = suggest(
+        api, tracker, gmail, claude.Reading(kind="move", item_id=None, stage_id=interview.pk)
+    )
+    assert listed(api, tracker)[0]["needs_item"] is True
+
+    unpicked = accept(api, suggestion)
+    not_mine = accept(api, suggestion, {"item": others.pk})
+    picked = accept(api, suggestion, {"item": item.pk})
+
+    assert (unpicked.status_code, unpicked.json()) == (
+        400,
+        {"item": ["Pick the Item this email is about."]},
+    )
+    assert not_mine.status_code == 400
+    assert picked.status_code == 201
+    item.refresh_from_db()
+    assert item.stage == interview
+
+
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        ("close", "Its Item is already closed."),
+        ("delete", "Its Item was deleted."),
+        ("past", "Its Item has already reached Interview."),
+    ],
+)
+def test_a_stale_suggestion_cannot_be_accepted_only_dismissed(
+    api: APIClient, tracker: Tracker, gmail: dict[str, Any], change: str, reason: str
+) -> None:
+    item = create_item(tracker, "Acme", {})
+    interview = stage(tracker, "Interview")
+    suggestion = suggest(
+        api, tracker, gmail, claude.Reading(kind="move", item_id=item.pk, stage_id=interview.pk)
+    )
+    if change == "close":
+        close_item(item, outcome(tracker, "Rejected"))
+    elif change == "delete":
+        item.delete()
+    else:
+        move_item(item, stage(tracker, "Offer"))
+
+    assert listed(api, tracker)[0]["no_longer_applies"] == reason
+    response = accept(api, suggestion)
+    assert response.status_code == 400
+    assert response.json() == {"detail": [f"This Suggestion no longer applies. {reason}"]}
+    assert api.delete(f"/api/email/suggestions/{suggestion.pk}/").status_code == 204
+
+
+@pytest.mark.django_db(transaction=True)
+def test_accepting_works_outside_a_test_transaction(
+    api: APIClient, tracker: Tracker, gmail: dict[str, Any]
+) -> None:
+    """As in a real request: accept locks rows, which needs its own transaction."""
+    item = create_item(tracker, "Acme", {})
+    add(gmail, email("m1"), claude.Reading(title="Globex", values={}))
+    rejected = outcome(tracker, "Rejected")
+    add(
+        gmail,
+        email("m2", day=2),
+        claude.Reading(kind="close", item_id=item.pk, outcome_id=rejected.pk),
+    )
+    check(api, tracker)
+
+    for suggestion in Suggestion.objects.all():
+        assert accept(api, suggestion).status_code == 201

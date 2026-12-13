@@ -52,12 +52,26 @@ class TemplateOutcome:
 
 
 @dataclass(frozen=True)
+class StageSignal:
+    signal: str  # What an email says, in words Claude reads
+    stage: str
+
+
+@dataclass(frozen=True)
+class OutcomeSignal:
+    signal: str
+    outcome: str
+
+
+@dataclass(frozen=True)
 class EmailHints:
     """How Email import finds and reads emails for a Tracker made from this Template."""
 
     search: str  # A Gmail search filter
     skip_if_contains: tuple[str, ...]  # Lowercase phrases; an email containing one is skipped
     match_fields: tuple[str, ...]  # Field names Claude sees for open Items, to match emails
+    stage_signals: tuple[StageSignal, ...] = ()  # Emails that move an Item to a Stage
+    outcome_signals: tuple[OutcomeSignal, ...] = ()  # Emails that close an Item
 
 
 @dataclass(frozen=True)
@@ -121,6 +135,11 @@ def parse_template(slug: str, data: Any) -> Template:
             raise fail(f"{where} must be a list.")
         return value
 
+    def named(value: Any, names: set[str], kind: str, where: str) -> str:
+        if value not in names:
+            raise fail(f"{where} names no {kind} called {value!r}.")
+        return str(value)
+
     data = obj(
         data,
         "The Template",
@@ -170,7 +189,12 @@ def parse_template(slug: str, data: Any) -> Template:
 
     email = None
     if "email" in data:
-        raw = obj(data["email"], "email", {"search", "skip_if_contains", "match_fields"})
+        raw = obj(
+            data["email"],
+            "email",
+            {"search", "skip_if_contains", "match_fields"},
+            frozenset({"stage_signals", "outcome_signals"}),
+        )
         names = {f.name for f in fields}
         match_fields = unique_texts(raw["match_fields"], "email.match_fields")
         for name in match_fields:
@@ -182,6 +206,29 @@ def parse_template(slug: str, data: Any) -> Template:
                 p.lower() for p in unique_texts(raw["skip_if_contains"], "email.skip_if_contains")
             ),
             match_fields=match_fields,
+            stage_signals=tuple(
+                StageSignal(
+                    text(sig["signal"], f"email.stage_signals[{i}].signal"),
+                    named(sig["stage"], set(stages), "Stage", f"email.stage_signals[{i}]"),
+                )
+                for i, raw_sig in enumerate(items(raw.get("stage_signals", []), "stage_signals"))
+                if (sig := obj(raw_sig, f"email.stage_signals[{i}]", {"signal", "stage"}))
+            ),
+            outcome_signals=tuple(
+                OutcomeSignal(
+                    text(sig["signal"], f"email.outcome_signals[{i}].signal"),
+                    named(
+                        sig["outcome"],
+                        {o.label for o in outcomes},
+                        "Outcome",
+                        f"email.outcome_signals[{i}]",
+                    ),
+                )
+                for i, raw_sig in enumerate(
+                    items(raw.get("outcome_signals", []), "outcome_signals")
+                )
+                if (sig := obj(raw_sig, f"email.outcome_signals[{i}]", {"signal", "outcome"}))
+            ),
         )
 
     return Template(
@@ -367,10 +414,11 @@ def delete_item(item: Item) -> None:
 
 
 @transaction.atomic
-def move_item(item: Item, stage: Stage) -> Item:
+def move_item(item: Item, stage: Stage, at: datetime | None = None) -> Item:
     """Moves an Item to any Stage of its Tracker, and appends a Stage change.
 
-    Moving it to the Stage it's already in changes nothing.
+    The change is dated now, or at `at` but never before the Item's last change, so its
+    Stage history stays in order. Moving it to the Stage it's already in changes nothing.
     """
     item = Item.objects.select_for_update().get(pk=item.pk)
     if stage.tracker_id != item.tracker_id:
@@ -386,9 +434,11 @@ def move_item(item: Item, stage: Stage) -> Item:
             item_id=item.pk,
             stage_id=stage.pk,
         )
-    StageChange.objects.create(
-        item=item, from_stage_id=item.stage_id, to_stage=stage, at=timezone.now()
-    )
+    if at is None:
+        at = timezone.now()
+    elif last := StageChange.objects.filter(item=item).order_by("-at").first():
+        at = max(at, last.at)
+    StageChange.objects.create(item=item, from_stage_id=item.stage_id, to_stage=stage, at=at)
     item.stage = stage
     item.save(update_fields=["stage", "updated_at"])
     return item

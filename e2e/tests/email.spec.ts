@@ -9,7 +9,7 @@ test("check email, accept a Suggestion, and see the Item on the Board", async ({
   await signUp(page, uniqueEmail());
   await page.getByLabel("Name").fill("Job Search 2027");
   await page.getByRole("button", { name: "Create Tracker" }).click();
-  await page.waitForURL(/\/trackers\/\d+$/)
+  await page.waitForURL(/\/trackers\/\d+$/);
   const trackerId = Number(/trackers\/(\d+)/.exec(page.url())?.[1]);
 
   let pending = [
@@ -19,6 +19,7 @@ test("check email, accept a Suggestion, and see the Item on the Board", async ({
       subject: "Thanks for applying to Acme",
       sender: "jobs@acme.example",
       email_date: "2026-12-01T09:30:00Z",
+      kind: "new_item",
       title: "Acme - Backend engineer",
       values: {},
     },
@@ -52,7 +53,7 @@ test("check email, accept a Suggestion, and see the Item on the Board", async ({
   await page.getByRole("button", { name: "Check email" }).click();
   await expect(page.getByText("1 new Suggestion.")).toBeVisible();
   const card = page.getByRole("form", {
-    name: "Suggestion: Acme - Backend engineer",
+    name: "Suggestion: New Item: Acme - Backend engineer",
   });
   await card.getByRole("button", { name: "Accept" }).click();
 

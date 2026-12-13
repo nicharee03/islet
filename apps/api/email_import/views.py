@@ -12,7 +12,7 @@ from rest_framework.response import Response
 
 from accounts.models import User
 from email_import import claude, google, services
-from email_import.models import Suggestion
+from email_import.models import Suggestion, SuggestionKind
 from email_import.serializers import (
     AcceptSerializer,
     ConnectUrlSerializer,
@@ -20,7 +20,7 @@ from email_import.serializers import (
     ImportResultSerializer,
     SuggestionSerializer,
 )
-from tracking.models import Tracker
+from tracking.models import Item, Tracker
 from tracking.serializers import ItemSerializer
 
 STATE_KEY = "gmail_oauth_state"
@@ -104,7 +104,7 @@ def _tracker(request: Request, tracker_id: int) -> Tracker:
 
 def _suggestion(request: Request, suggestion_id: int) -> Suggestion:
     return get_object_or_404(
-        Suggestion.objects.select_related("tracker__user"),
+        Suggestion.objects.select_related("tracker__user", "item__stage", "stage", "outcome"),
         pk=suggestion_id,
         tracker__user=request.user.pk,
         tracker__archived_at=None,
@@ -130,7 +130,8 @@ def check_email(request: Request, tracker_id: int) -> Response:
 def suggestions(request: Request, tracker_id: int) -> Response:
     """The Tracker's pending Suggestions, oldest email first."""
     tracker = _tracker(request, tracker_id)
-    return Response(SuggestionSerializer(tracker.suggestions.all(), many=True).data)
+    suggestions = tracker.suggestions.select_related("item__stage", "stage", "outcome")
+    return Response(SuggestionSerializer(suggestions, many=True).data)
 
 
 @extend_schema(request=AcceptSerializer, responses={201: ItemSerializer})
@@ -140,14 +141,25 @@ def accept_suggestion(request: Request, suggestion_id: int) -> Response:
     suggestion = _suggestion(request, suggestion_id)
     edits = AcceptSerializer(data=request.data)
     edits.is_valid(raise_exception=True)
+    picked = edits.validated_data.get("item")
+    item = None
+    if picked is not None:
+        item = Item.objects.filter(pk=picked, tracker__user=request.user.pk).first()
+        if item is None:
+            raise ValidationError({"item": ["There is no such Item."]})
     try:
         item = services.accept(
-            suggestion, edits.validated_data.get("title"), edits.validated_data.get("values")
+            suggestion,
+            edits.validated_data.get("title"),
+            edits.validated_data.get("values"),
+            item,
         )
     except Suggestion.DoesNotExist as e:
         raise Http404 from e  # Accepted or rejected by another request meanwhile
     except DjangoValidationError as e:
-        raise ValidationError({"values": e.message_dict}) from e
+        if suggestion.kind == SuggestionKind.NEW_ITEM:
+            raise ValidationError({"values": e.message_dict}) from e
+        raise ValidationError(e.message_dict) from e
     return Response(ItemSerializer(item).data, status=status.HTTP_201_CREATED)
 
 

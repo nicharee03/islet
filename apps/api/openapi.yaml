@@ -1288,8 +1288,9 @@ components:
   schemas:
     AcceptRequest:
       type: object
-      description: 'Optional edits: a new title, and Field values that replace the
-        suggested ones.'
+      description: |-
+        Optional edits for a new Item: a title, and Field values that replace the suggested
+        ones. For a move or close Claude wasn't sure about: the Item it's about.
       properties:
         title:
           type: string
@@ -1299,6 +1300,8 @@ components:
           type: object
           additionalProperties:
             nullable: true
+        item:
+          type: integer
     ConnectUrl:
       type: object
       properties:
@@ -1571,16 +1574,6 @@ components:
       - title
       - tracker
       - updated_at
-    KindEnum:
-      enum:
-      - positive
-      - negative
-      - neutral
-      type: string
-      description: |-
-        * `positive` - Positive
-        * `negative` - Negative
-        * `neutral` - Neutral
     Note:
       type: object
       properties:
@@ -1654,7 +1647,7 @@ components:
           type: string
           maxLength: 50
         kind:
-          $ref: '#/components/schemas/KindEnum'
+          $ref: '#/components/schemas/OutcomeKindEnum'
         position:
           type: integer
           maximum: 32767
@@ -1664,6 +1657,16 @@ components:
       - kind
       - label
       - position
+    OutcomeKindEnum:
+      enum:
+      - positive
+      - negative
+      - neutral
+      type: string
+      description: |-
+        * `positive` - Positive
+        * `negative` - Negative
+        * `neutral` - Neutral
     PasswordResetConfirmRequest:
       type: object
       properties:
@@ -1863,6 +1866,10 @@ components:
         tracker:
           type: integer
           readOnly: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/SuggestionKindEnum'
+          readOnly: true
         subject:
           type: string
           readOnly: true
@@ -1880,14 +1887,61 @@ components:
           type: object
           additionalProperties: {}
           readOnly: true
+        item:
+          type: integer
+          readOnly: true
+          nullable: true
+        item_title:
+          type: string
+          nullable: true
+        stage:
+          type: integer
+          readOnly: true
+          nullable: true
+        stage_name:
+          type: string
+          nullable: true
+        outcome:
+          type: integer
+          readOnly: true
+          nullable: true
+        outcome_label:
+          type: string
+          nullable: true
+        needs_item:
+          type: boolean
+          description: 'A move or close Claude wasn''t sure about: the user picks
+            the Item on accept.'
+          readOnly: true
+        no_longer_applies:
+          type: string
+          nullable: true
+          description: Why it can only be dismissed now, or null.
+          readOnly: true
       required:
       - email_date
       - id
+      - item
+      - kind
+      - needs_item
+      - no_longer_applies
+      - outcome
       - sender
+      - stage
       - subject
       - title
       - tracker
       - values
+    SuggestionKindEnum:
+      enum:
+      - new_item
+      - move
+      - close
+      type: string
+      description: |-
+        * `new_item` - New Item
+        * `move` - Move
+        * `close` - Close
     Task:
       type: object
       description: |-
