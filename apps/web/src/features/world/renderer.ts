@@ -59,7 +59,12 @@ export function renderWorld(
   world.islands.forEach((island, i) => {
     const g = new THREE.Group()
     island.zones.forEach((zone, k) => {
-      const islet = theme.islet(zone.role, zone.stageId, island.tier)
+      const islet = theme.islet(
+        zone.role,
+        zone.stageId,
+        island.tier,
+        zone.objects.length + (zone.cluster ? 1 : 0),
+      )
       islet.position.set(zone.x, zone.y, zone.z)
       islet.traverse((o) => (o.userData.trackerId = island.trackerId))
       hits.push(islet)
