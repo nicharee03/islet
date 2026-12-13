@@ -841,24 +841,68 @@ export function createTheme(palette: Palette) {
         ),
       ]
     if (role === 'last') {
-      // A finish gate with a neon ring: where things end up
-      const ring = mesh(
-        new THREE.TorusGeometry(0.42, 0.07, 8, 20),
-        mat('flower', true),
-        [0.8, 1.05, -1.55],
+      // The finish gate: an old concrete arch, one pillar broken, its girder sagging, still
+      // standing with one lantern lit. Where things end up.
+      const z = -1.55
+      const girder = mesh(
+        new THREE.BoxGeometry(1.15, 0.11, 0.14),
+        mat('roof'),
+        [0.8, 1.2, z],
       )
+      girder.rotation.z = -0.27
+      const rubble = mesh(new THREE.BoxGeometry(0.2, 0.12, 0.16), mat('rock'), [
+        1.5,
+        0.06,
+        z + 0.15,
+      ])
+      rubble.rotation.set(0.2, 0.6, 0.3)
       return [
+        mesh(new THREE.BoxGeometry(0.22, 1.3, 0.22), mat('path'), [
+          0.35,
+          0.65,
+          z,
+        ]),
+        mesh(new THREE.BoxGeometry(0.22, 1.05, 0.22), mat('path'), [
+          1.25,
+          0.525,
+          z,
+        ]),
+        girder,
+        rubble,
+        // Moss settled on the high end, and on the broken pillar's top
         mesh(
-          new THREE.BoxGeometry(0.12, 0.6, 0.12),
-          mat('cream'),
-          [0.8, 0.3, -1.55],
+          new THREE.IcosahedronGeometry(0.2, 0).scale(1.3, 0.45, 1),
+          mat('moss'),
+          [0.38, 1.38, z],
         ),
-        ring,
         mesh(
-          new THREE.SphereGeometry(0.1, 8, 6),
-          mat('gold', true),
-          [0.8, 1.05, -1.55],
+          new THREE.IcosahedronGeometry(0.14, 0).scale(1, 0.5, 1),
+          mat('moss'),
+          [1.25, 1.08, z],
         ),
+        // Vines hanging off the girder
+        ...[
+          [0.55, 0.45],
+          [0.95, 0.3],
+          [1.1, 0.55],
+        ].map(([x, long]) =>
+          mesh(new THREE.BoxGeometry(0.05, long, 0.05), mat('grassDark'), [
+            x,
+            1.2 - (x - 0.8) * 0.28 - long / 2,
+            z + 0.06,
+          ]),
+        ),
+        // The one lantern still lit
+        mesh(
+          new THREE.CylinderGeometry(0.012, 0.012, 0.22, 5),
+          mat('rockDark'),
+          [0.8, 1.06, z],
+        ),
+        mesh(new THREE.SphereGeometry(0.09, 10, 8), mat('gold', true), [
+          0.8,
+          0.9,
+          z,
+        ]),
       ]
     }
     return []
