@@ -9,6 +9,7 @@ test("check email, accept a Suggestion, and see the Item on the Board", async ({
   await signUp(page, uniqueEmail());
   await page.getByLabel("Name").fill("Job Search 2027");
   await page.getByRole("button", { name: "Create Tracker" }).click();
+  await page.waitForURL(/\/trackers\/\d+$/)
   const trackerId = Number(/trackers\/(\d+)/.exec(page.url())?.[1]);
 
   let pending = [
