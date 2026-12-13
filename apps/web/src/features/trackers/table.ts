@@ -82,30 +82,3 @@ export function filterItems(items: Item[], filters: Filters): Item[] {
     })
   })
 }
-
-/** A value formatted for a table cell. */
-export function formatValue(field: FieldDef, value: unknown): string {
-  if (value == null || value === '') return ''
-  switch (field.type) {
-    case 'money': {
-      const { amount, currency } = value as Money
-      try {
-        return new Intl.NumberFormat(undefined, {
-          style: 'currency',
-          currency,
-        }).format(Number(amount))
-      } catch {
-        return `${currency} ${amount}` // a currency code Intl doesn't know
-      }
-    }
-    case 'date':
-      return new Date(`${value}T00:00:00Z`).toLocaleDateString(undefined, {
-        dateStyle: 'medium',
-        timeZone: 'UTC',
-      })
-    case 'multiple_choice':
-      return (value as string[]).join(', ')
-    default:
-      return String(value)
-  }
-}

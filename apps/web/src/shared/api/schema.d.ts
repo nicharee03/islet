@@ -820,6 +820,7 @@ export interface components {
             archived_at?: string | null;
             readonly milestones: number;
             readonly stages: components["schemas"]["Stage"][];
+            readonly fields: components["schemas"]["Field"][];
         };
         TrackerCreateRequest: {
             name: string;

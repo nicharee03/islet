@@ -1,11 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { api, type Schemas } from '../../shared/api/client'
-import { describeWorld, type Layout } from './describeWorld'
+import { formatDate } from '../../shared/due'
+import { describeWorld, type Layout, type WorldObject } from './describeWorld'
 import type { Label, WorldView } from './renderer'
 import styles from './WorldPage.module.css'
 
-type Data = { trackers: Schemas['Tracker'][]; items: Schemas['Item'][] }
+type Data = {
+  trackers: Schemas['Tracker'][]
+  items: Schemas['Item'][]
+  tasks: Schemas['UpcomingTask'][]
+}
 
 const portrait = () => matchMedia('(orientation: portrait)')
 const ZONE_LABEL_Y = 2.6
@@ -20,6 +25,10 @@ export function WorldPage() {
   const stage = useRef<HTMLDivElement>(null)
   const labels = useRef(new Map<string, HTMLElement>())
   const view = useRef<WorldView | null>(null)
+  const [active, setActive] = useState<{
+    object: WorldObject
+    at: string
+  } | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -27,10 +36,11 @@ export function WorldPage() {
     Promise.all([
       api.GET('/api/trackers/'),
       api.GET('/api/items/', { params: { query: { closed: false } } }),
+      api.GET('/api/tasks/upcoming/'),
     ])
-      .then(([trackers, items]) =>
-        trackers.data && items.data
-          ? { trackers: trackers.data, items: items.data }
+      .then(([trackers, items, tasks]) =>
+        trackers.data && items.data && tasks.data
+          ? { trackers: trackers.data, items: items.data, tasks: tasks.data }
           : ('error' as const),
       )
       .catch(() => 'error' as const)
@@ -48,10 +58,7 @@ export function WorldPage() {
   }, [])
 
   const world = useMemo(
-    () =>
-      data && data !== 'error'
-        ? describeWorld(data.trackers, data.items, layout)
-        : null,
+    () => (data && data !== 'error' ? describeWorld(data, layout) : null),
     [data, layout],
   )
 
@@ -78,6 +85,15 @@ export function WorldPage() {
           y: 0,
           z: o.z,
         })),
+        ...(zone.cluster
+          ? [
+              {
+                el: labels.current.get(`cluster-${zone.stageId}`)!,
+                ...zone.cluster,
+                y: 0,
+              },
+            ]
+          : []),
       ]),
     ])
     let cancelled = false
@@ -98,6 +114,11 @@ export function WorldPage() {
   if (data === null) return <p role="status">Loading the World…</p>
   if (data === 'error' || !world)
     return <p role="alert">The World couldn&apos;t be loaded.</p>
+
+  // The summary sits just above the object, where its hit area is right now.
+  function show(object: WorldObject, el: HTMLElement) {
+    setActive({ object, at: `${el.style.transform} translateY(-36px)` })
+  }
 
   function onKey(e: React.KeyboardEvent) {
     const v = view.current
@@ -176,17 +197,61 @@ export function WorldPage() {
                         type="button"
                         className={styles.object}
                         aria-label={o.title}
-                        title={o.title}
+                        aria-describedby={
+                          active?.object === o ? 'world-summary' : undefined
+                        }
                         ref={(el) => {
                           if (el) labels.current.set(`item-${o.itemId}`, el)
                         }}
                         onClick={() => navigate(`/items/${o.itemId}`)}
+                        onPointerEnter={(e) => show(o, e.currentTarget)}
+                        onFocus={(e) => show(o, e.currentTarget)}
+                        onPointerLeave={() => setActive(null)}
+                        onBlur={() => setActive(null)}
                       />
                     ))}
+                    {zone.cluster && (
+                      <button
+                        type="button"
+                        className={`${styles.label} ${styles.cluster}`}
+                        aria-label={`${zone.cluster.count} more Items in ${zone.name}`}
+                        ref={(el) => {
+                          if (el)
+                            labels.current.set(`cluster-${zone.stageId}`, el)
+                        }}
+                        onClick={() =>
+                          navigate(
+                            `/trackers/${island.trackerId}?stage=${zone.stageId}`,
+                          )
+                        }
+                      >
+                        +{zone.cluster.count}
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
             ))}
+            {active && (
+              <div
+                id="world-summary"
+                role="tooltip"
+                className={styles.summary}
+                style={{ transform: active.at }}
+              >
+                <strong>{active.object.title}</strong>
+                {active.object.summary.fields.map((f) => (
+                  <span key={f.name}>
+                    {f.name}: {f.value}
+                  </span>
+                ))}
+                <span>
+                  {active.object.summary.nextTask
+                    ? `Next: ${active.object.summary.nextTask.title}, ${formatDate(active.object.summary.nextTask.day)}`
+                    : 'No dated Tasks'}
+                </span>
+              </div>
+            )}
           </div>
         </>
       )}

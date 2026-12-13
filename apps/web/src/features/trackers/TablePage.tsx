@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api, type Schemas } from '../../shared/api/client'
 import form from '../../shared/forms/Form.module.css'
+import { formatValue } from '../../shared/formatValue'
 import {
   filterItems,
-  formatValue,
   sortItems,
   type Column,
   type Filters,

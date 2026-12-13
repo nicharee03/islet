@@ -56,12 +56,23 @@ class OutcomeSerializer(serializers.ModelSerializer[Outcome]):
 
 class TrackerSerializer(serializers.ModelSerializer[Tracker]):
     milestones = serializers.SerializerMethodField()
-    # The World draws every Tracker's Stages, so the list carries them.
+    # The World draws every Tracker's Stages and sums up Items by their Fields, so the list
+    # carries both.
     stages = StageSerializer(many=True, read_only=True)
+    fields = FieldSerializer(many=True, read_only=True)  # type: ignore[assignment]
 
     class Meta:
         model = Tracker
-        fields = ["id", "name", "template", "created_at", "archived_at", "milestones", "stages"]
+        fields = [
+            "id",
+            "name",
+            "template",
+            "created_at",
+            "archived_at",
+            "milestones",
+            "stages",
+            "fields",
+        ]
 
     def get_milestones(self, tracker: Tracker) -> int:
         # shortcut: one count query per Tracker, fine for a handful; batch it if lists grow.
