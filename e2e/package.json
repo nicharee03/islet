@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "playwright test"
+    "test": "playwright test",
+    "shots": "node world-shots/shoot.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
