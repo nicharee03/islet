@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { ITEM_TIERS, itemTier, outcomeFeature } from './tiers'
+import {
+  ISLAND_TIER_THRESHOLDS,
+  islandDetails,
+  islandTier,
+  ITEM_TIERS,
+  itemTier,
+  MILESTONES_PER_DETAIL,
+  outcomeFeature,
+} from './tiers'
 
 describe('itemTier', () => {
   it.each([3, 4, 5, 6, 7, 8])(
@@ -33,5 +41,37 @@ describe('outcomeFeature', () => {
     expect(outcomeFeature('positive')).toBe('landmark')
     expect(outcomeFeature('negative')).toBe('garden')
     expect(outcomeFeature('neutral')).toBe('garden')
+  })
+})
+
+describe('islandTier', () => {
+  it('starts every Island at the lowest tier with no Milestones', () => {
+    expect(islandTier(0)).toBe(0)
+  })
+
+  it('moves up exactly at each threshold, never just before', () => {
+    ISLAND_TIER_THRESHOLDS.forEach((threshold, tier) => {
+      expect(islandTier(threshold)).toBe(tier)
+      if (threshold > 0) expect(islandTier(threshold - 1)).toBe(tier - 1)
+    })
+  })
+
+  it('stays at the top tier however many Milestones there are', () => {
+    expect(islandTier(10_000)).toBe(ISLAND_TIER_THRESHOLDS.length - 1)
+  })
+})
+
+describe('islandDetails', () => {
+  const top = ISLAND_TIER_THRESHOLDS[ISLAND_TIER_THRESHOLDS.length - 1]
+
+  it('adds none below or at the top tier', () => {
+    expect(islandDetails(0)).toBe(0)
+    expect(islandDetails(top)).toBe(0)
+    expect(islandDetails(top + MILESTONES_PER_DETAIL - 1)).toBe(0)
+  })
+
+  it('keeps adding details beyond the top tier', () => {
+    expect(islandDetails(top + MILESTONES_PER_DETAIL)).toBe(1)
+    expect(islandDetails(top + 25 * MILESTONES_PER_DETAIL)).toBe(25)
   })
 })
