@@ -49,7 +49,7 @@
   border-radius: var(--radius-lg);
   background: radial-gradient(
     ellipse at 50% 30%,
-    #a9d6f2,
+    #e2f2fa,
     var(--world-sky) 70%
   );
 }
