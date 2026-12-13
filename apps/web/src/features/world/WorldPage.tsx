@@ -240,7 +240,7 @@ export function WorldPage() {
               className={styles.stage}
               tabIndex={0}
               role="region"
-              aria-label="World. Arrow keys pan, plus and minus zoom, 0 shows all. Drag an Island, or arrow keys on its name, to move it."
+              aria-label="World. Drag to turn it, right-drag to pan. Arrow keys pan, plus and minus zoom, 0 shows all. Drag an Island, or arrow keys on its name, to move it."
               onKeyDown={onKey}
             >
               {world.islands.map((island) => (
