@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { PLATFORM, raisedSpot, SPOTS, type ZoneRole } from './describeWorld'
+import { ITEM_TIERS } from './tiers'
 
 /** The MVP's one Island theme: a moss garden, built in code from shapes and the design tokens (ADR-0006). */
 const TOKENS = {
@@ -926,230 +927,154 @@ export function createTheme(palette: Palette) {
   const dome = (r: number) => hemisphere(r)
 
   /**
-   * Item objects by building style and Item tier, smallest first. Each fits its spot (see SPOTS).
-   * Nature grows from a mushroom to a tower of seed pods; tech from a capsule to a domed tower.
+   * One Item object. Every building is the same kind of house, so an Island reads as one place:
+   * round cream storeys with a stone foot, a wooden door and warm round windows. The Item tier
+   * adds storeys, from a hut to a three-storey tower. Only the roof and trim change with the
+   * style: nature roofs are a lily-pad parasol or a lotus bud, tech roofs a teal dome with a
+   * neon ring or a cream dome with a mast.
    */
-  const first: Record<BuildingStyle, Part[][]> = {
-    nature: [
+  function house(style: BuildingStyle, tier: number, variant: number): Part[] {
+    const out: Part[] = []
+    const nature = style === 'nature'
+    const trim = nature ? 'leaf' : 'water'
+    const storeys = [
+      [[0.2, 0.24]],
+      [[0.24, 0.34]],
       [
-        part(
-          new THREE.CylinderGeometry(0.07, 0.09, 0.25, 8),
-          'cream',
-          [0, 0.125, 0],
-        ),
-        part(dome(0.22), 'flower', [0, 0.24, 0]),
-        part(ball(0.035), 'cream', [0.1, 0.4, 0.06]),
-        part(ball(0.03), 'cream', [-0.08, 0.38, 0.1]),
+        [0.25, 0.32],
+        [0.19, 0.26],
       ],
       [
-        part(
-          new THREE.CylinderGeometry(0.17, 0.2, 0.42, 10),
-          'cream',
-          [0, 0.21, 0],
-        ),
-        part(box(0.1, 0.16, 0.02), 'wood', [0, 0.08, 0.19]),
-        part(disc(0.05), 'glow', [0.09, 0.27, 0.17], true),
-        part(dome(0.3).scale(1, 0.75, 1), 'flower', [0, 0.4, 0]),
-        part(ball(0.045), 'cream', [0.14, 0.56, 0.1]),
-        part(ball(0.04), 'cream', [-0.12, 0.55, 0.14]),
+        [0.26, 0.32],
+        [0.21, 0.28],
+        [0.16, 0.24],
       ],
-      [
-        part(ball(0.26, 1.35), 'grass', [0, 0.35, 0]),
-        part(new THREE.ConeGeometry(0.32, 0.24, 7), 'grassDark', [0, 0.76, 0]),
-        part(disc(0.07), 'glow', [0, 0.45, 0.25], true),
-        part(box(0.1, 0.17, 0.02), 'wood', [0, 0.09, 0.24]),
-        part(ball(0.05), 'flower', [0, 0.92, 0]),
-      ],
-      [
-        part(ball(0.27, 1.2), 'grass', [0, 0.32, 0]),
-        part(new THREE.ConeGeometry(0.31, 0.16, 7), 'grassDark', [0, 0.64, 0]),
-        part(ball(0.2, 1.2), 'grass', [0, 0.86, 0]),
-        part(new THREE.ConeGeometry(0.25, 0.2, 7), 'grassDark', [0, 1.12, 0]),
-        part(disc(0.06), 'glow', [0, 0.36, 0.27], true),
-        part(disc(0.05), 'glow', [0.05, 0.88, 0.2], true),
-        part(box(0.1, 0.17, 0.02), 'wood', [0, 0.09, 0.26]),
-        part(ball(0.07), 'gold', [0, 1.27, 0]),
-      ],
-    ],
-    tech: [
-      [
-        part(ball(0.2), 'cream', [0, 0.22, 0]),
-        part(disc(0.08), 'water', [0, 0.24, 0.19], true),
-        part(rod(0.3), 'rockDark', [0.08, 0.5, 0]),
-      ],
-      [
+    ][tier]
+    let y = 0
+    let r = 0
+    storeys.forEach(([wide, h], k) => {
+      r = wide
+      out.push(
+        part(new THREE.CylinderGeometry(r, r, h, 14), 'cream', [
+          0,
+          y + h / 2,
+          0,
+        ]),
+      )
+      if (k === 0) {
+        out.push(
+          part(
+            new THREE.CylinderGeometry(r + 0.03, r + 0.04, 0.05, 14),
+            'path',
+            [0, 0.025, 0],
+          ),
+          part(box(0.1, 0.15, 0.03), 'wood', [0, 0.075, r]),
+          part(disc(0.05), 'wood', [0, 0.15, r]),
+        )
+        if (tier > 0)
+          out.push(
+            part(
+              disc(0.045).rotateY(0.95),
+              'glow',
+              [Math.sin(0.95) * r, h * 0.62, Math.cos(0.95) * r],
+              true,
+            ),
+          )
+      } else {
+        out.push(
+          // A ledge round each upper storey, in the style's trim, and its window
+          part(new THREE.CylinderGeometry(r + 0.07, r + 0.05, 0.04, 14), trim, [
+            0,
+            y + 0.02,
+            0,
+          ]),
+          part(disc(0.05), 'glow', [0, y + h * 0.58, r], true),
+        )
+      }
+      y += h
+    })
+    if (nature && variant === 0)
+      out.push(
+        // A lily pad held over the house like a parasol, with a bud on top
+        part(new THREE.ConeGeometry(r + 0.15, 0.15, 12), 'leaf', [
+          0,
+          y + 0.075,
+          0,
+        ]),
+        part(ring(r + 0.13, 0.02).rotateX(Math.PI / 2), 'lime', [
+          0,
+          y + 0.01,
+          0,
+        ]),
+        part(ball(0.055, 1.6), 'flower', [0, y + 0.22, 0], true),
+      )
+    else if (nature) {
+      // A lotus bud for a roof, held in green sepals
+      out.push(
+        part(dome(r + 0.02).scale(1, 1.25, 1), 'flower', [0, y, 0]),
+        part(ball(0.04), 'gold', [0, y + (r + 0.02) * 1.25, 0], true),
+      )
+      for (let k = 0; k < 5; k++) {
+        const a = (k / 5) * Math.PI * 2
+        out.push(
+          part(
+            new THREE.ConeGeometry(0.07, 0.17, 4).scale(1, 1, 0.4).rotateY(a),
+            'leaf',
+            [Math.sin(a) * (r + 0.02), y + 0.07, Math.cos(a) * (r + 0.02)],
+          ),
+        )
+      }
+    } else if (variant === 0)
+      out.push(
+        // A teal dome with a neon ring round its foot and a lit mast
+        part(dome(r + 0.02), 'water', [0, y, 0]),
         part(
-          new THREE.CylinderGeometry(0.28, 0.28, 0.12, 14),
-          'tech',
-          [0, 0.06, 0],
-        ),
-        part(dome(0.26), 'cream', [0, 0.12, 0]),
-        part(ring(0.26, 0.03).rotateX(Math.PI / 2), 'tech', [0, 0.14, 0]),
-        part(disc(0.07), 'water', [0, 0.26, 0.22], true),
-        part(rod(0.35), 'rockDark', [-0.1, 0.5, 0]),
-        part(ball(0.035), 'glow', [-0.1, 0.68, 0], true),
-      ],
-      [
-        part(box(0.5, 0.14, 0.45), 'tech', [0, 0.07, 0]),
-        part(ball(0.27), 'cream', [0, 0.42, 0]),
-        part(ring(0.14, 0.035), 'tech', [0, 0.42, 0.25]),
-        part(disc(0.13), 'water', [0, 0.42, 0.25], true),
-        part(
-          new THREE.CylinderGeometry(0.08, 0.08, 0.06, 10),
-          'tech',
-          [0, 0.71, 0],
-        ),
-        part(
-          new THREE.ConeGeometry(0.1, 0.06, 10).rotateX(Math.PI),
-          'cream',
-          [0.18, 0.66, -0.08],
-        ),
-      ],
-      [
-        part(
-          new THREE.CylinderGeometry(0.22, 0.25, 0.9, 14),
-          'cream',
-          [0, 0.45, 0],
-        ),
-        part(ring(0.235, 0.03).rotateX(Math.PI / 2), 'tech', [0, 0.3, 0]),
-        part(ring(0.225, 0.03).rotateX(Math.PI / 2), 'tech', [0, 0.66, 0]),
-        part(dome(0.21), 'water', [0, 0.9, 0], true),
-        part(box(0.08, 0.32, 0.02), 'glow', [0, 0.48, 0.23], true),
-        part(rod(0.5), 'rockDark', [0, 1.3, 0]),
-        part(ball(0.04), 'glow', [0, 1.56, 0], true),
-        part(box(0.3, 0.02, 0.18).rotateX(-0.5), 'water', [0.25, 0.75, -0.1]),
-      ],
-    ],
-  }
-
-  /** A second design for every tier, so Items on one islet don't all look alike. */
-  const second: Record<BuildingStyle, Part[][]> = {
-    nature: [
-      // A sprout pod
-      [
-        part(ball(0.17, 1.1), 'grass', [0, 0.18, 0]),
-        part(
-          new THREE.SphereGeometry(0.12, 8, 6).scale(1.3, 0.25, 0.6),
-          'grassDark',
-          [0.08, 0.4, 0],
-        ),
-        part(disc(0.045), 'glow', [0, 0.2, 0.16], true),
-      ],
-      // A tree-stump house with a mossy top
-      [
-        part(
-          new THREE.CylinderGeometry(0.22, 0.25, 0.42, 10),
-          'wood',
-          [0, 0.21, 0],
-        ),
-        part(
-          new THREE.CylinderGeometry(0.24, 0.23, 0.08, 10),
-          'grassDark',
-          [0, 0.46, 0],
-        ),
-        part(box(0.1, 0.17, 0.02), 'cream', [0, 0.09, 0.24]),
-        part(disc(0.05), 'glow', [0.11, 0.3, 0.21], true),
-        part(ball(0.06), 'flower', [-0.1, 0.53, 0.05]),
-      ],
-      // An acorn house
-      [
-        part(ball(0.25, 1.15), 'wood', [0, 0.3, 0]),
-        part(dome(0.29).scale(1, 0.6, 1), 'roof', [0, 0.48, 0]),
-        part(
-          new THREE.CylinderGeometry(0.03, 0.03, 0.14, 5),
-          'wood',
-          [0, 0.7, 0],
-        ),
-        part(disc(0.07), 'glow', [0, 0.3, 0.25], true),
-        part(box(0.1, 0.16, 0.02), 'cream', [0, 0.08, 0.24]),
-      ],
-      // A tall mushroom tower
-      [
-        part(
-          new THREE.CylinderGeometry(0.13, 0.18, 1.0, 10),
-          'cream',
-          [0, 0.5, 0],
-        ),
-        part(dome(0.3).scale(1, 0.6, 1), 'flower', [0, 0.55, 0]),
-        part(dome(0.24).scale(1, 0.7, 1), 'flower', [0, 1.0, 0]),
-        part(disc(0.05), 'glow', [0, 0.3, 0.17], true),
-        part(disc(0.045), 'glow', [0, 0.82, 0.14], true),
-        part(ball(0.05), 'cream', [0.12, 1.14, 0.08]),
-        part(ball(0.05), 'cream', [-0.15, 0.7, 0.14]),
-      ],
-    ],
-    tech: [
-      // A little cube bot
-      [
-        part(box(0.3, 0.3, 0.3), 'cream', [0, 0.15, 0]),
-        part(box(0.2, 0.08, 0.02), 'water', [0, 0.2, 0.16], true),
-        part(rod(0.25), 'rockDark', [0, 0.42, 0]),
-        part(ball(0.03), 'tech', [0, 0.55, 0]),
-      ],
-      // A capsule on legs
-      [
-        part(ball(0.22).scale(1.4, 0.9, 1), 'cream', [0, 0.36, 0]),
-        part(ring(0.2, 0.025).rotateY(Math.PI / 2), 'tech', [0, 0.36, 0]),
-        part(disc(0.07), 'water', [0.12, 0.4, 0.19], true),
-        part(rod(0.24).scale(2, 1, 2), 'rockDark', [-0.18, 0.12, 0]),
-        part(rod(0.24).scale(2, 1, 2), 'rockDark', [0.18, 0.12, 0]),
-      ],
-      // Twin domes joined by a tube
-      [
-        part(dome(0.2), 'cream', [-0.15, 0.04, 0]),
-        part(dome(0.16), 'cream', [0.2, 0.04, 0.05]),
-        part(
-          new THREE.CylinderGeometry(0.06, 0.06, 0.3, 8).rotateZ(Math.PI / 2),
-          'tech',
-          [0.03, 0.1, 0.02],
-        ),
-        part(disc(0.07), 'water', [-0.15, 0.13, 0.18], true),
-        part(
-          new THREE.CylinderGeometry(0.21, 0.21, 0.04, 14),
-          'tech',
-          [-0.15, 0.04, 0],
-        ),
-        part(ball(0.04), 'glow', [0.2, 0.22, 0.05], true),
-      ],
-      // A beacon tower
-      [
-        part(
-          new THREE.CylinderGeometry(0.16, 0.26, 0.6, 10),
-          'tech',
-          [0, 0.3, 0],
-        ),
-        part(
-          new THREE.CylinderGeometry(0.12, 0.16, 0.45, 10),
-          'cream',
-          [0, 0.82, 0],
-        ),
-        part(
-          new THREE.CylinderGeometry(0.15, 0.15, 0.12, 12),
-          'water',
-          [0, 1.1, 0],
+          ring(r + 0.04, 0.02).rotateX(Math.PI / 2),
+          'flower',
+          [0, y + 0.02, 0],
           true,
         ),
-        part(new THREE.ConeGeometry(0.17, 0.2, 12), 'tech', [0, 1.26, 0]),
-        part(box(0.08, 0.2, 0.02), 'glow', [0, 0.35, 0.22], true),
-      ],
-    ],
+        part(rod(0.24), 'rockDark', [0, y + r + 0.12, 0]),
+        part(ball(0.03), 'flower', [0, y + r + 0.26, 0], true),
+      )
+    else
+      out.push(
+        // A cream dome under a teal cap, with a neon ring window on the wall below
+        part(dome(r + 0.02), 'cream', [0, y, 0]),
+        part(dome(r * 0.6), 'water', [0, y + r * 0.6, 0]),
+        part(ring(r + 0.04, 0.018).rotateX(Math.PI / 2), 'water', [
+          0,
+          y + 0.02,
+          0,
+        ]),
+        part(
+          ring(0.06, 0.016),
+          'flower',
+          [-Math.sin(0.95) * r, y - 0.11, Math.cos(0.95) * r],
+          true,
+        ),
+      )
+    return out
   }
 
   /** Item objects by building style, Item tier and design. */
   const buildings = Object.fromEntries(
     (['nature', 'tech'] as const).map((style) => [
       style,
-      first[style].map((design, tier) => [design, second[style][tier]]),
+      Array.from({ length: ITEM_TIERS }, (_, tier) => [
+        house(style, tier, 0),
+        house(style, tier, 1),
+      ]),
     ]),
   ) as Record<BuildingStyle, Part[][][]>
-  // Nature has grown over every building, which is drawn big: a few per islet, each a landmark
+  // Buildings are drawn big: one or two per islet, each a landmark
   for (const tiers of Object.values(buildings))
     for (const design of tiers.flat()) {
       design.push(...overgrow(design))
       for (const { geometry } of design) geometry.scale(2.3, 2.3, 2.3)
     }
 
-  /** Moss on the roof, leafy clumps at the foot and a vine down the front of a building. */
+  /** A leafy clump at a building's foot and a doorstep in front of it. */
   function overgrow(design: Part[]): Part[] {
     const bounds = new THREE.Box3()
     for (const { geometry } of design) {
@@ -1158,25 +1083,13 @@ export function createTheme(palette: Palette) {
     }
     const size = bounds.getSize(new THREE.Vector3())
     const w = Math.max(size.x, size.z)
-    const top = bounds.max.y
     return [
-      part(new THREE.IcosahedronGeometry(w * 0.3, 0).scale(1, 0.3, 1), 'moss', [
-        w * 0.08,
-        top - w * 0.04,
-        0,
-      ]),
       part(new THREE.IcosahedronGeometry(w * 0.2, 0), 'leaf', [
         -w * 0.5,
         w * 0.14,
         w * 0.25,
       ]),
-      // A bud on the moss and a doorstep
-      part(
-        new THREE.ConeGeometry(w * 0.07, w * 0.2, 5),
-        'flower',
-        [w * 0.08, top + w * 0.12, 0],
-        true,
-      ),
+      // A doorstep
       part(new THREE.CylinderGeometry(w * 0.22, w * 0.25, 0.03, 10), 'path', [
         0,
         0.015,
@@ -1270,8 +1183,13 @@ export function createTheme(palette: Palette) {
     ),
   ]
 
-  /** A Cluster: a stack of crates standing for the Items that don't fit. */
-  const cluster: Part[] = [part(box(0.5, 0.7, 0.5), 'wood', [0, 0.35, 0])]
+  /** A Cluster: a stack of two lidded parcels, in the houses' colours, for the Items that don't fit. */
+  const cluster: Part[] = [
+    part(box(0.5, 0.36, 0.5), 'cream', [0, 0.18, 0]),
+    part(box(0.54, 0.05, 0.54), 'water', [0, 0.38, 0]),
+    part(box(0.36, 0.28, 0.36), 'path', [0.04, 0.54, -0.02]),
+    part(box(0.4, 0.05, 0.4), 'flower', [0.04, 0.7, -0.02]),
+  ]
 
   /** Soft clouds drifting around and below the Islands, as one mesh. */
   function clouds(around: THREE.Box3): THREE.Group {
