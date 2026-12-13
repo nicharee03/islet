@@ -197,13 +197,12 @@ export function createTheme(palette: Palette) {
     }
     // Land features above shrink with the land; what stands on it is drawn larger, below.
     const decor: THREE.Object3D[] = []
-    // On the right when the building is raised, where the water takes the left
-    const groveSide = raisedSpot(seed, things) === 0 || rnd(42) < 0.5 ? 1 : -1
-    // One plant cluster, to one side and behind the buildings, so it frames them without
-    // covering them. Kept well inside the rim, so nothing hangs off the land.
-    decor.push(
-      ...grove(groveSide * 1.9, -0.8, 0.36, Math.floor(rnd(40) * 3), rnd, 41),
-    )
+    // One plant cluster, on the right, where the water never is. It stands on the lower ground
+    // clear of the upper level and its slope: beside the building when that is raised, and
+    // behind it when the upper level is at the back.
+    const groveSide = 1
+    const [gx, gz] = raisedSpot(seed, things) === 0 ? [2.1, 0.5] : [1.9, -0.8]
+    decor.push(...grove(gx, gz, 0.36, Math.floor(rnd(40) * 3), rnd, 41))
     // The tree keeps its own size; only its place moves in with the land
     const tall = tree(-1.5, -1.45, rnd)
     g.add(...tall)
