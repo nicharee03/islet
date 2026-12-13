@@ -835,78 +835,42 @@ export function createTheme(palette: Palette) {
   }
 
   /**
-   * The tall plant at the back of an islet, slim so it covers nothing: a lily pad held up like
-   * a parasol, a lotus seed head beside a tall bud, or a stand of bulrushes.
+   * The tall plant at the back of an islet: lotus leaves held up like parasols, one tall and
+   * one or two lower beside it, sometimes with a flower. Height, size and shade differ per
+   * islet. Slim stalks, so it covers nothing.
    */
   function tree(x: number, z: number, rnd: (slot: number) => number) {
-    const kind = Math.floor(rnd(90) * 3)
-    const stalk = (
+    const leaf = (
       dx: number,
       tall: number,
       dz: number,
-      thick = 0.06,
-      key: keyof Palette = 'moss',
-    ) =>
-      mesh(new THREE.CylinderGeometry(thick * 0.7, thick, tall, 6), mat(key), [
+      r: number,
+      key: 'leaf' | 'lime' | 'moss',
+    ) => [
+      mesh(new THREE.CylinderGeometry(r * 0.07, r * 0.1, tall, 6), mat(key), [
         x + dx,
         tall / 2,
         z + dz,
-      ])
-    if (kind === 0)
-      return [
-        stalk(0, 2.25, 0, 0.08, 'leaf'),
-        ...pad(x, 2.25, z, 0.75, 'leaf'),
-        stalk(0.45, 1.3, 0.3, 0.06, 'lime'),
-        ...pad(x + 0.45, 1.3, z + 0.3, 0.5, 'lime'),
-        ...(rnd(95) < 0.5
-          ? lotus(x - 0.5, 2.3, z + 0.35, 0.5, 'flower', 0.8)
-          : []),
-      ]
-    if (kind === 1) {
-      // A seed head: a flat-topped cup dotted with seeds
-      const out: THREE.Object3D[] = [
-        stalk(0, 2.0, 0, 0.07, 'lime'),
-        mesh(new THREE.CylinderGeometry(0.42, 0.14, 0.4, 10), mat('lime'), [
-          x,
-          2.15,
-          z,
-        ]),
-        stalk(0.4, 1.5, 0.25),
-        ...lotus(x + 0.4, 1.5, z + 0.25, 0.7, 'cream', 0),
-        stalk(-0.35, 0.8, 0.3),
-        ...pad(x - 0.35, 0.8, z + 0.3, 0.45),
-      ]
-      for (let k = 0; k < 6; k++) {
-        const a = (k / 6) * Math.PI * 2
-        out.push(
-          mesh(new THREE.SphereGeometry(0.06, 6, 5), mat('moss'), [
-            x + Math.sin(a) * 0.24,
-            2.36,
-            z + Math.cos(a) * 0.24,
-          ]),
-        )
-      }
-      return out
-    }
-    const out: THREE.Object3D[] = []
-    for (let k = 0; k < 6; k++) {
-      const [dx, dz] = [(rnd(91 + k) - 0.5) * 0.7, (rnd(97 + k) - 0.5) * 0.5]
-      const tall = k ? 1.2 + 1.0 * rnd(103 + k) : 2.2
-      out.push(stalk(k ? dx : 0, tall, k ? dz : 0))
-      if (k % 2 === 0)
-        out.push(
-          mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.4, 6), mat('wood'), [
-            x + (k ? dx : 0),
-            tall,
-            z + (k ? dz : 0),
-          ]),
-        )
-    }
-    out.push(
-      stalk(0.4, 0.5, 0.35, 0.06, 'lime'),
-      ...pad(x + 0.4, 0.5, z + 0.35, 0.4, 'lime'),
-    )
-    return out
+      ]),
+      ...pad(x + dx, tall, z + dz, r, key),
+    ]
+    const tall = 1.9 + 0.5 * rnd(90)
+    return [
+      ...leaf(
+        0,
+        tall,
+        0,
+        0.65 + 0.15 * rnd(91),
+        rnd(92) < 0.5 ? 'leaf' : 'moss',
+      ),
+      ...leaf(0.45, 1.1 + 0.4 * rnd(93), 0.3, 0.45 + 0.1 * rnd(94), 'lime'),
+      ...(rnd(96) < 0.5
+        ? leaf(-0.4, 0.6 + 0.3 * rnd(97), 0.3, 0.38, 'leaf')
+        : []),
+      ...(rnd(95) < 0.5
+        ? lotus(x - 0.5, tall + 0.05, z + 0.35, 0.5, 'flower', 0.8)
+        : []),
+    ]
   }
 
   function props(role: ZoneRole): THREE.Object3D[] {
