@@ -52,7 +52,8 @@ export function renderWorld(
       islet.add(...theme.growth(island.tier))
       islet.position.set(zone.x, 0, zone.z)
       islet.traverse((o) => (o.userData.trackerId = island.trackerId))
-      hits.push(islet)
+      // A Dormant Island opens nothing; its label offers Restore.
+      if (!island.dormant) hits.push(islet)
       g.add(islet)
       const prev = island.zones[k - 1]
       if (prev)
@@ -113,6 +114,27 @@ export function renderWorld(
       theme.garden,
       features.filter((f) => f.kind === 'garden'),
     )
+  })
+
+  // Dormant Islands rest: faded toward the mist, and still.
+  const mist = new THREE.Color(0x9aa3ab)
+  const fadedMaterials: THREE.Material[] = []
+  world.islands.forEach((island, i) => {
+    if (!island.dormant) return
+    islands[i].userData.dormant = true
+    islands[i].traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return
+      const faded = (m: THREE.Material) => {
+        const c = m.clone() as THREE.MeshStandardMaterial
+        c.color?.lerp(mist, 0.7)
+        c.emissive?.multiplyScalar(0.2)
+        fadedMaterials.push(c)
+        return c
+      }
+      o.material = Array.isArray(o.material)
+        ? o.material.map(faded)
+        : faded(o.material)
+    })
   })
 
   // Frame the whole World
@@ -183,9 +205,10 @@ export function renderWorld(
   const v = new THREE.Vector3()
   renderer.setAnimationLoop((ms) => {
     if (!calm)
-      islands.forEach(
-        (g) => (g.position.y = Math.sin(ms / 1600 + g.userData.phase) * 0.15),
-      )
+      islands.forEach((g) => {
+        if (!g.userData.dormant)
+          g.position.y = Math.sin(ms / 1600 + g.userData.phase) * 0.15
+      })
     controls.update()
     renderer.render(scene, camera)
     const w = container.clientWidth
@@ -232,6 +255,7 @@ export function renderWorld(
         if (o instanceof THREE.Mesh) o.geometry.dispose()
       })
       theme.dispose()
+      fadedMaterials.forEach((m) => m.dispose())
       renderer.dispose()
       renderer.domElement.remove()
     },

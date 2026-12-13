@@ -54,6 +54,12 @@
   font-size: var(--font-size-md);
 }
 
+.dormant {
+  font-weight: 400;
+  font-style: italic;
+  opacity: 0.8;
+}
+
 /* An invisible hit area over an Item's object, shown only when focused */
 .object {
   position: absolute;

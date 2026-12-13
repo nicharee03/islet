@@ -30,18 +30,27 @@ export function WorldPage() {
     at: string
   } | null>(null)
 
+  // Bumped to fetch again, e.g. after a Dormant Island's Tracker is restored.
+  const [loads, setLoads] = useState(0)
+
   useEffect(() => {
     let cancelled = false
     // Fetched each time the World opens, so it always matches the conventional views.
     Promise.all([
       api.GET('/api/trackers/'),
+      // Archived Trackers rest as Dormant Islands
+      api.GET('/api/trackers/', { params: { query: { archived: true } } }),
       // Closed Items too: they stay as Outcome features
       api.GET('/api/items/'),
       api.GET('/api/tasks/upcoming/'),
     ])
-      .then(([trackers, items, tasks]) =>
-        trackers.data && items.data && tasks.data
-          ? { trackers: trackers.data, items: items.data, tasks: tasks.data }
+      .then(([trackers, archived, items, tasks]) =>
+        trackers.data && archived.data && items.data && tasks.data
+          ? {
+              trackers: [...trackers.data, ...archived.data],
+              items: items.data,
+              tasks: tasks.data,
+            }
           : ('error' as const),
       )
       .catch(() => 'error' as const)
@@ -49,7 +58,7 @@ export function WorldPage() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [loads])
 
   useEffect(() => {
     const query = portrait()
@@ -116,6 +125,14 @@ export function WorldPage() {
   if (data === 'error' || !world)
     return <p role="alert">The World couldn&apos;t be loaded.</p>
 
+  async function restore(trackerId: number) {
+    const { data } = await api.POST('/api/trackers/{id}/restore/', {
+      params: { path: { id: trackerId } },
+    })
+    if (data) setLoads((n) => n + 1)
+    else setData('error')
+  }
+
   // The summary sits just above the object, where its hit area is right now.
   function show(object: WorldObject, el: HTMLElement) {
     setActive({ object, at: `${el.style.transform} translateY(-36px)` })
@@ -168,17 +185,33 @@ export function WorldPage() {
           >
             {world.islands.map((island) => (
               <div key={island.trackerId} role="group" aria-label={island.name}>
-                <button
-                  type="button"
-                  className={`${styles.label} ${styles.island}`}
-                  ref={(el) => {
-                    if (el) labels.current.set(`island-${island.trackerId}`, el)
-                  }}
-                  onClick={() => view.current?.focus(island.trackerId)}
-                  aria-label={`Focus on ${island.name}`}
-                >
-                  {island.name}
-                </button>
+                {island.dormant ? (
+                  <button
+                    type="button"
+                    className={`${styles.label} ${styles.island} ${styles.dormant}`}
+                    ref={(el) => {
+                      if (el)
+                        labels.current.set(`island-${island.trackerId}`, el)
+                    }}
+                    onClick={() => restore(island.trackerId)}
+                    aria-label={`Restore ${island.name}, a Dormant Island`}
+                  >
+                    {island.name} · Dormant. Restore?
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className={`${styles.label} ${styles.island}`}
+                    ref={(el) => {
+                      if (el)
+                        labels.current.set(`island-${island.trackerId}`, el)
+                    }}
+                    onClick={() => view.current?.focus(island.trackerId)}
+                    aria-label={`Focus on ${island.name}`}
+                  >
+                    {island.name}
+                  </button>
+                )}
                 {island.zones.map((zone) => (
                   <div key={zone.stageId} role="group" aria-label={zone.name}>
                     <button

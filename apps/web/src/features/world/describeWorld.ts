@@ -58,6 +58,8 @@ export type Summary = {
 export type WorldIsland = {
   trackerId: number
   name: string
+  /** The Tracker is archived: the Island keeps its growth but rests, unchanging. */
+  dormant: boolean
   /** How grown the Island is, from its Milestones. */
   tier: number
   /** Small extras earned beyond the top tier, spread over the islets. */
@@ -98,12 +100,14 @@ export type WorldData = {
   tasks: TaskInput[]
 }
 
-/** Turns tracking data into a render-ready World: one Island per Tracker, one islet per Stage. */
+/**
+ * Turns tracking data into a render-ready World: one Island per Tracker, one islet per Stage.
+ * Archived Trackers come out as Dormant Islands; deleted ones simply aren't in the data.
+ */
 export function describeWorld(
   { trackers, items, tasks }: WorldData,
   layout: Layout,
 ): World {
-  const live = trackers.filter((t) => !t.archived_at)
   const open = new Map<number | undefined, ItemInput[]>()
   const closed = new Map<number | undefined, ItemInput[]>()
   for (const item of [...items].sort((a, b) => a.id - b.id)) {
@@ -113,7 +117,7 @@ export function describeWorld(
   const nextTask = new Map<number, TaskInput>()
   for (const task of tasks)
     if (!nextTask.has(task.item)) nextTask.set(task.item, task)
-  const islands = live.map((tracker, row) => {
+  const islands = trackers.map((tracker, row) => {
     const fields = [...tracker.fields].sort((a, b) => a.position - b.position)
     const summarise = (item: ItemInput): Summary => {
       const task = nextTask.get(item.id)
@@ -134,7 +138,8 @@ export function describeWorld(
     const zones = stages.map((stage, i) => {
       const along = (i - (n - 1) / 2) * ZONE_SPACING
       const aside =
-        (row - (live.length - 1) / 2) * ISLAND_SPACING + (i % 2 ? -ZIG : ZIG)
+        (row - (trackers.length - 1) / 2) * ISLAND_SPACING +
+        (i % 2 ? -ZIG : ZIG)
       const centre =
         layout === 'across' ? { x: along, z: aside } : { x: aside, z: along }
       return {
@@ -160,6 +165,7 @@ export function describeWorld(
     return {
       trackerId: tracker.id,
       name: tracker.name,
+      dormant: !!tracker.archived_at,
       tier: islandTier(tracker.milestones),
       // Dealt out islet by islet, so growth spreads over the whole Island
       details: Array.from(
