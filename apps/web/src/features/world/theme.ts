@@ -1040,20 +1040,21 @@ export function createTheme(palette: Palette) {
       ),
     )
     boat.scale.setScalar(2)
-    boat.position.set(2.8, 0, 0.95)
-    boat.rotation.y = -0.2
+    // Lying aslant, bow out to the front right, stern in to the post
+    boat.position.set(2.75, 0, 1.1)
+    boat.rotation.y = -1.05
     const rope = mesh(
-      new THREE.BoxGeometry(0.5, 0.015, 0.015),
+      new THREE.BoxGeometry(0.6, 0.015, 0.015),
       mat('cream'),
-      [1.85, 0.12, 0.85],
+      [2.04, 0.15, 0.41],
     )
-    rope.rotation.z = -0.2
+    rope.rotation.set(0, 0.14, -0.25)
     return [
       boat,
       mesh(
         new THREE.CylinderGeometry(0.04, 0.05, 0.3, 6),
         mat('wood'),
-        [1.62, 0.15, 0.85],
+        [1.75, 0.15, 0.45],
       ),
       rope,
     ]
