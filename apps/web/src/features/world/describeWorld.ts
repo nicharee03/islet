@@ -165,7 +165,13 @@ export function describeWorld(
         name: stage.name,
         role: roleOf(i, n),
         ...centre,
-        ...place(open.get(stage.id) ?? [], centre, itemTier(i, n), summarise),
+        ...place(
+          open.get(stage.id) ?? [],
+          centre,
+          stage.id,
+          itemTier(i, n),
+          summarise,
+        ),
         features: (closed.get(stage.id) ?? []).map((item, k) => {
           const outcome = outcomes.get(item.outcome ?? -1)
           const [dx, dz] = RIM[k % RIM.length]
@@ -262,6 +268,7 @@ function anchors(
 function place(
   items: ItemInput[],
   centre: { x: number; y: number; z: number },
+  stageId: number,
   tier: number,
   summarise: (item: ItemInput) => Summary,
 ) {
@@ -269,9 +276,10 @@ function place(
   const shown = crowded ? items.slice(0, CLUSTER_THRESHOLD - 1) : items
   // One thing stands in the middle; two stand side by side
   const first = Math.min(items.length, 2) - 1
+  const raised = raisedSpot(stageId, Math.min(items.length, 2))
   const at = (k: number) => ({
     x: centre.x + SPOTS[first + k][0],
-    y: centre.y,
+    y: centre.y + (first + k === raised ? PLATFORM : 0),
     z: centre.z + SPOTS[first + k][1],
   })
   return {
@@ -286,6 +294,22 @@ function place(
       ? { count: items.length - shown.length, ...at(shown.length) }
       : null,
   }
+}
+
+/** How high a raised platform lifts what stands on it. */
+export const PLATFORM = 0.55
+
+/**
+ * Which spot on an islet stands on a raised platform, so things sit at different levels: an
+ * index into SPOTS, or -1 for none. It depends on how many things stand there (0, 1 or 2): two
+ * always get one raised, a lone one is raised on half the islets. The same Stage always answers
+ * the same, so the theme can draw the platform under it.
+ */
+export function raisedSpot(stageId: number, things: number) {
+  const r = Math.sin(stageId * 4.1414) * 9631.7
+  const h = r - Math.floor(r)
+  if (things >= 2) return h < 0.5 ? 1 : 2
+  return things === 1 && h < 0.5 ? 0 : -1
 }
 
 /** How high an islet floats, from -1.8 to 1.8. The same Stage always floats at the same height. */

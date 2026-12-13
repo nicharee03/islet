@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ISLAND_TIER_THRESHOLDS, islandTier } from './tiers'
 import {
   CLUSTER_THRESHOLD,
+  PLATFORM,
   describeWorld,
   HOME,
   ISLAND_SPACING,
@@ -63,7 +64,14 @@ describe('describeWorld', () => {
     expect(world([t]).islands[0].zones.map((z) => z.y)).toEqual(heights)
     for (const zone of island.zones)
       for (const thing of [...zone.objects, ...zone.features])
-        expect(thing.y).toBe(zone.y)
+        expect([zone.y, zone.y + PLATFORM]).toContain(thing.y)
+  })
+
+  it('raises one of two things on an islet onto a platform, and no feature', () => {
+    const t = tracker(1, ['Wishlist', 'Applied'])
+    const [zone] = world([t], [item(1, 100), item(2, 100)]).islands[0].zones
+    const lifts = zone.objects.map((o) => o.y - zone.y).sort()
+    expect(lifts).toEqual([0, PLATFORM])
   })
 
   it('makes one Island per Tracker and one Zone per Stage, in Stage order', () => {
