@@ -53,8 +53,27 @@ def broken(change: Any) -> dict[str, Any]:
             broken(lambda d: d.update(default_tasks=[{"name": "x"}])),
             r"default_tasks\[0\] is missing",
         ),
+        (broken(lambda d: d["email"].update(search=" ")), "email.search must be a non-empty"),
+        (broken(lambda d: d["email"].pop("match_fields")), "email is missing match_fields"),
+        (broken(lambda d: d["email"].update(match_fields=["Pay"])), "no Field called 'Pay'"),
+        (broken(lambda d: d["email"].update(skip_if_contains="x")), "skip_if_contains must be"),
     ],
 )
 def test_a_malformed_template_fails_clearly(data: Any, message: str) -> None:
     with pytest.raises(TemplateError, match=f"Template 'broken': .*{message}"):
         parse_template("broken", data)
+
+
+def test_email_hints_load_and_name_real_fields() -> None:
+    hints = load_template("job-applications").email
+
+    assert hints is not None
+    assert hints.search.strip()
+    assert set(hints.match_fields) <= {f.name for f in load_template("job-applications").fields}
+    assert all(phrase == phrase.lower() for phrase in hints.skip_if_contains)
+
+
+def test_a_template_without_email_hints_has_none() -> None:
+    data = broken(lambda d: d.pop("email"))
+
+    assert parse_template("plain", data).email is None

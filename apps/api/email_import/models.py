@@ -25,3 +25,59 @@ class GmailConnection(models.Model):
     @property
     def connected(self) -> bool:
         return bool(self.refresh_token)
+
+
+class TrackerEmailImport(models.Model):
+    """Where a Tracker's next Email import starts looking from."""
+
+    tracker = models.OneToOneField(
+        "tracking.Tracker", on_delete=models.CASCADE, related_name="email_import"
+    )
+    since = models.DateTimeField()
+
+    def __str__(self) -> str:
+        return f"Email import for Tracker {self.tracker_id}"
+
+
+class HandledEmail(models.Model):
+    """An email already read for a Tracker, so it's never suggested twice. No body is kept."""
+
+    tracker = models.ForeignKey("tracking.Tracker", on_delete=models.CASCADE)
+    gmail_id = models.CharField(max_length=64)
+    handled_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["tracker", "gmail_id"], name="email_handled_once")
+        ]
+
+    def __str__(self) -> str:
+        return self.gmail_id
+
+
+class Suggestion(models.Model):
+    """A change Islet proposes from an email. Nothing changes until the user accepts it.
+
+    Keeps only the email's Gmail ID, subject, sender and date, never its body.
+    """
+
+    tracker = models.ForeignKey(
+        "tracking.Tracker", on_delete=models.CASCADE, related_name="suggestions"
+    )
+    gmail_id = models.CharField(max_length=64)
+    subject = models.CharField(max_length=500, blank=True)
+    sender = models.CharField(max_length=500, blank=True)
+    email_date = models.DateTimeField()
+    title = models.CharField(max_length=200)
+    values = models.JSONField(default=dict)  # Checked Field values, keyed by Field ID
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["email_date", "id"]
+
+    def __str__(self) -> str:
+        return self.title
+
+    @property
+    def user_id(self) -> int:
+        return self.tracker.user_id

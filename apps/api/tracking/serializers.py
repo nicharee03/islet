@@ -23,6 +23,7 @@ from tracking.services import (
     clean_values,
     create_item,
     due_day,
+    email_hints,
     set_task_completed,
     template_slugs,
     urgency,
@@ -86,6 +87,7 @@ class TrackerDetailSerializer(serializers.ModelSerializer[Tracker]):
     stages = StageSerializer(many=True, read_only=True)
     fields = FieldSerializer(many=True, read_only=True)  # type: ignore[assignment]
     outcomes = OutcomeSerializer(many=True, read_only=True)
+    email_import = serializers.SerializerMethodField()
 
     class Meta:
         model = Tracker
@@ -99,10 +101,15 @@ class TrackerDetailSerializer(serializers.ModelSerializer[Tracker]):
             "stages",
             "fields",
             "outcomes",
+            "email_import",
         ]
 
     def get_milestones(self, tracker: Tracker) -> int:
         return milestones.count_for_tracker(tracker.pk)
+
+    def get_email_import(self, tracker: Tracker) -> bool:
+        """Whether its Template says how to read email, so it can check email."""
+        return email_hints(tracker) is not None
 
 
 class TrackerCreateSerializer(serializers.Serializer[None]):

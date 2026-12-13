@@ -1,9 +1,14 @@
 """The few Google OAuth and Gmail calls Islet makes, with the standard library."""
 
+import base64
+import html
 import json
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
+from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 
 from django.conf import settings
@@ -11,7 +16,8 @@ from django.conf import settings
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"  # noqa: S105 (a URL, not a secret)
 REVOKE_URL = "https://oauth2.googleapis.com/revoke"
-PROFILE_URL = "https://gmail.googleapis.com/gmail/v1/users/me/profile"
+GMAIL_URL = "https://gmail.googleapis.com/gmail/v1/users/me"
+PROFILE_URL = f"{GMAIL_URL}/profile"
 SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
 
 
@@ -100,3 +106,67 @@ def profile_email(token: str) -> str:
 
 def revoke(token: str) -> None:
     _request(REVOKE_URL, {"token": token})
+
+
+MAX_LISTED = 2000  # A ceiling on IDs listed in one import, however many match
+
+
+@dataclass(frozen=True)
+class Email:
+    """One email, read for an import. Its body lives only in memory."""
+
+    gmail_id: str
+    subject: str
+    sender: str
+    date: datetime
+    snippet: str
+    body: str
+
+
+def message_ids(token: str, query: str) -> list[str]:
+    """IDs of the emails matching a Gmail search, newest first."""
+    ids: list[str] = []
+    page = ""
+    while len(ids) < MAX_LISTED:
+        params = {"q": query, "maxResults": "500"} | ({"pageToken": page} if page else {})
+        body = _request(f"{GMAIL_URL}/messages?{urllib.parse.urlencode(params)}", token=token)
+        ids += [m["id"] for m in body.get("messages", [])]
+        page = body.get("nextPageToken", "")
+        if not page:
+            break
+    return ids[:MAX_LISTED]
+
+
+def _decode(data: str) -> str:
+    return base64.urlsafe_b64decode(data + "=" * (-len(data) % 4)).decode("utf-8", "replace")
+
+
+def _text(part: dict[str, Any], mime: str) -> str:
+    """The first body part of a type, searching nested parts."""
+    if part.get("mimeType") == mime and part.get("body", {}).get("data"):
+        return _decode(part["body"]["data"])
+    for child in part.get("parts", []):
+        if found := _text(child, mime):
+            return found
+    return ""
+
+
+def parse_message(message: dict[str, Any]) -> Email:
+    payload = message.get("payload", {})
+    headers = {h["name"].lower(): h["value"] for h in payload.get("headers", [])}
+    body = _text(payload, "text/plain")
+    if not body and (markup := _text(payload, "text/html")):
+        body = html.unescape(re.sub(r"<[^>]+>", " ", markup))
+    return Email(
+        gmail_id=message["id"],
+        subject=headers.get("subject", "")[:500],
+        sender=headers.get("from", "")[:500],
+        date=datetime.fromtimestamp(int(message["internalDate"]) / 1000, tz=UTC),
+        snippet=html.unescape(message.get("snippet", "")),
+        body=re.sub(r"\s+", " ", body).strip(),
+    )
+
+
+def message(token: str, gmail_id: str) -> Email:
+    quoted = urllib.parse.quote(gmail_id, safe="")
+    return parse_message(_request(f"{GMAIL_URL}/messages/{quoted}?format=full", token=token))
