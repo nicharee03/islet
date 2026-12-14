@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import {
+  landThings,
   levelAt,
   PLATFORM,
   raisedSpot,
@@ -131,6 +132,8 @@ export function createTheme(palette: Palette) {
   ): THREE.Group {
     const g = new THREE.Group()
     const r = 2.8
+    // The last islet is a harbour: flat, so its pond lies level (see landThings)
+    things = landThings(role, things)
     const rnd = (slot: number) => rand(seed, slot)
     // The land, stretched, turned and deepened per islet. Never narrower, so Items stay on it.
     const base = new THREE.Group()
@@ -401,7 +404,10 @@ export function createTheme(palette: Palette) {
       clump.position.set(rx, 0, rz)
       back.push(clump)
     }
-    const loose = [...growth(tier, treeAt, seed, under), ...back]
+    const loose = [
+      ...growth(tier, treeAt, seed, under, role !== 'last'),
+      ...back,
+    ]
     decor.push(...bunches.slice(1).flat(), ...loose)
     // Smaller land, larger things on it, so each islet reads as a few big, different pieces
     base.scale.x *= LAND
@@ -450,7 +456,7 @@ export function createTheme(palette: Palette) {
       ...terrain(tier, high, under, rimAt(Math.atan2(under.x, under.z))),
       ...upper(seed, things, rnd, groveSide, mouth(under)),
       ...ground(rnd, high),
-      ...(role === 'last' ? rowboat() : []),
+      ...(role === 'last' ? harbour() : []),
     )
     return bake(g)
   }
@@ -1508,11 +1514,12 @@ export function createTheme(palette: Palette) {
   }
 
   /**
-   * The last Zone's marker: a little rowing boat moored at a plank dock on the islet's right
-   * rim, where no stepping stones lead on. A wooden hull, pale planks inside, a red cushion in the bow, its lantern lit, tied
-   * fore and aft: where things end up, ready to set off again.
+   * The last Zone's islet is a harbour, in its final size: a pond over its middle and right,
+   * a boardwalk from the grass out to where the dock house stands on its stilts (see
+   * dockhouse), and a wooden rowing boat afloat beside it, moored and ready: where things end
+   * up, and set off again.
    */
-  function rowboat(): THREE.Object3D[] {
+  function harbour(): THREE.Object3D[] {
     const boat = new THREE.Group()
     const hull = (geo: THREE.BufferGeometry) => geo.scale(1.9, 1, 0.8)
     const oar = (side: number) => {
@@ -1610,10 +1617,10 @@ export function createTheme(palette: Palette) {
         [0.36, 0.01, 0.02],
       ),
     )
-    boat.scale.setScalar(2.8)
-    // Docked broadside: lying along the rim beside a little jetty, tied fore and aft
-    boat.position.set(3.1, 0.05, 0.55)
-    boat.rotation.y = -Math.PI / 2
+    boat.scale.setScalar(2.1)
+    // Afloat on the pond, off the deck's front right corner, on a slack line to its post
+    boat.position.set(1.5, 0.17, 1.0)
+    boat.rotation.y = -0.3
     const b = (
       w: number,
       h: number,
@@ -1621,66 +1628,96 @@ export function createTheme(palette: Palette) {
       key: keyof Palette,
       at: [number, number, number],
     ) => mesh(new THREE.BoxGeometry(w, h, d), mat(key), at)
-    // The dock: a deck of worn planks laid crosswise, none quite the same length or quite
-    // square, with a lower landing at its far end
-    const planks = Array.from({ length: 12 }, (_, k) => {
-      const low = k > 8
-      const plank = b(
-        (low ? 0.5 : 0.62) + 0.08 * Math.sin(k * 2.3),
-        0.035,
-        0.17,
-        k % 3 === 1 ? 'rock' : 'wood',
-        [
-          2.36 + 0.03 * Math.sin(k * 1.7),
-          low ? -0.07 : 0.04 + 0.008 * (k % 2),
-          -0.32 + k * 0.19,
-        ],
+    // The pond: it takes the middle and right of the islet, under where the building stands
+    const [px, pz, R] = [0.85, 0.15, 1.35]
+    const out: THREE.Object3D[] = [
+      boat,
+      mesh(
+        wobbly(new THREE.CylinderGeometry(R, R * 0.96, 0.06, 28), 11),
+        mat('water'),
+        [px, 0.03, pz],
+      ),
+    ]
+    // Its rim: stones and moss in turn, so the pond reads as dug into the grass
+    for (let i = 0; i < 20; i++) {
+      const a = (i / 20) * Math.PI * 2
+      const k = (R + 0.04 * Math.sin(i * 2.3)) * edge(a, 11)
+      const stone = mesh(
+        new THREE.DodecahedronGeometry(0.12 + 0.05 * Math.sin(i * 1.7) ** 2, 0),
+        mat(i % 3 ? 'rock' : 'moss'),
+        [px + Math.sin(a) * k, 0.05, pz + Math.cos(a) * k],
       )
-      plank.rotation.y = 0.05 * Math.sin(k * 3.1)
-      return plank
-    })
-    // Posts at the corners stand proud of the deck; the outer pair are wrapped in rope and
-    // hold the mooring lines, and a red buoy hangs from one
-    const posts = [
-      [2.08, -0.38],
-      [2.66, -0.38],
-      [2.66, 1.28],
-      [2.08, 1.28],
-      [2.62, 1.86],
-    ].flatMap(([x, z], k) => {
-      const tall = 0.62 + 0.1 * Math.sin(k * 2.1)
-      const post = b(0.07, tall, 0.07, 'rockDark', [x, tall / 2 - 0.36, z])
-      post.rotation.y = 0.3 * k
-      const moored = k === 1 || k === 2
-      return [
-        post,
-        ...(moored
-          ? [
-              mesh(
-                new THREE.TorusGeometry(0.05, 0.016, 5, 10).rotateX(
-                  Math.PI / 2,
-                ),
-                mat('cream'),
-                [x, tall - 0.44, z],
-              ),
-              b(0.26, 0.015, 0.015, 'cream', [x + 0.13, 0.16, z]),
-            ]
-          : []),
-      ]
-    })
-    const buoy = mesh(
-      new THREE.SphereGeometry(0.06, 8, 6),
-      mat('roof'),
-      [2.72, 0.02, 1.3],
-    )
+      stone.scale.y = 0.55
+      out.push(stone)
+    }
+    // The boardwalk: worn planks laid crosswise from the grass at the front left out over the
+    // water to the deck, none quite square, on posts that stand proud of it
+    const [ax, az, bx, bz] = [-0.95, 0.8, 0.0, 0.28]
+    const turn = Math.atan2(bx - ax, bz - az)
+    const n = 9
+    for (let k = 0; k < n; k++) {
+      const t = k / (n - 1)
+      const plank = b(
+        0.4 + 0.06 * Math.sin(k * 2.3),
+        0.035,
+        0.115,
+        k % 3 === 1 ? 'rock' : 'wood',
+        [ax + (bx - ax) * t, 0.13 + 0.008 * (k % 2), az + (bz - az) * t],
+      )
+      plank.rotation.y = turn + 0.06 * Math.sin(k * 3.1)
+      out.push(plank)
+    }
+    const [sx, sz] = [Math.cos(turn) * 0.19, -Math.sin(turn) * 0.19]
+    for (const [k, t] of [0.35, 0.7, 1].entries())
+      for (const side of [-1, 1]) {
+        const tall = 0.42 + 0.08 * Math.sin(k * 2.1 + side)
+        out.push(
+          b(0.06, tall, 0.06, 'rockDark', [
+            ax + (bx - ax) * t + side * sx,
+            tall / 2 - 0.1,
+            az + (bz - az) * t + side * sz,
+          ]),
+        )
+      }
+    // The mooring post, wrapped in rope, the line to the boat and a red buoy hung on it
+    const [mx, mz] = [0.95, 0.62]
+    const buoy = mesh(new THREE.SphereGeometry(0.06, 8, 6), mat('roof'), [
+      mx + 0.07,
+      0.12,
+      mz + 0.04,
+    ])
     buoy.scale.y = 1.3
-    const mossy = mesh(
-      new THREE.IcosahedronGeometry(0.06, 0),
-      mat('moss'),
-      [2.08, 0.3, -0.38],
+    const line = b(0.4, 0.014, 0.014, 'cream', [mx + 0.18, 0.2, mz + 0.14])
+    line.rotation.y = -0.65
+    out.push(
+      b(0.07, 0.5, 0.07, 'rockDark', [mx, 0.15, mz]),
+      mesh(
+        new THREE.TorusGeometry(0.05, 0.016, 5, 10).rotateX(Math.PI / 2),
+        mat('cream'),
+        [mx, 0.3, mz],
+      ),
+      line,
+      buoy,
     )
-    mossy.scale.y = 0.5
-    return [boat, ...planks, ...posts, buoy, mossy]
+    // Lily pads on the open water, one with a small lotus, and reeds at the far bank
+    out.push(
+      ...pad(px + 0.75, 0.07, pz + 1.0, 0.17, 'leaf'),
+      ...pad(px + 0.25, 0.07, pz + 1.1, 0.13, 'lime'),
+      ...pad(px + 1.0, 0.07, pz - 0.2, 0.15, 'moss'),
+      ...lotus(px + 0.75, 0.09, pz + 1.0, 0.2, 'flower', 1, 5),
+    )
+    for (let i = 0; i < 6; i++) {
+      const tall = 0.5 + 0.5 * Math.abs(Math.sin(i * 1.9))
+      const a = 2.3 + i * 0.13
+      out.push(
+        mesh(new THREE.CylinderGeometry(0.012, 0.018, tall, 5), mat('moss'), [
+          px + Math.sin(a) * (R - 0.12),
+          tall / 2,
+          pz + Math.cos(a) * (R - 0.12),
+        ]),
+      )
+    }
+    return out
   }
 
   /** A stepping stone between islets: a flat lily pad, its slit turned its own way. */
@@ -2662,6 +2699,155 @@ export function createTheme(palette: Palette) {
     return sized(out, tier)
   }
 
+  /**
+   * The building of the last Stage, whatever the building style: a fishing hut on a plank
+   * deck on stilts, standing over the harbour pond. Weathered red boards under a patched tin
+   * roof, a net thrown over it, buoys on the rail, a lantern by the door and steps down to
+   * the boardwalk. It grows with the Item tier: a stove pipe, then a net rack and a string
+   * of lights, then a lean-to shed.
+   */
+  function dockhouse(tier: number): Part[] {
+    const all = (geos: THREE.BufferGeometry[]) => mergeGeometries(geos)!
+    const at = (geo: THREE.BufferGeometry, x: number, y: number, z: number) =>
+      geo.translate(x, y, z)
+    const out: Part[] = [
+      // The deck, the seams between its planks, and the stilts down into the water
+      part(box(0.52, 0.018, 0.42), 'wood', [0, 0.1, 0]),
+      part(
+        all(
+          [-0.12, 0.0, 0.12].map((z) =>
+            at(box(0.52, 0.004, 0.008), 0, 0.111, z),
+          ),
+        ),
+        'rockDark',
+        [0, 0, 0],
+      ),
+      part(
+        all(
+          [-0.23, 0, 0.23].flatMap((x) =>
+            [-0.18, 0.18].map((z) => at(box(0.03, 0.2, 0.03), x, 0, z)),
+          ),
+        ),
+        'rockDark',
+        [0, 0, 0],
+      ),
+      part(
+        all(
+          [
+            [-0.23, 0.18],
+            [0.23, 0.18],
+            [0, -0.18],
+          ].map(([x, z]) =>
+            at(new THREE.IcosahedronGeometry(0.03, 0), x, 0.02, z),
+          ),
+        ),
+        'moss',
+        [0, 0, 0],
+      ),
+      // The hut: red boards gone pale, a board at each corner, a door and a lit porthole
+      part(box(0.3, 0.19, 0.24), 'roof', [-0.08, 0.205, -0.06]),
+      part(
+        all(
+          [-0.235, 0.075].flatMap((x) =>
+            [-0.185, 0.065].map((z) => at(box(0.02, 0.2, 0.02), x, 0.21, z)),
+          ),
+        ),
+        'wood',
+        [0, 0, 0],
+      ),
+      part(box(0.07, 0.13, 0.012), 'cream', [-0.14, 0.175, 0.064]),
+      part(ring(0.03, 0.009), 'rockDark', [-0.01, 0.23, 0.064]),
+      part(disc(0.03), 'glow', [-0.01, 0.23, 0.066], true),
+      // The tin roof, leaning to the front and out over the porch, patched, a net over it
+      part(box(0.42, 0.016, 0.38).rotateX(0.22), 'panel', [-0.08, 0.33, -0.02]),
+      part(box(0.13, 0.018, 0.15).rotateX(0.22), 'roof', [0.03, 0.335, 0.02]),
+      part(box(0.1, 0.008, 0.16).rotateX(0.22), 'path', [-0.22, 0.343, -0.06]),
+      part(
+        all(
+          [-0.27, 0.11].map((x) => at(box(0.018, 0.19, 0.018), x, 0.195, 0.14)),
+        ),
+        'wood',
+        [0, 0, 0],
+      ),
+      // A box lantern by the door, a coil of rope, a crate, and buoys hung on the rail
+      part(box(0.04, 0.045, 0.04), 'glow', [0.11, 0.245, 0.155], true),
+      part(box(0.055, 0.012, 0.055), 'rockDark', [0.11, 0.275, 0.155]),
+      part(ring(0.03, 0.012).rotateX(Math.PI / 2), 'cream', [0.2, 0.118, 0.14]),
+      part(box(0.07, 0.06, 0.07), 'path', [0.03, 0.14, 0.15]),
+      part(
+        all([0.06, -0.07].map((z) => at(ball(0.026, 1.3), 0.272, 0.085, z))),
+        'roof',
+        [0, 0, 0],
+      ),
+      // Steps down from the deck's front left corner to the boardwalk
+      part(
+        all(
+          [0, 1, 2].map((k) =>
+            at(
+              box(0.07, 0.014, 0.13),
+              -0.295 - 0.07 * k,
+              0.085 - 0.022 * k,
+              0.13,
+            ),
+          ),
+        ),
+        'wood',
+        [0, 0, 0],
+      ),
+      // A rod left leaning out over the water, its line down
+      part(
+        box(0.006, 0.34, 0.006).rotateZ(-0.9),
+        'rockDark',
+        [0.33, 0.2, 0.17],
+      ),
+      part(box(0.003, 0.18, 0.003), 'cream', [0.46, 0.21, 0.17]),
+    ]
+    if (tier >= 1)
+      out.push(
+        part(tube(0.02, 0.12, 8), 'rockDark', [-0.19, 0.4, -0.13]),
+        part(tube(0.03, 0.015, 8), 'rock', [-0.19, 0.465, -0.13]),
+      )
+    if (tier >= 2)
+      out.push(
+        // A net hung to dry between two poles, and a string of lights along the eaves
+        part(
+          all(
+            [-0.19, -0.02].map((z) =>
+              at(box(0.012, 0.2, 0.012), 0.24, 0.21, z),
+            ),
+          ),
+          'wood',
+          [0, 0, 0],
+        ),
+        part(box(0.006, 0.12, 0.16), 'cream', [0.24, 0.24, -0.105]),
+        part(
+          all(
+            [-0.24, -0.15, -0.06, 0.03].map((x) =>
+              at(box(0.016, 0.016, 0.016), x, 0.268, 0.165),
+            ),
+          ),
+          'glow',
+          [0, 0, 0],
+          true,
+        ),
+      )
+    if (tier >= 3)
+      out.push(
+        // A lean-to shed in faded green, under its own bit of tin
+        part(box(0.12, 0.14, 0.15), 'teal', [0.14, 0.18, -0.1]),
+        part(
+          box(0.15, 0.014, 0.19).rotateZ(-0.2),
+          'rockDark',
+          [0.14, 0.262, -0.1],
+        ),
+      )
+    return sized(out, tier)
+  }
+  /** The dock house at each Item tier, a little smaller than the others so the water shows. */
+  const dock = Array.from({ length: ITEM_TIERS }, (_, tier) => dockhouse(tier))
+  for (const design of dock)
+    for (const { geometry } of design) geometry.scale(2.8, 2.8, 2.8)
+
   /** Item objects by building style, Item tier and design. */
   const buildings = Object.fromEntries(
     (['nature', 'tech'] as const).map((style) => [
@@ -2831,6 +3017,7 @@ export function createTheme(palette: Palette) {
     tree: readonly number[],
     seed: number,
     under: Shelf,
+    lamps = true,
   ): THREE.Object3D[] {
     const out: THREE.Object3D[] = []
     if (tier >= 1)
@@ -2856,7 +3043,7 @@ export function createTheme(palette: Palette) {
         const y = -0.32 - under.drop / DECOR
         out.push(...lotus(x, y, z, size, k ? 'cream' : 'flower', 1, seed + k))
       }
-    if (tier >= 3)
+    if (tier >= 3 && lamps)
       // A pair of old street lamps at the building's front corners, arms inward: tall things
       // stay back with the building, and the ground in front of it stays open
       for (const [k, [x, z]] of [pre([-0.3, 0.2]), pre([1.3, 0.2])].entries())
@@ -3090,6 +3277,7 @@ export function createTheme(palette: Palette) {
     growth,
     stone,
     buildings,
+    dock,
     landmarks,
     garden,
     cluster,

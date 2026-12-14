@@ -157,7 +157,7 @@ export function describeWorld(
       const along = (i - (n - 1) / 2) * ZONE_SPACING
       const aside = i % 2 ? -ZIG : ZIG
       const y = isletHeight(stage.id)
-      const things = (open.get(stage.id) ?? []).length
+      const things = landThings(roleOf(i, n), (open.get(stage.id) ?? []).length)
       const centre =
         layout === 'across'
           ? { x: anchor.x + along, y, z: anchor.z + aside }
@@ -171,6 +171,7 @@ export function describeWorld(
           open.get(stage.id) ?? [],
           centre,
           stage.id,
+          things,
           itemTier(i, n),
           summarise,
         ),
@@ -207,7 +208,10 @@ export function describeWorld(
               zone.y +
               levelAt(
                 zone.stageId,
-                zone.objects.length + (zone.cluster ? 1 : 0),
+                landThings(
+                  zone.role,
+                  zone.objects.length + (zone.cluster ? 1 : 0),
+                ),
                 dx,
                 dz,
               ),
@@ -282,6 +286,8 @@ function place(
   items: ItemInput[],
   centre: { x: number; y: number; z: number },
   stageId: number,
+  /** What the land is shaped for (see landThings). */
+  things: number,
   tier: number,
   summarise: (item: ItemInput) => Summary,
 ) {
@@ -291,7 +297,7 @@ function place(
     const [dx, dz] = SPOTS[k]
     return {
       x: centre.x + dx,
-      y: centre.y + levelAt(stageId, items.length, dx, dz),
+      y: centre.y + levelAt(stageId, things, dx, dz),
       z: centre.z + dz,
     }
   }
@@ -308,6 +314,14 @@ function place(
       : null,
   }
 }
+
+/**
+ * How many things an islet's land is shaped for. The last Stage's islet is a harbour: its
+ * building stands on a deck over a pond, so its land is shaped as if empty: flat where the
+ * pond is, with no upper level under the building and no stream.
+ */
+export const landThings = (role: ZoneRole, things: number) =>
+  role === 'last' ? 0 : things
 
 /** How high an islet's upper level stands above its lower one. */
 export const PLATFORM = 0.36
