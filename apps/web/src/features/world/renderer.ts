@@ -1,6 +1,13 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { landThings, shelf, WAY_IN, WAY_OUT, type World } from './describeWorld'
+import {
+  landThings,
+  shelf,
+  trailStones,
+  WAY_IN,
+  WAY_OUT,
+  type World,
+} from './describeWorld'
 import { buildingStyle, createTheme, readPalette, type Part } from './theme'
 
 /** A label drawn as HTML over the canvas, kept over its point in the World, and on its Island. */
@@ -211,6 +218,47 @@ export function renderWorld(
     })
   })
 
+  // A trail of lily pads from Home to each Island, laid again whenever its Island moves.
+  // They lie still on the sea: they don't bob with the Island.
+  const trails = world.trails.map(() => {
+    const g = new THREE.Group()
+    scene.add(g)
+    return g
+  })
+  const fadedStone = new Map<THREE.Material, THREE.Material>()
+  const layTrail = (i: number, stones = world.trails[i].stones) => {
+    const g = trails[i]
+    for (const old of [...g.children]) {
+      ;(old as THREE.Mesh).geometry.dispose()
+      g.remove(old)
+    }
+    stones.forEach((p, k) => {
+      const s = theme.stone(world.trails[i].trackerId * 7 + k * 3)
+      if (world.trails[i].dormant) {
+        const m = s.material as THREE.MeshToonMaterial
+        if (!fadedStone.has(m)) {
+          const c = m.clone()
+          c.color.lerp(mist, 0.7)
+          fadedStone.set(m, c)
+          fadedMaterials.push(c)
+        }
+        s.material = fadedStone.get(m)!
+      }
+      s.scale.setScalar(0.75)
+      s.position.set(p.x, p.y, p.z)
+      s.receiveShadow = true
+      g.add(s)
+    })
+  }
+  trails.forEach((_, i) => layTrail(i))
+  const followTrail = (island: THREE.Group) => {
+    const i = islands.indexOf(island)
+    layTrail(
+      i,
+      trailStones(world.home, world.islands[i].zones, island.position),
+    )
+  }
+
   // Frame the whole World
   // A boat that has left its harbour is not part of the frame: taken off while measuring
   const adrift: [THREE.Object3D, THREE.Object3D][] = []
@@ -353,6 +401,7 @@ export function renderWorld(
     if (!to) return
     down.island.position.x = down.start.x + to.x - down.from.x
     down.island.position.z = down.start.z + to.z - down.from.z
+    followTrail(down.island)
   }
   const onUp = (e: PointerEvent) => {
     const was = down
@@ -425,6 +474,7 @@ export function renderWorld(
       if (!g) return null
       g.position.x += dx
       g.position.z += dz
+      followTrail(g)
       return anchor(g)
     },
     dispose() {
