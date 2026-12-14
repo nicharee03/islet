@@ -194,74 +194,119 @@ export function createTheme(palette: Palette) {
           [0, -0.175, 0],
         ),
       )
-      // The water's edge is one low kerb of smooth stone, with flat worn stones set along it
-      // like a garden pond's rim: mossed, with grass and small flowers in the gaps
+      // The water's edge is a slim lip of stone, and what stands on it changes as it goes
+      // round: a cluster of worn stones, a clump of reeds, lotus leaves draped over the side,
+      // then a stretch left bare so the water shows clean to the edge
       const kerb = mesh(
         wobbly(
-          new THREE.TorusGeometry(r * 0.972, 0.13, 6, 40).rotateX(Math.PI / 2),
+          new THREE.TorusGeometry(r * 0.975, 0.07, 5, 40).rotateX(Math.PI / 2),
           seed,
         ),
         mat('rock'),
-        [0, 0.01, 0],
+        [0, 0.02, 0],
       )
-      kerb.scale.y = 0.75 * flat
+      kerb.scale.y = 0.8 * flat
       base.add(kerb)
-      const stones = 24
-      for (let i = 0; i < stones; i++) {
-        const a = (i / stones) * Math.PI * 2 + 0.08 * rnd(300 + i)
-        const size = 0.19 + 0.07 * rnd(330 + i)
-        const [x, z] = at(a, 0.972)
-        const stone = mesh(
-          new THREE.IcosahedronGeometry(size, 1),
-          mat(i % 5 === 2 ? 'rockDark' : 'rock'),
-          [x, 0.06, z],
-        )
-        // Long along the edge, low and flat on top
-        stone.scale.set(1.55, 0.42 * flat, 0.95)
-        stone.rotation.y = a
-        base.add(stone)
-        // Moss on every other stone, on its sunny top
-        if (i % 2 === 0) {
-          const cap = mesh(
-            new THREE.IcosahedronGeometry(size * 0.75, 1),
-            mat(GREENS[i % 3]),
-            [x, 0.06 + size * 0.3, z],
+      const slots = 24
+      const round = 'sSs..lL.r..sS.lr..Ll.sr.'
+      for (let i = 0; i < slots; i++) {
+        const a = (i / slots) * Math.PI * 2 + 0.06 * rnd(300 + i)
+        const kind = round[i]
+        if (kind === 's' || kind === 'S') {
+          // Stones in a cluster: flat ones lying along the edge, and one standing taller
+          const tall = kind === 'S'
+          const size = (tall ? 0.26 : 0.17) + 0.07 * rnd(330 + i)
+          const [x, z] = at(a, 0.972)
+          const stone = mesh(
+            new THREE.IcosahedronGeometry(size, 1),
+            mat(tall ? 'rockDark' : 'rock'),
+            [x, tall ? 0.14 : 0.06, z],
           )
-          cap.scale.set(1.3, 0.22 * flat, 0.8)
+          stone.scale.set(tall ? 1.05 : 1.5, (tall ? 1.15 : 0.42) * flat, 0.9)
+          stone.rotation.y = a + (tall ? 0.6 : 0)
+          base.add(stone)
+          const cap = mesh(
+            new THREE.IcosahedronGeometry(size * 0.7, 1),
+            mat(GREENS[i % 3]),
+            [x, tall ? 0.14 + size * 1.05 : 0.06 + size * 0.3, z],
+          )
+          cap.scale.set(1.25, 0.22 * flat, 0.8)
           cap.rotation.y = a
           base.add(cap)
-        }
-        // In the gap after it: a tuft of grass, sometimes a small flower, and pebbles in the
-        // shallows at its foot
-        const gap = a + Math.PI / stones
-        const [gx, gz] = at(gap, 0.975)
-        for (let k = 0; k < 3; k++) {
-          const blade = mesh(
-            new THREE.ConeGeometry(0.035, 0.22 + 0.08 * k, 4),
-            mat(GREENS[(i + k) % 3]),
-            [gx, 0.16, gz],
+          const [px, pz] = at(a + 0.08, 0.89)
+          const pebble = mesh(
+            new THREE.IcosahedronGeometry(0.07 + 0.04 * rnd(390 + i), 1),
+            mat('rock'),
+            [px, 0.045 * flat, pz],
           )
-          blade.rotation.set(0.35, gap + (k - 1) * 1.9, 0, 'YXZ')
-          blade.scale.y = flat
-          base.add(blade)
-        }
-        if (i % 3 === 1) {
-          const flower = mesh(
-            new THREE.SphereGeometry(0.05, 6, 5),
-            mat(i % 2 ? 'flower' : 'cream', true),
-            [gx, 0.3 * flat + 0.02, gz],
+          pebble.scale.y = 0.5 * flat
+          base.add(pebble)
+        } else if (kind === 'r') {
+          // Reeds in a clump at the water's edge, the tallest with cattails
+          for (let k = 0; k < 6; k++) {
+            const [x, z] = at(a + (k - 2.5) * 0.035, 0.94 + 0.02 * (k % 3))
+            const tall = 0.45 + 0.55 * rnd(600 + i * 7 + k)
+            const reed = mesh(
+              new THREE.CylinderGeometry(0.012, 0.018, tall, 4),
+              mat(GREENS[k % 3]),
+              [x, (0.05 + tall / 2) * flat, z],
+            )
+            reed.scale.y = flat
+            reed.rotation.z = 0.12 * (rnd(650 + i * 7 + k) - 0.5)
+            base.add(reed)
+            if (k % 2 === 0) {
+              const head = mesh(
+                new THREE.CylinderGeometry(0.035, 0.035, 0.16, 5),
+                mat('wood'),
+                [x, (0.05 + tall) * flat, z],
+              )
+              head.scale.y = flat
+              base.add(head)
+            }
+          }
+        } else if (kind === 'l' || kind === 'L') {
+          // A lotus leaf grown out over the edge and hanging down the side
+          const big = kind === 'L'
+          const size = (big ? 0.42 : 0.3) + 0.06 * rnd(700 + i)
+          const [x, z] = at(a, 1.02)
+          const leaf = mesh(
+            new THREE.SphereGeometry(size, 9, 5).scale(1, 0.12, 1),
+            mat(GREENS[(i + 1) % 3]),
+            [x, 0.07, z],
           )
-          flower.scale.y = flat
-          base.add(flower)
+          leaf.rotation.set(0.55, a, 0, 'YXZ')
+          leaf.scale.y = flat
+          base.add(leaf)
+          if (big) {
+            const [fx, fz] = at(a + 0.12, 0.93)
+            const bud = mesh(
+              new THREE.SphereGeometry(0.07, 6, 5).scale(1, 1.7, 1),
+              mat(i % 2 ? 'flower' : 'cream', true),
+              [fx, 0.3 * flat, fz],
+            )
+            bud.scale.y = flat
+            const stalk = mesh(
+              new THREE.CylinderGeometry(0.012, 0.012, 0.24, 4),
+              mat('moss'),
+              [fx, 0.15 * flat, fz],
+            )
+            stalk.scale.y = flat
+            base.add(bud, stalk)
+          }
+        } else if (i % 2) {
+          // A bare stretch keeps one small thing: a tuft of grass
+          const [x, z] = at(a, 0.975)
+          for (let k = 0; k < 3; k++) {
+            const blade = mesh(
+              new THREE.ConeGeometry(0.03, 0.18 + 0.06 * k, 4),
+              mat(GREENS[(i + k) % 3]),
+              [x, 0.13, z],
+            )
+            blade.rotation.set(0.35, a + (k - 1) * 1.9, 0, 'YXZ')
+            blade.scale.y = flat
+            base.add(blade)
+          }
         }
-        const [px, pz] = at(a + 0.1, 0.9 - 0.03 * rnd(380 + i))
-        const pebble = mesh(
-          new THREE.IcosahedronGeometry(0.07 + 0.04 * rnd(390 + i), 1),
-          mat('rock'),
-          [px, 0.045 * flat, pz],
-        )
-        pebble.scale.y = 0.5 * flat
-        base.add(pebble)
       }
       // The rock below in bands, like layered stone, with flat ledges standing out along the
       // bands and ferns growing on them
@@ -3573,6 +3618,22 @@ export function createTheme(palette: Palette) {
     water.scale.set(base.scale.x, 1, base.scale.z)
     water.rotation.copy(base.rotation)
     g.add(water)
+    // Flat stepping stones cross the water from the front left to the alcove's way in
+    for (const [x, z, size] of [
+      [-1.75, 1.55, 0.2],
+      [-1.35, 1.75, 0.17],
+      [-0.9, 1.72, 0.19],
+      [-0.5, 1.5, 0.16],
+      [-0.2, 1.2, 0.18],
+    ]) {
+      const step = mesh(
+        new THREE.CylinderGeometry(size, size * 1.1, 0.07, 7),
+        mat('rock'),
+        [x, 0.06, z],
+      )
+      step.rotation.y = x * 5
+      g.add(step)
+    }
     // Life on the water: ripples round the alcove and where things float, koi under the
     // surface, and a few petals drifting
     const ripple = (x: number, z: number, rr: number) => {
@@ -3587,9 +3648,9 @@ export function createTheme(palette: Palette) {
     ripple(0, 0, 1.12)
     ripple(0, 0, 1.3)
     for (const [x, z, turn, size, slot] of [
-      [-0.9, 1.75, 0.6, 0.26, 1],
-      [-1.1, 1.5, 0.9, 0.2, 2],
-      [1.35, 1.2, -2.2, 0.24, 3],
+      [0.95, 1.8, 0.6, 0.26, 1],
+      [1.25, 1.5, 0.9, 0.2, 2],
+      [-1.75, 0.35, -2.2, 0.24, 3],
     ] as const) {
       const fish = koi(slot)
       fish.scale.setScalar(size)
