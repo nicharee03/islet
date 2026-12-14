@@ -195,8 +195,8 @@ export function createTheme(palette: Palette) {
         ),
       )
       // The water's edge is a slim lip of stone, and what stands on it changes as it goes
-      // round: a cluster of worn stones, a clump of reeds, lotus leaves draped over the side,
-      // then a stretch left bare so the water shows clean to the edge
+      // round: a cluster of worn stones, a clump of reeds, water falling or dripping over the
+      // side, then a stretch left bare so the water shows clean to the edge
       const kerb = mesh(
         wobbly(
           new THREE.TorusGeometry(r * 0.975, 0.07, 5, 40).rotateX(Math.PI / 2),
@@ -208,7 +208,7 @@ export function createTheme(palette: Palette) {
       kerb.scale.y = 0.8 * flat
       base.add(kerb)
       const slots = 24
-      const round = 'sSs..lL.r..sS.lr..Ll.sr.'
+      const round = 'sSs.fd..r.dsS.f.r.d.f.sr.'
       for (let i = 0; i < slots; i++) {
         const a = (i / slots) * Math.PI * 2 + 0.06 * rnd(300 + i)
         const kind = round[i]
@@ -264,34 +264,64 @@ export function createTheme(palette: Palette) {
               base.add(head)
             }
           }
-        } else if (kind === 'l' || kind === 'L') {
-          // A lotus leaf grown out over the edge and hanging down the side
-          const big = kind === 'L'
-          const size = (big ? 0.42 : 0.3) + 0.06 * rnd(700 + i)
-          const [x, z] = at(a, 1.02)
-          const leaf = mesh(
-            new THREE.SphereGeometry(size, 9, 5).scale(1, 0.12, 1),
-            mat(GREENS[(i + 1) % 3]),
-            [x, 0.07, z],
+        } else if (kind === 'f' || kind === 'd') {
+          // Water runs out over the edge: a fall that breaks into mist, or a thin drip.
+          // It hangs clear of the rock, which narrows below.
+          const wide = kind === 'f' ? 0.3 + 0.12 * rnd(700 + i) : 0.07
+          const long =
+            kind === 'f' ? 1.1 + 0.9 * rnd(710 + i) : 0.35 + 0.3 * rnd(710 + i)
+          const [lx, lz] = at(a, 0.975)
+          const [x, z] = at(a, 1.035)
+          const lip = mesh(
+            new THREE.BoxGeometry(wide, 0.03, 0.3),
+            mat('water'),
+            [lx, 0.075, lz],
           )
-          leaf.rotation.set(0.55, a, 0, 'YXZ')
-          leaf.scale.y = flat
-          base.add(leaf)
-          if (big) {
-            const [fx, fz] = at(a + 0.12, 0.93)
-            const bud = mesh(
-              new THREE.SphereGeometry(0.07, 6, 5).scale(1, 1.7, 1),
-              mat(i % 2 ? 'flower' : 'cream', true),
-              [fx, 0.3 * flat, fz],
+          const sheet = mesh(
+            new THREE.BoxGeometry(wide, long, 0.04),
+            mat('water'),
+            [x, 0.08 - long / 2, z],
+          )
+          for (const o of [lip, sheet]) {
+            o.rotation.y = a
+            o.castShadow = false
+            base.add(o)
+          }
+          // Drops below it, smaller as they fall
+          for (let k = 0; k < 3; k++) {
+            const drop = mesh(
+              new THREE.SphereGeometry(0.045 - 0.01 * k, 5, 4),
+              mat('water'),
+              [x, 0.08 - long - 0.14 * (k + 1), z],
             )
-            bud.scale.y = flat
-            const stalk = mesh(
-              new THREE.CylinderGeometry(0.012, 0.012, 0.24, 4),
-              mat('moss'),
-              [fx, 0.15 * flat, fz],
+            drop.scale.y = 1.6 * flat
+            drop.castShadow = false
+            base.add(drop)
+          }
+          if (kind === 'd') continue
+          // A second, thinner strand beside the fall, and mist where it breaks
+          const [x2, z2] = at(a + 0.07, 1.03)
+          const strand = mesh(
+            new THREE.BoxGeometry(0.06, long * 0.6, 0.03),
+            mat('water'),
+            [x2, 0.06 - long * 0.3, z2],
+          )
+          strand.rotation.y = a
+          strand.castShadow = false
+          base.add(strand)
+          for (let k = 0; k < 3; k++) {
+            const puff = mesh(
+              new THREE.IcosahedronGeometry(0.1 + 0.04 * k, 1),
+              mat('cloud'),
+              [
+                x + 0.12 * Math.sin(a + k * 2.1),
+                0.02 - long - 0.03 * k,
+                z + 0.12 * Math.cos(a + k * 2.1),
+              ],
             )
-            stalk.scale.y = flat
-            base.add(bud, stalk)
+            puff.scale.y = 0.6 * flat
+            puff.castShadow = false
+            base.add(puff)
           }
         } else if (i % 2) {
           // A bare stretch keeps one small thing: a tuft of grass

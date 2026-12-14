@@ -135,6 +135,9 @@ From past World issues. Each one is a rule a change must not break.
   stand there, so an islet rises from an open front to a high back (#170)
 - Home is all water and plants, not a piece of the old city: no ruin, salvage, rubble or
   concrete on Home. The salvaged-world look is for Islands only (#159)
+- Home's pond spills over its rim in thin falls and drips that break into mist. This is asked
+  for on Home only; on Islands every waterfall still ends in a pond. Home's edge has no grass,
+  no ring of rocks all round, and no green blobs draped over it (#159)
 - The last Stage's islet is a harbour: a big pond, a dock house on stilts over the water, a
   boardwalk in and the boat afloat. Its land is flat, and its building is the dock house in both
   building styles (#172)
