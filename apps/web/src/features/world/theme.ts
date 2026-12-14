@@ -2062,12 +2062,12 @@ export function createTheme(palette: Palette) {
       ),
     )
     boat.scale.setScalar(2.3)
-    // Moored off the islet's edge at the foot of the steps, broadside to them
+    // Moored against the landing at the foot of the steps, broadside, close enough to board
     const rim = rimAt(Math.PI / 2)
     const quay = 1.1
     const [qx, qz] = [Math.sin(quay), Math.cos(quay)]
     const edgeAt = rimAt(quay)
-    boat.position.set(qx * (edgeAt + 1.5), -0.47, qz * (edgeAt + 1.5))
+    boat.position.set(qx * (edgeAt + 1.32), -0.47, qz * (edgeAt + 1.32))
     boat.rotation.y = quay
     const adrift = new THREE.Group()
     adrift.add(boat)
@@ -2165,7 +2165,7 @@ export function createTheme(palette: Palette) {
     }
     const landing = b(0.56, 0.035, 0.3, 'wood', out2(0.9, -0.4))
     landing.rotation.y = quay
-    const line = b(0.014, 0.014, 0.34, 'cream', out2(1.16, -0.33, 0.24))
+    const line = b(0.014, 0.014, 0.2, 'cream', out2(1.1, -0.33, 0.24))
     line.rotation.y = quay
     adrift.add(
       landing,
