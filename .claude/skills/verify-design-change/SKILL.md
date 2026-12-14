@@ -157,3 +157,8 @@ From past World issues. Each one is a rule a change must not break.
   (#186, #189, #193)
 - Plants are never bare blobs in a row: each has a leaf shape and silhouette, and kind, size
   and spacing vary round an islet and from islet to islet (#191)
+- Every plant is one someone can name, never a bare ball or a fan of spikes: grass in tufts,
+  round lotus leaves on stalks, lotus at a stage of its life (green bud, bud in colour, half
+  open, bloom, seed pod, furled leaf), reeds, sprays of small flowers (#195)
+- Small plant parts are cheap: flat leaves, open stalks, few faces. A full lotus bloom costs
+  about 800 triangles, so blooms stay rare among the small plants (#195)
