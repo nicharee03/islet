@@ -133,3 +133,6 @@ From past World issues. Each one is a rule a change must not break.
   salvage goes to the back-left rim, lamps to the building's corners (#168)
 - The back rim is not only denser but taller: the tallest ruin, a second tall plant and reeds
   stand there, so an islet rises from an open front to a high back (#170)
+- The last Stage's islet is a harbour: a big pond, a dock house on stilts over the water, a
+  boardwalk in and the boat afloat. Its land is flat, and its building is the dock house in both
+  building styles (#172)

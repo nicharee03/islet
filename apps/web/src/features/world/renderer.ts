@@ -1,6 +1,13 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { shelf, SPOTS, WAY_IN, WAY_OUT, type World } from './describeWorld'
+import {
+  landThings,
+  shelf,
+  SPOTS,
+  WAY_IN,
+  WAY_OUT,
+  type World,
+} from './describeWorld'
 import { buildingStyle, createTheme, readPalette, type Part } from './theme'
 
 /** A label drawn as HTML over the canvas, kept over its point in the World, and on its Island. */
@@ -79,7 +86,7 @@ export function renderWorld(
         const [ax, az] = across ? WAY_OUT : [0, 0]
         const pond = shelf(
           zone.stageId,
-          zone.objects.length + (zone.cluster ? 1 : 0),
+          landThings(zone.role, zone.objects.length + (zone.cluster ? 1 : 0)),
         )
         const [bx, bz] = !across
           ? [0, 0]
@@ -136,17 +143,29 @@ export function renderWorld(
   }
   world.islands.forEach((island, i) => {
     const zones = island.zones
-    // Each Item takes one of its tier's designs, so neighbours look different
+    // Each Item takes one of its tier's designs, so neighbours look different. On the last
+    // Stage's islet, the harbour, every Item is the dock house instead
     theme.buildings[buildingStyle(island.trackerId)].forEach((designs, tier) =>
       designs.forEach((parts, d) =>
         instanced(
           islands[i],
           parts,
           zones.flatMap((z) =>
-            z.objects.filter(
-              (o) => o.tier === tier && o.itemId % designs.length === d,
-            ),
+            z.role === 'last'
+              ? []
+              : z.objects.filter(
+                  (o) => o.tier === tier && o.itemId % designs.length === d,
+                ),
           ),
+        ),
+      ),
+    )
+    theme.dock.forEach((parts, tier) =>
+      instanced(
+        islands[i],
+        parts,
+        zones.flatMap((z) =>
+          z.role === 'last' ? z.objects.filter((o) => o.tier === tier) : [],
         ),
       ),
     )
