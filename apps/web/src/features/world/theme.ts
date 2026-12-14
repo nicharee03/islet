@@ -218,6 +218,15 @@ export function createTheme(palette: Palette) {
     decor.push(
       ...grove(groveAt[0], groveAt[1], 0.36, Math.floor(rnd(40) * 3), rnd, 41),
     )
+    // Growth thickens toward the back: two more bunches along the back rim, behind the
+    // building and clear of both upper levels, so the front stays open and the back is full
+    for (const [k, [bx, bz, size]] of [
+      [-0.45, -2.15, 0.3],
+      [0.6, -2.2, 0.26],
+    ].entries()) {
+      const at = pre([bx, bz])
+      decor.push(...grove(at[0], at[1], size, 3, rnd, 46 + 8 * k))
+    }
     // The tree keeps its own size; only its place moves in with the land
     g.add(...tree(treeAt[0], treeAt[1], rnd))
     // Things made of several pieces go up a level together; loose growth goes piece by piece
@@ -793,8 +802,8 @@ export function createTheme(palette: Palette) {
 
   /**
    * A cluster of plants growing from one spot, so greenery reads as a few bunches, not a scatter.
-   * Three kinds: a tall stack of lily pads under white lotuses, a low pink lotus bunch round a
-   * golden pad, or reeds with cattails over small pads.
+   * Four kinds: a tall stack of lily pads under white lotuses, a low pink lotus bunch round a
+   * golden pad, reeds with cattails over small pads, or leaves alone with one bud.
    */
   function grove(
     x: number,
@@ -866,6 +875,12 @@ export function createTheme(palette: Palette) {
       leaf(0.5, 1.1, -0.15 + j(2), 0.5, 'moss')
       bloom(-0.15, 1.55, 0.1, 0.8, 'flower')
       bloom(0.1, 1.95, -0.25, 0.45, 'flower', 0)
+    } else if (kind === 3) {
+      // Leaves only, for the back rim: cheap to draw, and no flower to pull the eye there
+      leaf(0.05 + j(1), 1.5, 0, 0.58, 'moss')
+      leaf(-0.5, 0.9 + j(2), 0.15, 0.48, 'leaf')
+      leaf(0.5, 1.1, 0.1 + j(3), 0.5, 'lime')
+      bud(-0.2, 1.95 + j(4), -0.2, rnd(slot + 5) < 0.5 ? 'cream' : 'flower')
     } else {
       for (let k = 0; k < 5; k++) {
         const [dx, dz] = [
@@ -988,7 +1003,7 @@ export function createTheme(palette: Palette) {
 
   /**
    * The last Zone's marker: a little rowing boat moored at a plank dock on the islet's right
-   * rim, where no stepping stones lead on. Green hull, wooden inside, a red cushion in the bow, its lantern lit, tied
+   * rim, where no stepping stones lead on. A wooden hull, pale planks inside, a red cushion in the bow, its lantern lit, tied
    * fore and aft: where things end up, ready to set off again.
    */
   function rowboat(): THREE.Object3D[] {
@@ -1022,11 +1037,11 @@ export function createTheme(palette: Palette) {
             Math.PI / 2,
           ).scale(1, 0.7, 1),
         ),
-        mat('teal'),
+        mat('wood'),
         [0, 0, 0],
       ),
-      // Green outside, wood inside, so it never reads as full of water: the pale gunwale,
-      // the plank floor inside it, two pale thwarts and a red fender on each side
+      // Wood all through, the floor in paler planks so it never reads as full of water:
+      // the pale gunwale, the floor inside it, two thwarts and a red fender on each side
       mesh(
         hull(new THREE.TorusGeometry(0.22, 0.016, 6, 20).rotateX(Math.PI / 2)),
         mat('cream'),
@@ -1034,7 +1049,7 @@ export function createTheme(palette: Palette) {
       ),
       mesh(
         hull(new THREE.CylinderGeometry(0.205, 0.205, 0.02, 14)),
-        mat('wood'),
+        mat('path'),
         [0, -0.035, 0],
       ),
       ...[-1, 1].map((side) =>
@@ -1046,12 +1061,12 @@ export function createTheme(palette: Palette) {
       ),
       mesh(
         new THREE.BoxGeometry(0.07, 0.02, 0.32),
-        mat('path'),
+        mat('wood'),
         [0.1, -0.01, 0],
       ),
       mesh(
         new THREE.BoxGeometry(0.07, 0.02, 0.3),
-        mat('path'),
+        mat('wood'),
         [-0.12, -0.01, 0],
       ),
       mesh(
@@ -2143,10 +2158,57 @@ export function createTheme(palette: Palette) {
     ]
   }
 
-  /** A closed Item with a positive Outcome: a golden obelisk on a plinth. */
-  const landmark: Part[] = [
-    part(box(0.6, 0.2, 0.6), 'rock', [0, 0.1, 0]),
-    part(roof(0.22, 1.2), 'gold', [0, 0.8, 0]),
+  /**
+   * A closed Item with a positive Outcome, kept as something golden. Two designs, dealt by
+   * Item: a golden lotus open on a mossy stone, or a small shrine lantern, stone with a red
+   * cap, its light gold.
+   */
+  const landmarks: Part[][] = [
+    [
+      part(tuft(0.34, 0.5), 'rock', [0, 0.1, 0]),
+      part(tuft(0.14, 0.4), 'moss', [-0.2, 0.12, 0.14]),
+      // Two rings of petals, the outer leaning wide, round a lit heart
+      ...(
+        [
+          [8, 1.1, 1, false],
+          [6, 0.55, 0.9, true],
+        ] as const
+      ).flatMap(([n, lean, long, lit]) =>
+        Array.from({ length: n }, (_, k) => {
+          const a = (k / n) * Math.PI * 2 + lean
+          const reach = Math.sin(lean) * 0.17
+          return part(
+            new THREE.SphereGeometry(1, 6, 4)
+              .scale(0.1, 0.2 * long, 0.04)
+              .rotateX(lean)
+              .rotateY(a),
+            'gold',
+            [
+              Math.sin(a) * reach,
+              0.26 + 0.18 * long * Math.cos(lean),
+              Math.cos(a) * reach,
+            ],
+            lit,
+          )
+        }),
+      ),
+      part(tube(0.06, 0.08, 8), 'tech', [0, 0.36, 0], true),
+    ],
+    [
+      part(box(0.44, 0.1, 0.44), 'rock', [0, 0.05, 0]),
+      part(tube(0.08, 0.34, 8), 'rock', [0, 0.27, 0]),
+      part(box(0.36, 0.06, 0.36), 'rockDark', [0, 0.47, 0]),
+      // The light, behind four stone posts, under a red cap with a gold bead
+      part(box(0.2, 0.2, 0.2), 'gold', [0, 0.6, 0], true),
+      ...[-1, 1].flatMap((x) =>
+        [-1, 1].map((z) =>
+          part(box(0.045, 0.2, 0.045), 'rock', [x * 0.12, 0.6, z * 0.12]),
+        ),
+      ),
+      part(roof(0.34, 0.2), 'roof', [0, 0.8, 0]),
+      part(ball(0.04), 'gold', [0, 0.92, 0]),
+      part(tuft(0.1, 0.4), 'moss', [0.16, 0.12, 0.18]),
+    ],
   ]
 
   /** A closed Item with any other Outcome: a small flower bed. */
@@ -2439,7 +2501,7 @@ export function createTheme(palette: Palette) {
     growth,
     stone,
     buildings,
-    landmark,
+    landmarks,
     garden,
     cluster,
     detail,

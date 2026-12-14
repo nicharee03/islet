@@ -113,3 +113,7 @@ From past World issues. Each one is a rule a change must not break.
   theme must not hide under a roof or awning from the World's camera (#153)
 - Buildings are big: the landmark of their islet. A building's extras stay within reach of
   its own footprint, clear of the dock on the right (#153)
+- A reward marker belongs to this World: a golden lotus or a shrine lantern, never a bare
+  spike. The boat is wood, with a paler floor so it stays dry to the eye (#156)
+- Detail grows from front to back: the front is open, the building stands clear of the plants,
+  and the back rim is the fullest part. Back plants are leaves only, to keep triangles down (#156)
