@@ -140,8 +140,13 @@ export function createTheme(palette: Palette) {
   const grime = (metal: boolean) => {
     const N = 128
     const G = 6
-    const stain = palette.roof.clone().lerp(palette.wood, 0.3)
-    const dirt = palette.rockDark
+    // Warm stains in three colours: rust red, orange, ochre. Dirt is brown, not grey
+    const stains = [
+      palette.roof.clone().lerp(palette.tech, 0.3),
+      palette.tech,
+      palette.gold.clone().lerp(palette.tech, 0.35),
+    ]
+    const dirt = palette.wood.clone().lerp(palette.path, 0.35)
     const cells = Array.from({ length: N * N }, () => WHITE.clone())
     const s = metal ? 400 : 900
     const at = (x: number, y: number) =>
@@ -150,7 +155,7 @@ export function createTheme(palette: Palette) {
     const knot = (x: number, y: number) =>
       rand(s + (x % G) * 7.13 + (y % G) * 3.71, (x % G) * 1.7 + (y % G) * 9.3)
     const ease = (t: number) => t * t * (3 - 2 * t)
-    const cut = metal ? 0.66 : 0.76
+    const cut = metal ? 0.73 : 0.82
     const flake = new Uint8Array(N * N)
     for (let y = 0; y < N; y++)
       for (let x = 0; x < N; x++) {
@@ -162,9 +167,17 @@ export function createTheme(palette: Palette) {
           (knot(ix, iy + 1) * (1 - fx) + knot(ix + 1, iy + 1) * fx) * fy +
           0.07 * (rand(s + 1 + x * 0.37, y * 1.91) - 0.5)
         if (n > cut) {
-          flake[y * N + x] = 1
-          at(x, y).lerp(metal ? stain : dirt, metal ? 0.8 : 0.25)
-        } else if (n > cut - 0.025) at(x, y).lerp(dirt, 0.45)
+          // One colour per flake: it takes the colour of the knot it grew around
+          flake[y * N + x] =
+            1 +
+            Math.floor(
+              3 * rand(s + 20, (Math.round(gx) % G) * G + (Math.round(gy) % G)),
+            )
+          at(x, y).lerp(
+            metal ? stains[flake[y * N + x] - 1] : dirt,
+            metal ? 0.6 : 0.22,
+          )
+        } else if (n > cut - 0.02) at(x, y).lerp(dirt, 0.35)
       }
     // Bleeding: under a flake, the stain runs down the paint and thins out
     for (let x = 0; x < N; x += 1)
@@ -177,20 +190,20 @@ export function createTheme(palette: Palette) {
           const long = 4 + Math.floor(22 * rand(s + 10 + x, y))
           for (let d = 1; d <= long; d++)
             at(x, y - d).lerp(
-              metal ? stain : dirt,
-              (metal ? 0.7 : 0.3) * (1 - d / (long + 1)),
+              metal ? stains[flake[y * N + x] - 1] : dirt,
+              (metal ? 0.5 : 0.25) * (1 - d / (long + 1)),
             )
         }
     // Streaks: rust and rain run straight down from the top edge and fade in steps
-    for (let k = 0; k < (metal ? 10 : 5); k++) {
+    for (let k = 0; k < (metal ? 6 : 3); k++) {
       const x = Math.floor(rand(s + 2, k) * N)
       const long = Math.floor(N * (0.25 + 0.6 * rand(s + 3, k)))
       const wide = 2 + Math.floor(rand(s + 4, k) * 3)
       for (let d = 0; d < long; d++)
         for (let w = 0; w < wide; w++)
           at(x + w, N - 1 - d).lerp(
-            metal ? stain : dirt,
-            (metal ? 0.75 : 0.35) * (1 - Math.floor((3 * d) / long) / 3),
+            metal ? stains[k % 3] : dirt,
+            (metal ? 0.5 : 0.28) * (1 - Math.floor((3 * d) / long) / 3),
           )
     }
     // Cracks: thin dark lines that wander downward
@@ -198,7 +211,7 @@ export function createTheme(palette: Palette) {
       let x = Math.floor(rand(s + 5, k) * N)
       let y = Math.floor(rand(s + 6, k) * N)
       for (let d = 0; d < 60; d++) {
-        at(x, y).lerp(dirt, 0.6)
+        at(x, y).lerp(dirt, 0.7)
         const turn = rand(s + 7 + k, d)
         x += turn < 0.3 ? -1 : turn > 0.7 ? 1 : 0
         if (turn > 0.15) y -= 1
@@ -207,7 +220,7 @@ export function createTheme(palette: Palette) {
     // Dirt gathers along the foot
     for (let y = 0; y < 12; y++)
       for (let x = 0; x < N; x++)
-        if (y < 3 + 9 * rand(s + 8, x >> 3)) at(x, y).lerp(dirt, 0.35)
+        if (y < 3 + 9 * rand(s + 8, x >> 3)) at(x, y).lerp(dirt, 0.25)
     const px = new Uint8Array(N * N * 4)
     cells.forEach((c, i) => {
       c.convertLinearToSRGB()
@@ -3623,7 +3636,9 @@ export function createTheme(palette: Palette) {
     const all = new THREE.Box3()
     for (const { geometry } of design) all.union(boxOf(geometry))
     const tall = Math.max(1e-3, all.max.y - all.min.y)
-    const rust = palette.roof.clone().lerp(palette.wood, 0.45)
+    const rust = palette.tech.clone().lerp(palette.roof, 0.4)
+    // Each piece leans a little toward its own warm colour, like paint from different tins
+    const tins = [palette.gold, palette.tech, palette.flower, palette.cream]
     const step = (a: number, b: number, v: number) => {
       const t = Math.min(1, Math.max(0, (v - a) / (b - a)))
       return t * t * (3 - 2 * t)
@@ -3645,12 +3660,16 @@ export function createTheme(palette: Palette) {
       const normal = geo.attributes.normal
       const colours = new Float32Array(at.count * 3)
       const living = LIVING.has(key)
-      const shade = 0.94 + 0.12 * rand(seed, i)
+      const shade = 0.97 + 0.1 * rand(seed, i)
+      const tin = tins[Math.floor(4 * rand(seed + 31, i))]
+      const lean = 0.06 + 0.12 * rand(seed + 32, i)
       for (let v = 0; v < at.count; v++) {
         const [x, y, z] = [at.getX(v), at.getY(v), at.getZ(v)]
         const up = normal ? Math.max(0, normal.getY(v)) : 0
         const low = 1 - (y - all.min.y) / tall
-        c.copy(palette[key]).multiplyScalar(shade * (1 - 0.22 * low * low))
+        c.copy(palette[key])
+        if (!living) c.lerp(tin, lean)
+        c.multiplyScalar(shade * (1 - 0.16 * low * low))
         if (!living) {
           // Tops bleach a little in the sun
           c.lerp(palette.cream, 0.1 * up)
@@ -3661,9 +3680,9 @@ export function createTheme(palette: Palette) {
             )
           c.lerp(
             palette.moss,
-            0.75 *
+            0.5 *
               step(
-                0.52,
+                0.56,
                 0.82,
                 0.6 * blotch(x, y, z, 13, seed * 1.7 + 3) +
                   0.3 * low +
