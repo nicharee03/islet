@@ -2179,7 +2179,7 @@ export function createTheme(palette: Palette) {
     const quay = 1.22
     const [qx, qz] = [Math.sin(quay), Math.cos(quay)]
     const edgeAt = rimAt(quay)
-    boat.position.set(qx * (edgeAt + 1.04), -0.47, qz * (edgeAt + 1.04))
+    boat.position.set(qx * (edgeAt + 0.74), -0.27, qz * (edgeAt + 0.74))
     boat.rotation.y = quay
     const adrift = new THREE.Group()
     adrift.add(boat)
@@ -2264,20 +2264,20 @@ export function createTheme(palette: Palette) {
       y,
       qz * (edgeAt + d) - side * qx,
     ]
-    for (let k = 0; k < 3; k++) {
+    for (let k = 0; k < 2; k++) {
       const step = b(
         0.42,
         0.03,
         0.17,
         k % 2 ? 'wood' : 'rock',
-        out2(0.08 + 0.15 * k, 0.04 - 0.14 * k),
+        out2(0.07 + 0.14 * k, 0.04 - 0.11 * k),
       )
       step.rotation.y = quay + 0.04 * Math.sin(k * 2.9)
       adrift.add(step)
     }
-    const landing = b(0.56, 0.035, 0.3, 'wood', out2(0.62, -0.4))
+    const landing = b(0.56, 0.035, 0.24, 'wood', out2(0.38, -0.2))
     landing.rotation.y = quay
-    const line = b(0.014, 0.014, 0.2, 'cream', out2(0.82, -0.33, 0.24))
+    const line = b(0.014, 0.014, 0.16, 'cream', out2(0.54, -0.13, 0.24))
     line.rotation.y = quay
     adrift.add(
       landing,
@@ -2285,10 +2285,10 @@ export function createTheme(palette: Palette) {
       mesh(
         new THREE.TorusGeometry(0.05, 0.016, 5, 10).rotateX(Math.PI / 2),
         mat('cream'),
-        out2(0.72, -0.2, 0.24),
+        out2(0.46, 0.0, 0.24),
       ),
       ...[-0.24, 0.24].map((side) => {
-        const post = b(0.07, 0.6, 0.07, 'rockDark', out2(0.72, -0.42, side))
+        const post = b(0.07, 0.6, 0.07, 'rockDark', out2(0.46, -0.22, side))
         post.rotation.y = quay
         return post
       }),

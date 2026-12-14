@@ -153,6 +153,7 @@ From past World issues. Each one is a rule a change must not break.
 - Building wear stays light and warm: a few flakes in rust red, orange and ochre, brown dirt,
   never one dark rust over everything; the building's own colours lead (#183)
 - A boat is moored where the water meets the islet's rim, against its landing: the pier stays
-  over water and the steps are short (#186, #189)
+  over water, the steps are short, and the boat floats just off the rim near the pond's level
+  (#186, #189, #193)
 - Plants are never bare blobs in a row: each has a leaf shape and silhouette, and kind, size
   and spacing vary round an islet and from islet to islet (#191)
