@@ -458,10 +458,11 @@ export function createTheme(palette: Palette) {
       ...ground(rnd, high),
     )
     if (role !== 'last') return bake(g)
-    const { land, adrift } = harbour(rimAt(Math.PI / 2))
+    const { land, adrift } = harbour(rimAt)
     g.add(...land)
     const done = bake(g)
-    // The boat is off the island; marked so the camera frames the World without it
+    // The boat and the steps down to it hang off the rim; marked so the camera frames the
+    // World without them
     const away = bake(adrift)
     away.userData.adrift = true
     done.add(away)
@@ -1523,11 +1524,11 @@ export function createTheme(palette: Palette) {
   /**
    * The last Zone's islet is a harbour, in its final size: a big pond over its middle and
    * right that runs out over the right rim, a boardwalk from the grass out to where the dock
-   * house stands on its stilts (see dockhouse), and the wooden rowing boat cast off and
-   * leaving, out past the rim: where things end up, and set off again. `rim` is how far the
-   * land reaches to the right.
+   * house stands on its stilts (see dockhouse), and a pier on from there to the rim, where
+   * steps lead down to the wooden rowing boat moored broadside at the islet's edge: where
+   * things end up, ready to set off again. `rimAt` is how far the land reaches in a direction.
    */
-  function harbour(rim: number): {
+  function harbour(rimAt: (a: number) => number): {
     land: THREE.Object3D[]
     adrift: THREE.Group
   } {
@@ -1629,9 +1630,13 @@ export function createTheme(palette: Palette) {
       ),
     )
     boat.scale.setScalar(2.3)
-    // Cast off and leaving: out past the pond's mouth, clear of the island, bow away
-    boat.position.set(rim + 1.7, -0.05, 0.5)
-    boat.rotation.y = -0.22
+    // Moored off the islet's edge at the foot of the steps, broadside to them
+    const rim = rimAt(Math.PI / 2)
+    const quay = 1.1
+    const [qx, qz] = [Math.sin(quay), Math.cos(quay)]
+    const edgeAt = rimAt(quay)
+    boat.position.set(qx * (edgeAt + 1.5), -0.47, qz * (edgeAt + 1.5))
+    boat.rotation.y = quay
     const adrift = new THREE.Group()
     adrift.add(boat)
     const b = (
@@ -1668,8 +1673,7 @@ export function createTheme(palette: Palette) {
       )
         out.push(stone)
     }
-    // The mouth: the pond runs out over the right rim and falls away, and the boat has gone
-    // out through it. A wake of small clouds trails back from its stern
+    // The mouth: the pond runs out over the right rim and falls away
     const fall = b(0.05, 0.9, 0.6, 'water', [rim + 0.07, -0.42, 0.3])
     fall.castShadow = false
     out.push(
@@ -1680,20 +1684,71 @@ export function createTheme(palette: Palette) {
       ]),
       fall,
     )
-    for (const [k, [dx, size]] of [
-      [0.38, 0.17],
-      [0.68, 0.13],
-      [0.93, 0.09],
-    ].entries()) {
-      const puff = mesh(new THREE.IcosahedronGeometry(size, 1), mat('cloud'), [
-        rim + dx,
-        -0.04,
-        0.36 + 0.05 * k,
-      ])
-      puff.scale.y = 0.5
-      puff.castShadow = false
-      adrift.add(puff)
+    // The pier: planks from the deck's front right out over the pond to the rim, on posts
+    const [p0x, p0z, p1x, p1z] = [
+      1.0,
+      0.5,
+      qx * (edgeAt - 0.05),
+      qz * (edgeAt - 0.05),
+    ]
+    const along = Math.atan2(p1x - p0x, p1z - p0z)
+    for (let k = 0; k < 7; k++) {
+      const t = k / 6
+      const plank = b(
+        0.4 + 0.05 * Math.sin(k * 2.1),
+        0.035,
+        0.16,
+        k % 3 === 2 ? 'rock' : 'wood',
+        [p0x + (p1x - p0x) * t, 0.13 + 0.008 * (k % 2), p0z + (p1z - p0z) * t],
+      )
+      plank.rotation.y = along + 0.05 * Math.sin(k * 3.7)
+      out.push(plank)
     }
+    for (const t of [0.45, 1])
+      for (const side of [-1, 1])
+        out.push(
+          b(0.06, 0.44, 0.06, 'rockDark', [
+            p0x + (p1x - p0x) * t + side * Math.cos(along) * 0.19,
+            0.1,
+            p0z + (p1z - p0z) * t - side * Math.sin(along) * 0.19,
+          ]),
+        )
+    // The steps: from the pier's end down over the rim to a landing beside the boat, the
+    // landing on two posts that stand proud of it, one wrapped in rope and holding the line
+    const out2 = (d: number, y: number, side = 0): [number, number, number] => [
+      qx * (edgeAt + d) + side * qz,
+      y,
+      qz * (edgeAt + d) - side * qx,
+    ]
+    for (let k = 0; k < 5; k++) {
+      const step = b(
+        0.42,
+        0.03,
+        0.17,
+        k % 2 ? 'wood' : 'rock',
+        out2(0.08 + 0.15 * k, 0.06 - 0.09 * k),
+      )
+      step.rotation.y = quay + 0.04 * Math.sin(k * 2.9)
+      adrift.add(step)
+    }
+    const landing = b(0.56, 0.035, 0.3, 'wood', out2(0.9, -0.4))
+    landing.rotation.y = quay
+    const line = b(0.014, 0.014, 0.34, 'cream', out2(1.16, -0.33, 0.24))
+    line.rotation.y = quay
+    adrift.add(
+      landing,
+      line,
+      mesh(
+        new THREE.TorusGeometry(0.05, 0.016, 5, 10).rotateX(Math.PI / 2),
+        mat('cream'),
+        out2(1.0, -0.2, 0.24),
+      ),
+      ...[-0.24, 0.24].map((side) => {
+        const post = b(0.07, 0.6, 0.07, 'rockDark', out2(1.0, -0.42, side))
+        post.rotation.y = quay
+        return post
+      }),
+    )
     // The boardwalk: worn planks laid crosswise from the grass at the front left out over the
     // water to the deck, none quite square, on posts that stand proud of it
     const [ax, az, bx, bz] = [-0.95, 0.8, 0.0, 0.28]
@@ -1723,7 +1778,7 @@ export function createTheme(palette: Palette) {
           ]),
         )
       }
-    // The mooring post, wrapped in rope, the line to the boat and a red buoy hung on it
+    // A post at the pier's foot, wrapped in rope, with a red buoy hung on it
     const [mx, mz] = [0.95, 0.62]
     const buoy = mesh(new THREE.SphereGeometry(0.06, 8, 6), mat('roof'), [
       mx + 0.07,
@@ -1731,9 +1786,6 @@ export function createTheme(palette: Palette) {
       mz + 0.04,
     ])
     buoy.scale.y = 1.3
-    // The line lies where it was dropped, one end still on the post
-    const line = b(0.3, 0.014, 0.014, 'cream', [mx + 0.1, 0.075, mz + 0.12])
-    line.rotation.y = -0.9
     out.push(
       b(0.07, 0.5, 0.07, 'rockDark', [mx, 0.15, mz]),
       mesh(
@@ -1741,7 +1793,6 @@ export function createTheme(palette: Palette) {
         mat('cream'),
         [mx, 0.3, mz],
       ),
-      line,
       buoy,
     )
     // Lily pads on the open water, one with a small lotus, and reeds at the far bank
