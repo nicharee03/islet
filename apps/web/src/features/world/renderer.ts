@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { WAY_IN, WAY_OUT, type World } from './describeWorld'
+import { SPOTS, WAY_IN, WAY_OUT, type World } from './describeWorld'
 import { buildingStyle, createTheme, readPalette, type Part } from './theme'
 
 /** A label drawn as HTML over the canvas, kept over its point in the World, and on its Island. */
@@ -101,7 +101,9 @@ export function renderWorld(
 
   // Home stays put: it isn't dragged and doesn't bob, so it's never in the way.
   const homeIslet = theme.islet(null, 0, 0)
-  homeIslet.add(theme.home())
+  const house = theme.home()
+  house.position.set(SPOTS[0][0], 0, SPOTS[0][1])
+  homeIslet.add(house)
   homeIslet.scale.setScalar(1.3)
   homeIslet.position.set(world.home.x, world.home.y, world.home.z)
   scene.add(homeIslet)
