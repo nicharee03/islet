@@ -101,3 +101,5 @@ From past World issues. Each one is a rule a change must not break.
   differs from islet to islet (#146)
 - Nothing that belongs on the ground hangs past a ledge: after moving a building, check what
   was placed relative to it (#146: its doorstep floated)
+- No fixed piece repeats at the same place on every islet. The pond shelf is on most islets,
+  not all, at its own place on the rim; whatever belongs to it follows it (#148)
