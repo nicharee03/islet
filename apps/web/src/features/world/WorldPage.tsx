@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router'
 import { api, type Schemas } from '../../shared/api/client'
 import { formatDate } from '../../shared/due'
 import { describeWorld, type Layout, type WorldObject } from './describeWorld'
+import { HomePanel } from './HomePanel'
+import { useWaiting } from './useWaiting'
 import type { Label, WorldView } from './renderer'
 import styles from './WorldPage.module.css'
 
@@ -65,6 +67,17 @@ export function WorldPage() {
       cancelled = true
     }
   }, [loads])
+
+  // Home, opened: Suggestions and upcoming Tasks. Suggestions are counted again as they go.
+  const [homeOpen, setHomeOpen] = useState(false)
+  const [resolved, setResolved] = useState(0)
+  const homeButton = useRef<HTMLButtonElement>(null)
+  const { sources, waiting } = useWaiting(
+    data && data !== 'error'
+      ? data.trackers.filter((t) => !t.archived_at).map((t) => t.id)
+      : [],
+    resolved,
+  )
 
   const [saveFailed, setSaveFailed] = useState(false)
   // Saved as it lands; the World isn't rebuilt, since the Island is already there.
@@ -254,10 +267,21 @@ export function WorldPage() {
             type="button"
             className={`${styles.label} ${styles.island}`}
             ref={(el) => {
+              homeButton.current = el
               if (el) labels.current.set('home', el)
             }}
-            onClick={() => view.current?.focus('home')}
-            aria-label="Focus on Home, your own Island"
+            onClick={() => {
+              view.current?.focus('home')
+              setHomeOpen(true)
+            }}
+            aria-expanded={homeOpen}
+            // Drawn as a corner badge by the stylesheet, so the label stays its own width
+            data-waiting={waiting || undefined}
+            aria-label={`Open Home, your own Island${
+              waiting
+                ? `. ${waiting} ${waiting === 1 ? 'Suggestion' : 'Suggestions'} waiting`
+                : ''
+            }`}
           >
             Home
           </button>
@@ -379,6 +403,19 @@ export function WorldPage() {
             </div>
           )}
         </div>
+        {homeOpen && (
+          <HomePanel
+            sources={sources}
+            waiting={waiting}
+            onResolved={() => setResolved((n) => n + 1)}
+            // An accepted Suggestion changes the World: fetch it again
+            onAccepted={() => setLoads((n) => n + 1)}
+            onClose={() => {
+              setHomeOpen(false)
+              homeButton.current?.focus()
+            }}
+          />
+        )}
       </div>
     </section>
   )

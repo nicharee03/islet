@@ -139,3 +139,46 @@
   font-size: var(--font-size-sm);
   pointer-events: none;
 }
+
+/* Suggestions waiting: a count on the corner of Home's label, adding no width to it */
+.label[data-waiting]::after {
+  content: attr(data-waiting);
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  min-width: 20px;
+  padding: 0 var(--space-1);
+  border-radius: 999px;
+  background: var(--world-gold);
+  color: var(--color-bg);
+  font-size: var(--font-size-sm);
+  line-height: 20px;
+  text-align: center;
+}
+
+/* Home, opened: a panel over the right of the World, which stays in view beside it */
+.home {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  box-sizing: border-box;
+  width: min(420px, 100%);
+  padding: var(--space-3);
+  overflow-y: auto;
+  border-radius: var(--radius-lg);
+  background: var(--color-bg);
+  box-shadow: -4px 0 16px rgb(0 0 0 / 30%);
+}
+
+.homeTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.homeTop h3 {
+  margin: 0;
+}
