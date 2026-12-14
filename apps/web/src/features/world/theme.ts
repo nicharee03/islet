@@ -3739,6 +3739,17 @@ export function createTheme(palette: Palette) {
     ),
   ]
 
+  /** What Home earns at and beyond its top tier: a small lotus lamp afloat on its pond. */
+  const homeDetail: Part[] = [
+    part(new THREE.CylinderGeometry(0.16, 0.16, 0.02, 10), 'leaf', [0, 0, 0]),
+    part(
+      new THREE.ConeGeometry(0.11, 0.12, 7, 1, true).rotateX(Math.PI),
+      'flower',
+      [0, 0.07, 0],
+    ),
+    part(new THREE.SphereGeometry(0.05, 8, 6), 'glow', [0, 0.09, 0], true),
+  ]
+
   /** A Cluster: two rusted containers stacked and gone to moss, for the Items that don't fit. */
   const cluster: Part[] = [
     part(box(0.5, 0.36, 0.5), 'roof', [0, 0.18, 0]),
@@ -3873,7 +3884,7 @@ export function createTheme(palette: Palette) {
    * front as its way in, closed behind like a wall, sheltering a quiet sanctuary with a
    * daybed, books, candles, incense, a bud lamp and fireflies.
    */
-  function home(): THREE.Group {
+  function home(tier: number): THREE.Group {
     const g = new THREE.Group()
     const r = 2.8
     const seed = 5
@@ -3968,12 +3979,14 @@ export function createTheme(palette: Palette) {
         )
     }
     // Giant lily pads grown up out of the water on tall stalks, at the back and sides so the
-    // alcove's open front stays clear
-    for (const [x, z, scale, kind, slot] of [
-      [-1.55, -1.3, 1.25, 3, 200],
-      [1.6, -1.15, 1.1, 0, 210],
-      [2.1, 0.2, 0.85, 1, 260],
-    ] as const)
+    // alcove's open front stays clear. Home grows one more with each tier.
+    for (const [x, z, scale, kind, slot] of (
+      [
+        [2.1, 0.2, 0.85, 1, 260],
+        [1.6, -1.15, 1.1, 0, 210],
+        [-1.55, -1.3, 1.25, 3, 200],
+      ] as const
+    ).slice(0, tier))
       g.add(...grove(x, z, scale, kind, (n) => rand(seed, n), slot))
     // The lotus alcove: a bud opened at the front into a quiet sanctuary. The front petals
     // lie flat as the way in, rise round the sides, and stand closed behind the daybed.
@@ -4171,6 +4184,7 @@ export function createTheme(palette: Palette) {
     garden,
     cluster,
     detail,
+    homeDetail,
     dispose,
   }
 }

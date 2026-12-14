@@ -64,6 +64,7 @@ beforeEach(() => {
     'GET /api/trackers/': { status: 200, body: [tracker] },
     'GET /api/trackers/?archived=true': { status: 200, body: [] },
     'GET /api/world/islands/': { status: 200, body: [] },
+    'GET /api/world/home/': { status: 200, body: { milestones: 0 } },
     'GET /api/items/': {
       status: 200,
       body: [item(1, 1), ...crowded],
@@ -166,6 +167,7 @@ describe('World', () => {
       'GET /api/items/': { status: 200, body: [] },
       'GET /api/tasks/upcoming/': { status: 200, body: [] },
       'GET /api/world/islands/': { status: 200, body: [] },
+      'GET /api/world/home/': { status: 200, body: { milestones: 0 } },
       'POST /api/trackers/8/restore/': {
         status: 200,
         body: { ...resting, archived_at: null },
@@ -197,6 +199,7 @@ describe('World', () => {
       'GET /api/trackers/': { status: 200, body: [] },
       'GET /api/trackers/?archived=true': { status: 200, body: [] },
       'GET /api/world/islands/': { status: 200, body: [] },
+      'GET /api/world/home/': { status: 200, body: { milestones: 0 } },
       'GET /api/items/': { status: 200, body: [] },
       'GET /api/tasks/upcoming/': { status: 200, body: [] },
     })
@@ -260,6 +263,7 @@ describe('World', () => {
       'GET /api/trackers/': { status: 200, body: [tracker] },
       'GET /api/trackers/?archived=true': { status: 200, body: [] },
       'GET /api/world/islands/': { status: 200, body: [] },
+      'GET /api/world/home/': { status: 200, body: { milestones: 0 } },
       'GET /api/items/': { status: 200, body: [item(1, 1)] },
       'GET /api/tasks/upcoming/': { status: 200, body: [] },
       'GET /api/trackers/7/': {
@@ -301,6 +305,7 @@ describe('World', () => {
       'GET /api/trackers/': { status: 200, body: [tracker] },
       'GET /api/trackers/?archived=true': { status: 200, body: [] },
       'GET /api/world/islands/': { status: 200, body: [] },
+      'GET /api/world/home/': { status: 200, body: { milestones: 0 } },
       'GET /api/items/': { status: 200, body: [] },
       'GET /api/tasks/upcoming/': { status: 200, body: [] },
       'PUT /api/world/islands/7/': {

@@ -1,6 +1,7 @@
 import type { Schemas } from '../../shared/api/client'
 import { formatValue } from '../../shared/formatValue'
 import {
+  ISLAND_TIER_THRESHOLDS,
   islandDetails,
   islandTier,
   itemTier,
@@ -75,11 +76,19 @@ export type WorldIsland = {
 }
 
 /** The Home Island: the user's own, fixed at the World's centre, there even with no Trackers. */
-export type WorldHome = { x: number; y: number; z: number }
+export type WorldHome = {
+  x: number
+  y: number
+  z: number
+  /** How grown Home is, from every Milestone the user has earned. */
+  tier: number
+  /** Lotus lamps afloat on Home's pond: three at the top tier, one more per detail earned. */
+  details: { x: number; y: number; z: number }[]
+}
 
 export type World = { layout: Layout; home: WorldHome; islands: WorldIsland[] }
 
-export const HOME: WorldHome = { x: 0, y: 0, z: 0 }
+export const HOME = { x: 0, y: 0, z: 0 }
 
 export const ZONE_SPACING = 6.8
 /** An islet shows this many open Items as buildings; a Zone with more gets a Cluster for the rest. */
@@ -114,6 +123,8 @@ export type WorldData = {
   tasks: TaskInput[]
   /** Islands the user has moved. The rest find a free spot. */
   positions?: PositionInput[]
+  /** What Home grows from. Left out, Home is new. */
+  home?: Schemas['Home']
 }
 
 /**
@@ -121,7 +132,13 @@ export type WorldData = {
  * Archived Trackers come out as Dormant Islands; deleted ones simply aren't in the data.
  */
 export function describeWorld(
-  { trackers, items, tasks, positions = [] }: WorldData,
+  {
+    trackers,
+    items,
+    tasks,
+    positions = [],
+    home = { milestones: 0 },
+  }: WorldData,
   layout: Layout,
 ): World {
   const open = new Map<number | undefined, ItemInput[]>()
@@ -222,8 +239,38 @@ export function describeWorld(
       zones,
     }
   })
-  return { layout, home: HOME, islands }
+  const tier = islandTier(home.milestones)
+  const top = tier === ISLAND_TIER_THRESHOLDS.length - 1
+  return {
+    layout,
+    home: {
+      ...HOME,
+      tier,
+      details: Array.from(
+        {
+          length: top
+            ? Math.min(3 + islandDetails(home.milestones), MAX_HOME_LAMPS)
+            : 0,
+        },
+        (_, k) => {
+          // Round the pond by the golden angle, leaving the way in at the front clear
+          const a = 0.7 + ((k * 0.618) % 1) * (Math.PI * 2 - 1.4)
+          const reach = 1.9 + (k % 3) * 0.35
+          return {
+            x: HOME.x + Math.sin(a) * reach,
+            y: HOME.y + 0.12,
+            z: HOME.z + Math.cos(a) * reach,
+          }
+        },
+      ),
+    },
+    islands,
+  }
 }
+
+// shortcut: Home's pond holds this many lamps before it looks crowded; past it, growth
+// stops showing. Give Home a new kind of detail when users get there.
+const MAX_HOME_LAMPS = 15
 
 /** An islet's reach from its centre, with a strip of sea, so Islands never touch. */
 const ISLET_REACH = 3

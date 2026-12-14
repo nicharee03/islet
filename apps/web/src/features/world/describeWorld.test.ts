@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { ISLAND_TIER_THRESHOLDS, islandTier } from './tiers'
+import {
+  ISLAND_TIER_THRESHOLDS,
+  islandTier,
+  MILESTONES_PER_DETAIL,
+} from './tiers'
 import {
   CLUSTER_THRESHOLD,
   PLATFORM,
@@ -159,9 +163,34 @@ describe('describeWorld', () => {
     )
   })
 
+  it("grows Home from all the user's Milestones: a tier, then lotus lamps on its pond", () => {
+    const home = (milestones: number) =>
+      describeWorld(
+        { trackers: [], items: [], tasks: [], home: { milestones } },
+        'across',
+      ).home
+
+    expect(world([]).home).toMatchObject({ tier: 0, details: [] })
+    expect(ISLAND_TIER_THRESHOLDS.map((t) => home(t).tier)).toEqual([
+      0, 1, 2, 3, 4,
+    ])
+    expect(home(149).details).toEqual([])
+    // Three lamps at the top tier, one more per detail earned, up to what the pond holds
+    expect(home(150).details).toHaveLength(3)
+    expect(home(150 + 2 * MILESTONES_PER_DETAIL).details).toHaveLength(5)
+    expect(home(100_000).details).toHaveLength(15)
+    // Each floats on the pond, clear of the alcove in the middle and of the way in
+    for (const lamp of home(100_000).details) {
+      const reach = Math.hypot(lamp.x, lamp.z)
+      expect(reach).toBeGreaterThan(1.8)
+      expect(reach).toBeLessThan(2.7)
+      expect(lamp.z > 1.2 && Math.abs(lamp.x) < 1).toBe(false)
+    }
+  })
+
   it('has Home at the centre, even with no Trackers', () => {
-    expect(world([]).home).toEqual(HOME)
-    expect(world([tracker(1, stages(3))], [], 'down').home).toEqual(HOME)
+    expect(world([]).home).toMatchObject(HOME)
+    expect(world([tracker(1, stages(3))], [], 'down').home).toMatchObject(HOME)
   })
 
   it.each(['across', 'down'] as const)(

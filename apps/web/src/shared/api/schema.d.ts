@@ -660,6 +660,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/world/home/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description What the Home Island grows from: all of the user's Progression. */
+        get: operations["world_home_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/world/islands/": {
         parameters: {
             query?: never;
@@ -739,6 +756,10 @@ export interface components {
         Health: {
             status: components["schemas"]["StatusEnum"];
             database: string;
+        };
+        Home: {
+            /** @description Every Milestone the user has earned, deleted Trackers' included. */
+            milestones: number;
         };
         ImportResult: {
             suggested: number;
@@ -2324,6 +2345,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Stage"][];
+                };
+            };
+        };
+    };
+    world_home_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Home"];
                 };
             };
         };
