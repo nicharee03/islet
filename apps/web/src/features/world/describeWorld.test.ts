@@ -6,6 +6,8 @@ import {
   describeWorld,
   HOME,
   ISLAND_SPACING,
+  landThings,
+  raisedSpot,
   shelf,
   SPOTS,
   ZONE_SPACING,
@@ -264,6 +266,17 @@ describe('describeWorld', () => {
     expect(new Set(shelves.map((s) => s.a)).size).toBeGreaterThan(2)
     // Never on the right, where the way out is
     expect(shelves.every((s) => s.x < 0)).toBe(true)
+  })
+
+  it('keeps the last islet flat, as a harbour: its building is never on an upper level', () => {
+    const ids = Array.from({ length: 40 }, (_, id) => id + 1)
+    // Elsewhere, about half the islets with a building raise it
+    expect(
+      ids.some((id) => raisedSpot(id, landThings('middle', 1)) === 0),
+    ).toBe(true)
+    expect(ids.every((id) => raisedSpot(id, landThings('last', 1)) < 0)).toBe(
+      true,
+    )
   })
 
   it('shows every Item in a Zone at the threshold, and gathers the rest into a Cluster above it', () => {
