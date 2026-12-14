@@ -96,3 +96,8 @@ From past World issues. Each one is a rule a change must not break.
 - Islets are composed like the reference pictures: the building stands back and to one side,
   the front is open ground, and water crosses it in a wide bend to a long fall off the rim.
   A building in the middle leaves no room for the eye to travel (#144)
+- Every waterfall ends in a pond; none ends in thin air (#146)
+- Lotuses afloat on ponds are small; flowers on the ground are the big ones. Flower shape
+  differs from islet to islet (#146)
+- Nothing that belongs on the ground hangs past a ledge: after moving a building, check what
+  was placed relative to it (#146: its doorstep floated)

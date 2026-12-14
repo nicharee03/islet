@@ -227,7 +227,7 @@ export function createTheme(palette: Palette) {
       // The role's marker stands on the upper level, behind and left of the building
       moved(props(role), pre(high ? [-0.55, -1.15] : [-1.0, -1.0])),
     ]
-    const loose = growth(tier, treeAt)
+    const loose = growth(tier, treeAt, seed)
     decor.push(...bunches[1], ...bunches[2], ...loose)
     // Smaller land, larger things on it, so each islet reads as a few big, different pieces
     base.scale.x *= LAND
@@ -257,7 +257,7 @@ export function createTheme(palette: Palette) {
     loose.forEach((o) => raise([o]))
     g.add(...decor)
     g.add(
-      ...terrain(tier, high),
+      ...terrain(tier, high, seed),
       ...upper(seed, things, rnd, groveSide),
       ...ground(rnd, high),
       ...(role === 'last' ? rowboat() : []),
@@ -268,9 +268,14 @@ export function createTheme(palette: Palette) {
   /**
    * Depth on an islet, in its final size: a low shelf with a pond off the front left, on the
    * water side. Where a stream crosses the islet it runs off the rim into the pond, and the
-   * pond spills over in a long fall. At the top Island tier every islet has both falls.
+   * pond spills over in a long fall to a small pond floating below. At the top Island tier
+   * every islet has both falls.
    */
-  function terrain(tier: number, stream: boolean): THREE.Object3D[] {
+  function terrain(
+    tier: number,
+    stream: boolean,
+    seed: number,
+  ): THREE.Object3D[] {
     const [sx, sz] = [-1.3, 2.15]
     const out = [
       mesh(new THREE.CylinderGeometry(0.7, 0.66, 0.22, 9), mat('grass'), [
@@ -303,6 +308,24 @@ export function createTheme(palette: Palette) {
         sz + 0.4,
       ]),
     ].filter(() => tier >= 4 || stream)
+    // No fall ends in thin air: a small pond floats where the long one lands
+    if (falls.length) {
+      const [ex, ey, ez] = [sx - 0.35, -0.5 - LONG_FALL, sz + 0.55]
+      out.push(
+        mesh(new THREE.CylinderGeometry(0.6, 0.52, 0.12, 14), mat('water'), [
+          ex,
+          ey + 0.05,
+          ez,
+        ]),
+        mesh(new THREE.CylinderGeometry(0.64, 0.34, 0.32, 11), mat('rock'), [
+          ex,
+          ey - 0.15,
+          ez,
+        ]),
+        ...pad(ex + 0.2, ey + 0.13, ez + 0.18, 0.16),
+        ...lotus(ex - 0.2, ey + 0.12, ez - 0.12, 0.2, 'flower', 1, seed),
+      )
+    }
     for (const fall of falls) {
       fall.rotation.y = -0.6
       fall.castShadow = false
@@ -621,7 +644,8 @@ export function createTheme(palette: Palette) {
 
   /**
    * A lotus: three rings of soft, rounded petals round a golden heart, glowing like a lamp. `open` runs
-   * from 0, a closed bud, to 1, fully open.
+   * from 0, a closed bud, to 1, fully open. `seed` is its islet's, so the same spot on two
+   * islets grows two different flowers.
    */
   function lotus(
     x: number,
@@ -630,6 +654,7 @@ export function createTheme(palette: Palette) {
     size: number,
     colour: 'flower' | 'cream' = 'flower',
     open = 1,
+    seed = 0,
   ): THREE.Object3D[] {
     const out: THREE.Object3D[] = []
     // Petals fade from a pale base to a blushing tip; inner rings blush deeper
@@ -640,16 +665,19 @@ export function createTheme(palette: Palette) {
         : palette.flower.clone().lerp(WHITE, 0.35)
     const shade = new THREE.Color()
     // No two alike: each flower takes its own size and one of three shapes from where it
-    // stands: the plain lotus, a star of many slender petals, or a full cup of broad ones
+    // stands and whose islet it is: the plain lotus, a star of many slender petals, or a
+    // full cup of broad ones
     const pick = (n: number) => {
-      const v = Math.sin(x * 12.9898 + z * 78.233 + y * 3.7 + n) * 43758.5453
+      const v =
+        Math.sin(x * 12.9898 + z * 78.233 + y * 3.7 + seed * 5.17 + n) *
+        43758.5453
       return v - Math.floor(v)
     }
     size *= 0.85 + 0.4 * pick(1)
     const [more, wide, spread] = [
       [0, 1, 1],
-      [2, 0.72, 1.12],
-      [-1, 1.25, 0.78],
+      [3, 0.62, 1.2],
+      [-2, 1.4, 0.7],
     ][Math.floor(pick(2) * 3)]
     let ring = 0
     for (const [n, tilt, long] of [
@@ -829,7 +857,8 @@ export function createTheme(palette: Palette) {
       open = 1,
     ) => {
       stem(dx, tall, dz)
-      out.push(...lotus(dx, tall, dz, size, colour, open))
+      // Flowers on the ground are the big ones; those afloat on ponds stay small
+      out.push(...lotus(dx, tall, dz, size * 1.3, colour, open, rnd(slot + 7)))
     }
     const bud = (
       dx: number,
@@ -923,7 +952,15 @@ export function createTheme(palette: Palette) {
       ...(rnd(95) < 0.5
         ? [
             bent(x - 0.5, tall + 0.35, z + 0.35, 0.02, 'leaf'),
-            ...lotus(x - 0.5, tall + 0.35, z + 0.35, 0.5, 'flower', 0.8),
+            ...lotus(
+              x - 0.5,
+              tall + 0.35,
+              z + 0.35,
+              0.65,
+              'flower',
+              0.8,
+              rnd(98),
+            ),
           ]
         : []),
     ]
@@ -1665,7 +1702,7 @@ export function createTheme(palette: Palette) {
       for (const { geometry } of design) geometry.scale(2.8, 2.8, 2.8)
     }
 
-  /** A leafy clump at a building's foot and a doorstep in front of it. */
+  /** A leafy clump at a building's foot. */
   function overgrow(design: Part[]): Part[] {
     const bounds = new THREE.Box3()
     for (const { geometry } of design) {
@@ -1679,12 +1716,6 @@ export function createTheme(palette: Palette) {
         -w * 0.5,
         w * 0.14,
         w * 0.25,
-      ]),
-      // A doorstep
-      part(new THREE.CylinderGeometry(w * 0.15, w * 0.17, 0.03, 10), 'path', [
-        0,
-        0.015,
-        bounds.max.z + w * 0.16,
       ]),
     ]
   }
@@ -1708,7 +1739,11 @@ export function createTheme(palette: Palette) {
   ]
 
   /** What an islet gains as its Island tier rises. Tier 0 is the plain, lived-in islet. */
-  function growth(tier: number, tree: readonly number[]): THREE.Object3D[] {
+  function growth(
+    tier: number,
+    tree: readonly number[],
+    seed: number,
+  ): THREE.Object3D[] {
     const out: THREE.Object3D[] = []
     if (tier >= 1)
       // A big fern unfurling at the foot of the tall plant
@@ -1724,12 +1759,14 @@ export function createTheme(palette: Palette) {
       }
     if (tier >= 2)
       // Lotuses afloat on the pond on the shelf at the front left
-      for (const [fx, fz, size] of [
-        [-1.55, 2.03, 0.4],
-        [-1.27, 2.3, 0.3],
-      ]) {
+      for (const [k, [fx, fz, size]] of [
+        [-1.55, 2.03, 0.24],
+        [-1.27, 2.3, 0.18],
+      ].entries()) {
         const [x, z] = pre([fx, fz])
-        out.push(...lotus(x, -0.32, z, size, size < 0.4 ? 'cream' : 'flower'))
+        out.push(
+          ...lotus(x, -0.32, z, size, k ? 'cream' : 'flower', 1, seed + k),
+        )
       }
     if (tier >= 3)
       // A pair of lamps either side of the way up to the door
@@ -2026,8 +2063,8 @@ const LAND = 0.82
 const DECOR = 1.5
 /** Where a stream leaves the islet: on the rim at the front left, above the pond on the shelf. */
 const MOUTH = [-1.18, 1.85]
-/** How far the water falls from the pond on the shelf, down past the islet's rock. */
-const LONG_FALL = 2.6
+/** How far the water falls from the pond on the shelf to the pond floating below it. */
+const LONG_FALL = 2.2
 
 /** A place on the finished islet, as the place to build at before the land shrinks. */
 const pre = ([x, z]: number[]) => [x / LAND, z / LAND] as const
