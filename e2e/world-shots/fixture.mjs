@@ -1,0 +1,114 @@
+/**
+ * The sample World the screenshots are taken of: the API replies, keyed by "METHOD /path?query".
+ * Fixed data, so every run draws the same World and before/after shots compare like for like.
+ *
+ * Home, plus Islands at Island tiers 0, 2 and 4 in both building styles (odd ids are nature,
+ * even are tech), one Dormant Island, a crowded Zone with a Cluster, closed Items with both
+ * kinds of Outcome, and a long Stage name.
+ */
+
+const JOB_STAGES = [
+  'Wishlist',
+  'Applied',
+  'Screening',
+  'Interview',
+  'Final round',
+  'Offer',
+]
+
+let nextStage = 1
+let nextItem = 1
+
+function tracker(id, name, milestones, stageNames, { archived = false } = {}) {
+  const stages = stageNames.map((stageName, position) => ({
+    id: nextStage++,
+    name: stageName,
+    position,
+  }))
+  return {
+    id,
+    name,
+    template: 'job-applications',
+    created_at: '2026-12-01T00:00:00Z',
+    archived_at: archived ? '2026-12-10T00:00:00Z' : null,
+    milestones,
+    stages,
+    fields: [
+      { id: 1, name: 'Company', type: 'text', choices: [], position: 0 },
+    ],
+    outcomes: [
+      { id: 1, label: 'Offer accepted', kind: 'positive', position: 0 },
+      { id: 2, label: 'Rejected', kind: 'negative', position: 1 },
+    ],
+  }
+}
+
+function item(t, stageIndex, { outcome = null } = {}) {
+  const id = nextItem++
+  return {
+    id,
+    tracker: t.id,
+    stage: t.stages[stageIndex].id,
+    title: `${t.name.split(' ')[0]} item ${id}`,
+    values: { 1: `Company ${id}` },
+    outcome,
+    closed_at: outcome ? '2026-12-11T00:00:00Z' : null,
+    created_at: '2026-12-01T00:00:00Z',
+    updated_at: '2026-12-01T00:00:00Z',
+  }
+}
+
+const sprout = tracker(1, 'Sprout', 0, JOB_STAGES)
+const grove = tracker(2, 'Grove', 30, [
+  'Wishlist',
+  'Applied',
+  'Technical interview with the whole team',
+  'Offer',
+])
+const canopy = tracker(3, 'Canopy', 180, JOB_STAGES)
+const resting = tracker(4, 'Resting', 12, ['Wishlist', 'Applied', 'Offer'], {
+  archived: true,
+})
+
+const items = [
+  // One open Item on each Stage: every Item tier shows.
+  ...sprout.stages.map((_, k) => item(sprout, k)),
+  // A crowded Zone, so it has a Cluster.
+  ...Array.from({ length: 6 }, () => item(grove, 1)),
+  item(grove, 2),
+  item(grove, 3),
+  // Closed Items become Outcome features: a landmark and a garden.
+  item(grove, 3, { outcome: 1 }),
+  item(grove, 0, { outcome: 2 }),
+  ...canopy.stages.map((_, k) => item(canopy, k)),
+  item(canopy, 5, { outcome: 1 }),
+  item(canopy, 2, { outcome: 2 }),
+  item(resting, 1),
+]
+
+const ok = (body) => ({ status: 200, body })
+
+export const replies = {
+  'GET /api/accounts/me/': ok({ email: 'shots@example.com', time_zone: 'UTC' }),
+  'GET /api/trackers/': ok([sprout, grove, canopy]),
+  'GET /api/trackers/?archived=true': ok([resting]),
+  'GET /api/items/': ok(items),
+  'GET /api/tasks/upcoming/': ok([
+    {
+      id: 1,
+      item: items[0].id,
+      item_title: items[0].title,
+      tracker: sprout.id,
+      tracker_name: sprout.name,
+      title: 'Send CV',
+      due_date: '2026-12-20',
+      day: '2026-12-20',
+      urgency: 'later',
+    },
+  ]),
+  'GET /api/world/islands/': ok([]),
+  'GET /api/health/': ok({ status: 'ok', database: 'ok' }),
+}
+
+/** The Islands to take close-ups of, by the name on their label. */
+export const closeUps = ['Sprout', 'Grove', 'Canopy']

@@ -1,0 +1,93 @@
+---
+name: verify-design-change
+description: Verify any change to how the World looks (islets, Islands, Home, buildings, plants, paths, water, the --world-* palette, World labels) before calling it done or opening a PR.
+---
+
+# Verifying a design change to the World
+
+A successful edit or green unit tests don't prove the World looks right. Check it the way mai
+checks it: by looking at it, before and after, against the issue.
+
+This covers everything drawn in `apps/web/src/features/world/` and the `--world-*` tokens in
+`apps/web/src/shared/styles/tokens.css`. It doesn't cover the tracker screens yet.
+
+## 1. Static checks (must pass)
+
+In `apps/web`: `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test`.
+
+## 2. Palette check (must pass)
+
+```sh
+git diff main -- apps/web/src/features/world ':!*.test.*' | grep -E '^\+' | grep -nE "#[0-9a-fA-F]{3,8}\b|0x[0-9a-fA-F]{6}\b"
+```
+
+No output. Every colour comes from a `--world-*` token, read through `TOKENS` in `theme.ts`.
+Add a new token only when the issue asks for one, and then add it in `tokens.css` and `TOKENS`.
+
+## 3. Screenshots, before and after
+
+From `e2e/` (run `npm ci` there and in `apps/web` once):
+
+```sh
+npm run shots -- --ref main   # before: world-shots/out/main/
+npm run shots                 # after, the working tree: world-shots/out/now/
+```
+
+In a cloud session, prefix both with `PW_CHROMIUM=/opt/pw-browsers/chromium`.
+
+The script (`e2e/world-shots/shoot.mjs`) starts Vite only, with no Docker or database, answers
+every `/api` call from `e2e/world-shots/fixture.mjs`, and turns on reduced motion so the shots
+are stills. The sample World has Home, Islands at Island tiers 0, 2 and 4 in both building
+styles, a Dormant Island, a crowded Zone with a Cluster, closed Items of both Outcome kinds,
+and a long Stage name. If the change needs something the fixture lacks (a new tier, many
+closed Items), add it to the fixture first, in its own commit.
+
+Each run writes `landscape.png`, `portrait.png`, `home.png`, `home-detail.png`,
+`island-sprout.png`, `island-grove.png`, `island-canopy.png` and `report.json`.
+
+## 4. Look at every pair
+
+Open each before and after image with the Read tool and write one line for each of these:
+
+- Each acceptance criterion in the issue: met or not, and which shot shows it
+- Each rule under "Lessons" below: still holds, or what broke
+- Anything that changed that the issue didn't ask for
+
+## 5. Numbers (must pass)
+
+Compare `world-shots/out/now/report.json` with `world-shots/out/main/report.json`:
+
+- `console`: no entry that isn't also in `main`
+- `problems`: empty
+- `overlappingLabels` in each view: no pair that isn't also in `main`
+- `drawCalls`: at most 10% above `main`; `triangles`: at most 20% above `main`
+- `frameMsP95`: note it, but don't gate on it. Headless Chromium draws on the CPU, so it is
+  slow and noisy. Real frame rates are measured by hand (`docs/world-performance.md`).
+
+## 6. If anything fails
+
+Fix it and rerun from step 1. Don't hand back partly checked work. After 3 full rounds that
+still fail, stop and report what fails, with the shots.
+
+## 7. Hand back
+
+In the PR's **Evidence** section, list the checks above with their results, the before and
+after numbers, and what each shot showed. Under **Limitations**, say what wasn't checked:
+a real phone, Firefox, real data.
+
+When mai turns down a look, add the reason to "Lessons" in the same PR, so later changes
+get it right without being told.
+
+## Lessons
+
+From past World issues. Each one is a rule a change must not break.
+
+- Plants never share the grass colours (#118)
+- Water stays clear: nothing floats in the open water beside an islet (#102, #128)
+- Islets are placed on purpose, with room between them (#130)
+- Each islet has one big building; other Items go to the Cluster (#122)
+- The plant cluster stands clear of the upper level (#126)
+- Levels read as land with grassy slopes, not cake layers (#124)
+- Raised ground matches its islet's colours (#114)
+- Each islet has one path, in at the left rim and out at the right, and the lily pad
+  stepping stones meet it (#135)
