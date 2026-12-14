@@ -14,6 +14,7 @@ import {
   raisedSpot,
   shelf,
   SPOTS,
+  trailStones,
   ZONE_SPACING,
 } from './describeWorld'
 
@@ -186,6 +187,59 @@ describe('describeWorld', () => {
       expect(reach).toBeLessThan(2.7)
       expect(lamp.z > 1.2 && Math.abs(lamp.x) < 1).toBe(false)
     }
+  })
+
+  it('lays a trail of stones from Home to every Island, Dormant ones marked, following moved Islands', () => {
+    const w = describeWorld(
+      {
+        trackers: [
+          tracker(1, stages(3)),
+          tracker(2, stages(3), true),
+          tracker(3, stages(2)),
+        ],
+        items: [],
+        tasks: [],
+        positions: [{ tracker: 3, x: 40, z: -25 }],
+      },
+      'across',
+    )
+
+    expect(w.trails.map((t) => [t.trackerId, t.dormant])).toEqual([
+      [1, false],
+      [2, true],
+      [3, false],
+    ])
+    for (const trail of w.trails) {
+      const island = w.islands.find((i) => i.trackerId === trail.trackerId)!
+      const nearest = Math.min(...island.zones.map((z) => Math.hypot(z.x, z.z)))
+      const reach = trail.stones.map((s) => Math.hypot(s.x, s.z))
+      expect(trail.stones.length).toBeGreaterThan(0)
+      // Each stone lies between Home's rim and the Island's nearest islet, further out in turn
+      expect(reach).toEqual([...reach].sort((a, b) => a - b))
+      expect(reach[0]).toBeGreaterThan(4)
+      expect(reach.at(-1)).toBeLessThan(nearest - 2)
+    }
+    // The moved Island's trail heads to where it was put
+    const last = w.trails[2].stones.at(-1)!
+    expect(last.x).toBeGreaterThan(20)
+    expect(last.z).toBeLessThan(-10)
+    expect(
+      describeWorld({ trackers: [], items: [], tasks: [] }, 'down').trails,
+    ).toEqual([])
+  })
+
+  it('moves a trail with its Island as it is dragged, with no stones once it is beside Home', () => {
+    const home = { x: 0, y: 0, z: 0 }
+    const zones = [
+      { x: 20, y: 1, z: 0 },
+      { x: 26, y: 0, z: 0 },
+    ]
+
+    const dragged = trailStones(home, zones, { x: 0, z: 30 })
+    expect(dragged.at(-1)!.z).toBeGreaterThan(15)
+    expect(trailStones(home, zones, { x: -14, z: 0 })).toEqual([])
+    // A far-off Island's stones spread out instead of piling up
+    expect(trailStones(home, zones, { x: 900, z: 0 })).toHaveLength(24)
   })
 
   it('has Home at the centre, even with no Trackers', () => {

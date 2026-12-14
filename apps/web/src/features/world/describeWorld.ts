@@ -86,7 +86,22 @@ export type WorldHome = {
   details: { x: number; y: number; z: number }[]
 }
 
-export type World = { layout: Layout; home: WorldHome; islands: WorldIsland[] }
+/** The stepping stones from Home to one Island. */
+export type Trail = {
+  trackerId: number
+  /** Its Island is Dormant: the trail stays, drawn faded. */
+  dormant: boolean
+  stones: Spot[]
+}
+type Spot = { x: number; y: number; z: number }
+
+export type World = {
+  layout: Layout
+  home: WorldHome
+  islands: WorldIsland[]
+  /** One per Island, Dormant ones included. */
+  trails: Trail[]
+}
 
 export const HOME = { x: 0, y: 0, z: 0 }
 
@@ -265,7 +280,58 @@ export function describeWorld(
       ),
     },
     islands,
+    trails: islands.map((island) => ({
+      trackerId: island.trackerId,
+      dormant: island.dormant,
+      stones: trailStones(HOME, island.zones),
+    })),
   }
+}
+
+/** Home's rim, and an islet's, from its centre: a trail starts and ends clear of both. */
+const HOME_RIM = 4.2
+const ISLET_RIM = 2.7
+const STONE_GAP = 1.7
+// shortcut: a far-off Island's stones spread out past this many instead of adding more;
+// fine while Islands sit within a screen or two of Home.
+const MAX_STONES = 24
+
+/**
+ * Where a trail's stones lie: from Home's rim to the rim of the Island's nearest islet, in a
+ * soft bend. `moved` is how far the Island has been dragged since it was described, so the
+ * trail can follow it. An Island right beside Home gets no stones.
+ */
+export function trailStones(
+  home: Spot,
+  zones: Spot[],
+  moved: { x: number; z: number } = { x: 0, z: 0 },
+): Spot[] {
+  const ends = zones.map((zone) => ({
+    x: zone.x + moved.x,
+    y: zone.y,
+    z: zone.z + moved.z,
+  }))
+  const far = (p: Spot) => Math.hypot(p.x - home.x, p.z - home.z)
+  const end = ends.reduce<Spot | null>(
+    (best, p) => (!best || far(p) < far(best) ? p : best),
+    null,
+  )
+  if (!end) return []
+  const length = far(end)
+  const span = length - HOME_RIM - ISLET_RIM
+  if (span < STONE_GAP) return []
+  const [ux, uz] = [(end.x - home.x) / length, (end.z - home.z) / length]
+  const n = Math.min(Math.round(span / STONE_GAP), MAX_STONES)
+  return Array.from({ length: n }, (_, k) => {
+    const t = (k + 0.5) / n
+    const along = HOME_RIM + span * t
+    const bend = 0.5 * Math.sin(Math.PI * t)
+    return {
+      x: home.x + ux * along - uz * bend,
+      y: home.y + (end.y - home.y) * (along / length) - 0.25,
+      z: home.z + uz * along + ux * bend,
+    }
+  })
 }
 
 // shortcut: Home's pond holds this many lamps before it looks crowded; past it, growth
