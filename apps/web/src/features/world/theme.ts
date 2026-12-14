@@ -93,6 +93,12 @@ export function createTheme(palette: Palette) {
     gradientMap: ramp,
   })
   mats.set('petals', petals)
+  // Sepals: the green leaves at a lotus's foot, shaded like its petals but not glowing
+  const sepals = new THREE.MeshToonMaterial({
+    vertexColors: true,
+    gradientMap: ramp,
+  })
+  mats.set('sepals', sepals)
   // Grass with the sun on it: the grass colour warmed a little, so it stays part of the land
   const glade = new THREE.MeshToonMaterial({
     color: palette.grass.clone().lerp(palette.path, 0.3),
@@ -2946,10 +2952,10 @@ export function createTheme(palette: Palette) {
   }
 
   /**
-   * Home: the whole islet is one giant pond, held by a grassy lip. Small pads and lotuses drift
-   * on it, a line of pads leads in from the front left, and in the middle stands the lotus
-   * house: a tower with a round door and lit windows, ringed by huge petals, under a seed-pod
-   * roof, on a giant pad.
+   * Home: the whole islet is one giant pond, held by a grassy lip, with small pads and lotuses
+   * drifting on it. In the middle stands the lotus alcove: a great bloom open and flat at the
+   * front as its way in, closed behind like a wall, sheltering a quiet sanctuary with a
+   * daybed, books, candles, incense, a bud lamp and fireflies.
    */
   function home(): THREE.Group {
     const g = new THREE.Group()
@@ -2968,23 +2974,20 @@ export function createTheme(palette: Palette) {
     water.scale.copy(base.scale)
     water.rotation.copy(base.rotation)
     g.add(water)
-    // Small pads drifting, a few with small lotuses
+    // Small pads drifting round the back and sides, a few with small lotuses
     const drift: [number, number, number, 'leaf' | 'lime' | 'moss'][] = [
       [1.5, -0.6, 0.24, 'leaf'],
       [1.1, -1.35, 0.2, 'lime'],
       [0.2, -1.7, 0.22, 'moss'],
       [-0.9, -1.4, 0.18, 'leaf'],
       [-1.6, -0.5, 0.22, 'lime'],
-      [1.6, 0.5, 0.18, 'moss'],
-      [1.0, 1.45, 0.24, 'leaf'],
-      [-0.2, 1.75, 0.16, 'lime'],
     ]
     drift.forEach(([x, z, rr, key], i) => {
       g.add(...pad(x, 0.07, z, rr, key))
       if (i % 3 === 0)
         g.add(...lotus(x, 0.09, z, 0.24, i % 2 ? 'cream' : 'flower', 1, i))
     })
-    // The old world here too (#158): a ruin at the back rim and salvage at the left, half sunk
+    // The old world here too (issue 158): a ruin at the back rim and salvage at the left, half sunk
     // in the pond, sized and placed as on every islet
     const rnd = (slot: number) => rand(seed, slot)
     for (const o of [
@@ -2999,83 +3002,209 @@ export function createTheme(palette: Palette) {
       o.scale.multiplyScalar(DECOR)
       g.add(o)
     }
-    // The way in: pads from the front left up to the door
-    for (const [x, z, rr] of [
-      [-1.8, 1.25, 0.24],
-      [-1.35, 1.2, 0.22],
-      [-0.9, 1.08, 0.2],
-    ])
-      g.add(...pad(x, 0.07, z, rr, 'moss'))
-    // The lotus house on its giant pad
-    const tower = (
-      rt: number,
-      rb: number,
+    // The lotus alcove: a bud opened at the front into a quiet sanctuary. The front petals
+    // lie flat as the way in, rise round the sides, and stand closed behind the daybed.
+    const house = new THREE.Group()
+    house.scale.setScalar(1.03)
+    g.add(house)
+    const foot = palette.cream.clone().lerp(WHITE, 0.7)
+    const deep = palette.flower.clone().offsetHSL(-0.02, 0.15, -0.12)
+    const soft = palette.flower.clone().lerp(WHITE, 0.35)
+    // A petal: a broad oval with a soft point, cupped toward the middle, shading up from its foot
+    const petal = (
+      w: number,
+      h: number,
+      from: THREE.Color,
+      to: THREE.Color,
+      material: THREE.Material,
+    ) => {
+      const geo = new THREE.SphereGeometry(1, 14, 12)
+      const at = geo.attributes.position
+      const colours = new Float32Array(at.count * 3)
+      const shade = new THREE.Color()
+      for (let i = 0; i < at.count; i++) {
+        const u = (at.getY(i) + 1) / 2
+        const x = at.getX(i) * w * 1.3 * Math.sin(Math.PI * u ** 0.62) ** 0.55
+        const z = at.getZ(i) * 0.08 - (x * x) / (w * 2.6) + 0.08 * h * u * u
+        at.setXYZ(i, x, h * u * 1.84, z)
+        shade.copy(from).lerp(to, Math.min(1, u ** 1.6 * 1.15))
+        shade.toArray(colours, i * 3)
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(colours, 3))
+      geo.computeVertexNormals()
+      const m = new THREE.Mesh(geo, material)
+      m.castShadow = true
+      return m
+    }
+    // 1 at the front, 0 at the back
+    const frontness = (a: number) => ((1 + Math.cos(a)) / 2) ** 1.6
+    const layer = (
+      n: number,
+      r: number,
+      y: number,
+      w: number,
+      h: number,
+      [flat, upright]: [number, number],
+      turn: number,
+      kind: 'sepal' | 'mixed' | 'soft' | 'deep',
+      backOnly = false,
+    ) => {
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + turn
+        const f = frontness(a)
+        if (backOnly && f > 0.3) continue
+        const p =
+          kind === 'sepal'
+            ? petal(w, h, palette.moss, palette.lime, sepals)
+            : petal(
+                w * (0.9 + 0.2 * (1 - f)),
+                h * (0.85 + 0.3 * (1 - f)),
+                foot,
+                kind === 'soft' || (kind === 'mixed' && i % 2) ? soft : deep,
+                petals,
+              )
+        p.position.set(Math.sin(a) * r, y, Math.cos(a) * r)
+        p.rotation.set(upright + (flat - upright) * f, a, 0, 'YXZ')
+        house.add(p)
+      }
+    }
+    // A flat leaf under it, so the floor inside stays clear
+    house.add(
+      mesh(
+        new THREE.CylinderGeometry(1.35, 1.3, 0.05, 28),
+        mat('leaf'),
+        [0, 0.06, 0],
+      ),
+    )
+    layer(6, 1.0, 0.05, 0.4, 0.5, [1.62, 1.45], 0.3, 'sepal')
+    layer(14, 1.02, 0.08, 0.4, 0.6, [1.5, 0.4], 0, 'mixed')
+    layer(12, 0.96, 0.1, 0.38, 0.7, [1.3, 0.1], 0.26, 'soft')
+    layer(10, 0.88, 0.12, 0.36, 0.82, [1.2, -0.2], 0.1, 'deep', true)
+    const cyl = (
+      r: number,
       h: number,
       key: keyof Palette,
-      y: number,
-    ) => mesh(new THREE.CylinderGeometry(rt, rb, h, 16), mat(key), [0, y, 0])
-    const front = (
-      geo: THREE.BufferGeometry,
-      key: keyof Palette,
-      a: number,
-      y: number,
-      reach: number,
+      at: [number, number, number],
       glow = false,
-    ) => {
-      const o = mesh(geo, mat(key, glow), [
-        Math.sin(a) * reach,
-        y,
-        Math.cos(a) * reach,
-      ])
-      o.rotation.y = a
-      return o
+    ) => mesh(new THREE.CylinderGeometry(r, r, h, 20), mat(key, glow), at)
+    const box = (
+      w: number,
+      h: number,
+      d: number,
+      key: keyof Palette,
+      at: [number, number, number],
+    ) => mesh(new THREE.BoxGeometry(w, h, d), mat(key), at)
+    const ball = (
+      r: number,
+      key: keyof Palette,
+      at: [number, number, number],
+      glow = false,
+    ) => mesh(new THREE.SphereGeometry(r, 10, 8), mat(key, glow), at)
+    // The floor, a rug, and a ring of golden stamens round it, like the flower's own heart
+    house.add(
+      cyl(0.95, 0.08, 'cream', [0, 0.12, 0]),
+      cyl(0.7, 0.02, 'roof', [0, 0.15, 0]),
+      cyl(0.52, 0.025, 'gold', [0, 0.155, 0]),
+    )
+    for (let i = 0; i < 28; i++) {
+      const a = (i / 28) * Math.PI * 2
+      house.add(
+        cyl(0.012, 0.12, 'gold', [
+          Math.sin(a) * 0.84,
+          0.22,
+          Math.cos(a) * 0.84,
+        ]),
+      )
     }
-    const disc = (rr: number) =>
-      new THREE.CylinderGeometry(rr, rr, 0.04, 14).rotateX(Math.PI / 2)
-    g.add(
-      ...pad(0, 0.07, 0, 1.15, 'leaf'),
-      // Rubble at the house's foot, with moss on it
+    // The daybed against the closed back, a blanket and cushions on it
+    house.add(
+      box(0.95, 0.16, 0.42, 'wood', [0, 0.22, -0.35]),
+      box(0.92, 0.1, 0.4, 'cream', [0, 0.34, -0.35]),
+      box(0.5, 0.04, 0.42, 'flower', [0.2, 0.4, -0.34]),
+    )
+    for (const [x, z, key, s] of [
+      [-0.36, -0.42, 'gold', 0.9],
+      [-0.15, -0.47, 'teal', 0.8],
+    ] as const) {
+      const c = ball(0.17 * s, key, [x, 0.42, z])
+      c.scale.y = 0.45
+      house.add(c)
+    }
+    // Books, candles, incense with its smoke, and a lamp like a bud on its stem
+    ;(['roof', 'teal', 'gold', 'panel', 'flower'] as const).forEach(
+      (key, i) => {
+        const b = box(0.05, 0.18 + 0.03 * (i % 2), 0.13, key, [
+          0.55 + Math.cos(0.5) * i * 0.055,
+          0.25,
+          0.25 - Math.sin(0.5) * i * 0.055,
+        ])
+        b.rotation.y = 0.5
+        house.add(b)
+      },
+    )
+    for (const [x, z, h] of [
+      [0.45, -0.05, 0.1],
+      [0.55, -0.12, 0.16],
+    ]) {
+      house.add(cyl(0.035, h, 'cream', [x, 0.16 + h / 2, z]))
+      const flame = ball(0.022, 'glow', [x, 0.19 + h, z], true)
+      flame.scale.y = 1.6
+      house.add(flame)
+    }
+    house.add(
+      cyl(0.055, 0.05, 'gold', [-0.25, 0.18, 0.35]),
+      cyl(0.004, 0.22, 'wood', [-0.25, 0.3, 0.35]),
+    )
+    for (let i = 0; i < 5; i++)
+      house.add(
+        ball(0.025 + 0.01 * i, 'cloud', [
+          -0.25 + 0.03 * Math.sin(i * 1.3),
+          0.45 + 0.09 * i,
+          0.35 + 0.02 * Math.cos(i),
+        ]),
+      )
+    const stem = new THREE.CatmullRomCurve3(
+      [
+        [-0.6, 0.16, 0.1],
+        [-0.65, 0.6, 0.05],
+        [-0.5, 0.95, -0.05],
+      ].map(([x, y, z]) => new THREE.Vector3(x, y, z)),
+    )
+    house.add(
+      mesh(new THREE.TubeGeometry(stem, 16, 0.025, 6), mat('moss'), [0, 0, 0]),
+      ball(0.1, 'glow', [-0.48, 0.98, -0.06], true),
+      cyl(0.055, 0.03, 'gold', [-0.48, 1.08, -0.06]),
+    )
+    // Fireflies drifting in the alcove
+    for (let i = 0; i < 18; i++) {
+      const a = i * 2.4
+      const r = 0.15 + 0.045 * i
+      const fly = ball(
+        0.024,
+        'glow',
+        [Math.sin(a) * r, 0.55 + 0.07 * (i % 6), Math.cos(a) * r - 0.15],
+        true,
+      )
+      fly.castShadow = false
+      house.add(fly)
+    }
+    // Rubble at the alcove's back, mossed over (issue 158)
+    house.add(
       mesh(
         new THREE.DodecahedronGeometry(0.14, 0),
         mat('rock'),
-        [0.75, 0.1, 0.55],
+        [0.85, 0.1, -0.95],
       ),
       mesh(
         new THREE.DodecahedronGeometry(0.09, 0),
         mat('rockDark'),
-        [0.9, 0.08, 0.3],
+        [1.0, 0.08, -0.8],
       ),
       mesh(
         new THREE.IcosahedronGeometry(0.1, 0).scale(1, 0.5, 1),
         mat('moss'),
-        [0.75, 0.2, 0.55],
+        [0.85, 0.2, -0.95],
       ),
-      ...lotus(0, 0.12, 0, 1.9, 'flower', 1, seed),
-      tower(0.42, 0.5, 1.5, 'cream', 0.95),
-      // Seed-pod roof with its seeds, and a bud on top
-      tower(0.6, 0.44, 0.28, 'lime', 1.84),
-      ...[0, 1, 2, 3, 4].map((k) =>
-        mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.03, 8), mat('olive'), [
-          Math.sin(k * 1.26) * 0.34,
-          1.99,
-          Math.cos(k * 1.26) * 0.34,
-        ]),
-      ),
-      ...lotus(0, 2.0, 0, 0.3, 'cream', 0.2, seed + 1),
-      // Round door, its step and knob; lit windows round the tower
-      front(new THREE.BoxGeometry(0.3, 0.26, 0.04), 'wood', 0, 0.46, 0.49),
-      front(disc(0.15), 'wood', 0, 0.59, 0.48),
-      front(
-        new THREE.SphereGeometry(0.03, 6, 4),
-        'gold',
-        0.12,
-        0.47,
-        0.52,
-        true,
-      ),
-      front(disc(0.11), 'glow', 0.9, 1.25, 0.45, true),
-      front(disc(0.11), 'glow', -0.9, 1.25, 0.45, true),
-      front(disc(0.09), 'glow', 0, 1.35, 0.44, true),
     )
     return bake(g)
   }
