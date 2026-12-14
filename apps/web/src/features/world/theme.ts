@@ -193,26 +193,83 @@ export function createTheme(palette: Palette) {
           [0, -0.175, 0],
         ),
       )
-      // Worn stones all round the water's edge, each its own size, half sunk
-      for (let i = 0; i < 30; i++) {
-        const a = (i / 30) * Math.PI * 2 + 0.1 * rnd(300 + i)
-        const size = 0.17 + 0.14 * rnd(330 + i)
-        const [x, z] = at(a, 0.965)
+      // The water's edge is one low kerb of smooth stone, with flat worn stones set along it
+      // like a garden pond's rim: mossed, with grass and small flowers in the gaps
+      const kerb = mesh(
+        wobbly(
+          new THREE.TorusGeometry(r * 0.972, 0.13, 6, 40).rotateX(Math.PI / 2),
+          seed,
+        ),
+        mat('rock'),
+        [0, 0.01, 0],
+      )
+      kerb.scale.y = 0.75 * flat
+      base.add(kerb)
+      const stones = 24
+      for (let i = 0; i < stones; i++) {
+        const a = (i / stones) * Math.PI * 2 + 0.08 * rnd(300 + i)
+        const size = 0.19 + 0.07 * rnd(330 + i)
+        const [x, z] = at(a, 0.972)
         const stone = mesh(
-          new THREE.DodecahedronGeometry(size, 0),
-          mat(i % 3 ? 'rock' : 'rockDark'),
-          [x, 0.02, z],
+          new THREE.IcosahedronGeometry(size, 1),
+          mat(i % 5 === 2 ? 'rockDark' : 'rock'),
+          [x, 0.06, z],
         )
-        stone.scale.set(1.25, 0.6 * flat, 1)
-        stone.rotation.y = a + rnd(360 + i) * 3
+        // Long along the edge, low and flat on top
+        stone.scale.set(1.55, 0.42 * flat, 0.95)
+        stone.rotation.y = a
         base.add(stone)
+        // Moss on every other stone, on its sunny top
+        if (i % 2 === 0) {
+          const cap = mesh(
+            new THREE.IcosahedronGeometry(size * 0.75, 1),
+            mat(GREENS[i % 3]),
+            [x, 0.06 + size * 0.3, z],
+          )
+          cap.scale.set(1.3, 0.22 * flat, 0.8)
+          cap.rotation.y = a
+          base.add(cap)
+        }
+        // In the gap after it: a tuft of grass, sometimes a small flower, and pebbles in the
+        // shallows at its foot
+        const gap = a + Math.PI / stones
+        const [gx, gz] = at(gap, 0.975)
+        for (let k = 0; k < 3; k++) {
+          const blade = mesh(
+            new THREE.ConeGeometry(0.035, 0.22 + 0.08 * k, 4),
+            mat(GREENS[(i + k) % 3]),
+            [gx, 0.16, gz],
+          )
+          blade.rotation.set(0.35, gap + (k - 1) * 1.9, 0, 'YXZ')
+          blade.scale.y = flat
+          base.add(blade)
+        }
+        if (i % 3 === 1) {
+          const flower = mesh(
+            new THREE.SphereGeometry(0.05, 6, 5),
+            mat(i % 2 ? 'flower' : 'cream', true),
+            [gx, 0.3 * flat + 0.02, gz],
+          )
+          flower.scale.y = flat
+          base.add(flower)
+        }
+        const [px, pz] = at(a + 0.1, 0.9 - 0.03 * rnd(380 + i))
+        const pebble = mesh(
+          new THREE.IcosahedronGeometry(0.07 + 0.04 * rnd(390 + i), 1),
+          mat('rock'),
+          [px, 0.045 * flat, pz],
+        )
+        pebble.scale.y = 0.5 * flat
+        base.add(pebble)
       }
-      // The rock below in bands, with ledges and boulders standing out of it
-      for (const [y, wide, key] of [
+      // The rock below in bands, like layered stone, with flat ledges standing out along the
+      // bands and ferns growing on them
+      const bands = [
         [-0.75, 0.975, 'rockDark'],
         [-1.15, 0.86, 'wood'],
         [-1.6, 0.72, 'rockDark'],
-      ] as const)
+      ] as const
+      for (const [y, wide, key] of bands)
         base.add(
           mesh(
             wobbly(
@@ -223,28 +280,37 @@ export function createTheme(palette: Palette) {
             [0, y, 0],
           ),
         )
-      for (let i = 0; i < 9; i++) {
-        const a = rnd(400 + i) * Math.PI * 2
-        const deep = 0.25 + 0.7 * rnd(410 + i)
-        const [x, z] = at(a, 0.93 - 0.3 * deep)
-        const rock = mesh(
-          new THREE.DodecahedronGeometry(0.22 + 0.2 * rnd(420 + i), 0),
-          mat(i % 2 ? 'rock' : 'rockDark'),
-          [x, -0.65 - 1.4 * deep, z],
+      for (let i = 0; i < 8; i++) {
+        const [y, wide] = bands[i % 3]
+        const a = (i / 8) * Math.PI * 2 + rnd(400 + i)
+        const [x, z] = at(a, wide)
+        const ledge = mesh(
+          new THREE.IcosahedronGeometry(0.3 + 0.12 * rnd(420 + i), 1),
+          mat('rock'),
+          [x, y + 0.06, z],
         )
-        rock.scale.y = flat
-        base.add(rock)
-        // A fern in the crack above every other boulder
-        if (i % 2 === 0)
-          for (let k = 0; k < 3; k++) {
-            const frond = mesh(
-              new THREE.ConeGeometry(0.05, 0.34, 4),
-              mat(GREENS[(i + k) % 3]),
-              [x * 1.03, -0.55 - 1.4 * deep, z * 1.03],
-            )
-            frond.rotation.set(0.9, a + (k - 1) * 0.7, 0, 'YXZ')
-            base.add(frond)
-          }
+        ledge.scale.set(1.5, 0.32 * flat, 0.9)
+        ledge.rotation.y = a
+        base.add(ledge)
+        if (i % 2 === 0) {
+          const cap = mesh(
+            new THREE.IcosahedronGeometry(0.2, 1),
+            mat(GREENS[i % 3]),
+            [x * 1.02, y + 0.16, z * 1.02],
+          )
+          cap.scale.set(1.4, 0.2 * flat, 0.8)
+          cap.rotation.y = a
+          base.add(cap)
+        }
+        for (let k = 0; k < 3; k++) {
+          const frond = mesh(
+            new THREE.ConeGeometry(0.045, 0.3, 4),
+            mat(GREENS[(i + k) % 3]),
+            [x * 1.04, y + 0.2, z * 1.04],
+          )
+          frond.rotation.set(0.8, a + (k - 1) * 0.8, 0, 'YXZ')
+          base.add(frond)
+        }
       }
       // What hangs below: trailing lotus stems with leaves down their length, some ending in
       // a bud, and pale lotus roots, knotted, hanging through the stone
