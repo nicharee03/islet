@@ -259,7 +259,7 @@ export function createTheme(palette: Palette) {
     loose.forEach((o) => raise([o]))
     g.add(...decor)
     g.add(
-      ...terrain(tier, high, seed, under),
+      ...terrain(tier, high, under),
       ...upper(seed, things, rnd, groveSide, mouth(under)),
       ...ground(rnd, high),
       ...(role === 'last' ? rowboat() : []),
@@ -268,74 +268,46 @@ export function createTheme(palette: Palette) {
   }
 
   /**
-   * Water at an islet's rim, in its final size. Where the islet has a shelf (see shelf in
-   * describeWorld) it holds a pond. Where a stream crosses the islet it runs off the rim
-   * into that pond, and the pond spills over in a long fall to a small pond floating below;
-   * with no shelf the stream falls all the way in one. At the top Island tier every pond
-   * has both falls.
+   * Water at an islet's rim, in its final size: the pond shelf, where the islet has one (see
+   * shelf in describeWorld). Where a stream crosses the islet it falls from the rim into
+   * that pond and ends there. At the top Island tier every pond has a fall.
    */
   function terrain(
     tier: number,
     stream: boolean,
-    seed: number,
-    { a, x: sx, z: sz, pond }: Shelf,
+    { x: sx, z: sz, a, pond, drop }: Shelf,
   ): THREE.Object3D[] {
-    const out: THREE.Object3D[] = []
-    // Outward from the rim, and where water leaves the islet
-    const [dx, dz] = [-Math.sin(a), Math.cos(a)]
-    const [mx, mz] = mouth({ x: sx, z: sz })
-    if (pond)
-      out.push(
-        mesh(new THREE.CylinderGeometry(0.7, 0.66, 0.22, 9), mat('grass'), [
-          sx,
-          -0.62,
-          sz,
-        ]),
-        mesh(
-          new THREE.ConeGeometry(0.66, 1.1, 8).rotateX(Math.PI),
-          mat('rock'),
-          [sx, -1.28, sz],
-        ),
-        mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.04, 10), mat('water'), [
-          sx - 0.1,
-          -0.5,
-          sz,
-        ]),
-        ...pad(sx - 0.15, -0.44, sz + 0.05, 0.22, 'lime'),
-      )
-    if (!(pond ? tier >= 4 || stream : stream)) return out
-    const fall = (x: number, top: number, z: number, long: number) => {
-      const m = mesh(new THREE.BoxGeometry(0.25, long, 0.05), mat('water'), [
-        x,
-        top - long / 2,
-        z,
+    if (!pond) return []
+    const out = [
+      mesh(new THREE.CylinderGeometry(0.7, 0.66, 0.22, 9), mat('grass'), [
+        sx,
+        -0.62 - drop,
+        sz,
+      ]),
+      mesh(new THREE.ConeGeometry(0.66, 1.1, 8).rotateX(Math.PI), mat('rock'), [
+        sx,
+        -1.28 - drop,
+        sz,
+      ]),
+      mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.04, 10), mat('water'), [
+        sx - 0.1,
+        -0.5 - drop,
+        sz,
+      ]),
+      ...pad(sx - 0.15, -0.44 - drop, sz + 0.05, 0.22, 'lime'),
+    ]
+    if (tier >= 4 || stream) {
+      const [mx, mz] = mouth({ x: sx, z: sz })
+      const long = 0.5 + drop
+      const fall = mesh(new THREE.BoxGeometry(0.25, long, 0.05), mat('water'), [
+        mx,
+        -long / 2,
+        mz,
       ])
-      m.rotation.y = -a
-      m.castShadow = false
-      out.push(m)
+      fall.rotation.y = -a
+      fall.castShadow = false
+      out.push(fall)
     }
-    // Off the rim into the pond and on down, or straight down where there is no shelf
-    if (pond) {
-      fall(mx, 0, mz, 0.5)
-      fall(sx + dx * 0.47, -0.5, sz + dz * 0.47, LONG_FALL)
-    } else fall(mx, 0, mz, LONG_FALL + 0.5)
-    // No fall ends in thin air: a small pond floats where the long one lands
-    const reach = pond ? 0.6 : -0.02
-    const [ex, ey, ez] = [sx + dx * reach, -0.5 - LONG_FALL, sz + dz * reach]
-    out.push(
-      mesh(new THREE.CylinderGeometry(0.6, 0.52, 0.12, 14), mat('water'), [
-        ex,
-        ey + 0.05,
-        ez,
-      ]),
-      mesh(new THREE.CylinderGeometry(0.64, 0.34, 0.32, 11), mat('rock'), [
-        ex,
-        ey - 0.15,
-        ez,
-      ]),
-      ...pad(ex + 0.2, ey + 0.13, ez + 0.18, 0.16),
-      ...lotus(ex - 0.2, ey + 0.12, ez - 0.12, 0.2, 'flower', 1, seed),
-    )
     return out
   }
 
@@ -1771,9 +1743,9 @@ export function createTheme(palette: Palette) {
         [0.03, 0.15, 0.18],
       ].entries()) {
         const [x, z] = pre([under.x + fx, under.z + fz])
-        out.push(
-          ...lotus(x, -0.32, z, size, k ? 'cream' : 'flower', 1, seed + k),
-        )
+        // Loose growth is drawn larger, heights too: undo that for the shelf's depth
+        const y = -0.32 - under.drop / DECOR
+        out.push(...lotus(x, y, z, size, k ? 'cream' : 'flower', 1, seed + k))
       }
     if (tier >= 3)
       // A pair of lamps either side of the way up to the door
@@ -2071,8 +2043,6 @@ const DECOR = 1.5
 type Shelf = ReturnType<typeof shelf>
 /** Where water leaves the islet: on the rim, above the shelf's place. */
 const mouth = ({ x, z }: { x: number; z: number }) => [x * 0.87, z * 0.87]
-/** How far the water falls from the pond on the shelf to the pond floating below it. */
-const LONG_FALL = 2.2
 
 /** A place on the finished islet, as the place to build at before the land shrinks. */
 const pre = ([x, z]: number[]) => [x / LAND, z / LAND] as const
