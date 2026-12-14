@@ -99,6 +99,14 @@ export function createTheme(palette: Palette) {
     gradientMap: ramp,
   })
   mats.set('glade', glade)
+  // The golden lotus: petals shaded along their length, and lit so they read as a prize
+  const gilt = new THREE.MeshToonMaterial({
+    vertexColors: true,
+    emissive: palette.tech,
+    emissiveIntensity: 0.12,
+    gradientMap: ramp,
+  })
+  mats.set('gilt', gilt)
   const mesh = (
     geo: THREE.BufferGeometry,
     material: THREE.Material,
@@ -323,6 +331,22 @@ export function createTheme(palette: Palette) {
     // Smaller land, larger things on it, so each islet reads as a few big, different pieces
     base.scale.x *= LAND
     base.scale.z *= LAND
+    // How far out the land reaches in a direction, now it is stretched, turned and shrunk
+    const rimAt = (a: number) => {
+      const [dx, dz] = [
+        Math.sin(a - base.rotation.y) / base.scale.x,
+        Math.cos(a - base.rotation.y) / base.scale.z,
+      ]
+      const local = Math.atan2(dx, dz)
+      return (
+        r *
+        edge(local, seed) *
+        Math.hypot(
+          Math.sin(local) * base.scale.x,
+          Math.cos(local) * base.scale.z,
+        )
+      )
+    }
     for (const o of g.children)
       if (o !== base)
         o.position.set(o.position.x * LAND, o.position.y, o.position.z * LAND)
@@ -348,7 +372,7 @@ export function createTheme(palette: Palette) {
     loose.forEach((o) => raise([o]))
     g.add(...decor)
     g.add(
-      ...terrain(tier, high, under),
+      ...terrain(tier, high, under, rimAt(Math.atan2(under.x, under.z))),
       ...upper(seed, things, rnd, groveSide, mouth(under)),
       ...ground(rnd, high),
       ...(role === 'last' ? rowboat() : []),
@@ -365,6 +389,7 @@ export function createTheme(palette: Palette) {
     tier: number,
     stream: boolean,
     { x: sx, z: sz, a, pond, drop }: Shelf,
+    rim: number,
   ): THREE.Object3D[] {
     if (!pond) return []
     const out = [
@@ -386,16 +411,29 @@ export function createTheme(palette: Palette) {
       ...pad(sx - 0.15, -0.44 - drop, sz + 0.05, 0.22, 'lime'),
     ]
     if (tier >= 4 || stream) {
+      // The water runs out over the edge and falls clear of it, never through the land
       const [mx, mz] = mouth({ x: sx, z: sz })
+      const from = Math.hypot(mx, mz) - 0.1
+      const to = Math.max(rim, from) + 0.08
+      const at = (d: number) => [(sx / 2.51) * d, (sz / 2.51) * d]
       const long = 0.5 + drop
+      const [fx, fz] = at(to)
       const fall = mesh(new THREE.BoxGeometry(0.25, long, 0.05), mat('water'), [
-        mx,
-        -long / 2,
-        mz,
+        fx,
+        0.02 - long / 2,
+        fz,
       ])
-      fall.rotation.y = -a
-      fall.castShadow = false
-      out.push(fall)
+      const [lx, lz] = at((from + to) / 2)
+      const lip = mesh(
+        new THREE.BoxGeometry(0.25, 0.02, to - from + 0.05),
+        mat('water'),
+        [lx, 0.012, lz],
+      )
+      for (const o of [fall, lip]) {
+        o.rotation.y = -a
+        o.castShadow = false
+      }
+      out.push(fall, lip)
     }
     return out
   }
@@ -512,15 +550,16 @@ export function createTheme(palette: Palette) {
     }
     const rw = R(w)
     const [px, pz] = along(w, rw - 0.32)
-    const [cx, cz] = along(w, rw - 0.12)
-    const channel = mesh(new THREE.BoxGeometry(0.2, 0.02, 0.34), mat('water'), [
+    const [cx, cz] = along(w, rw - 0.06)
+    const channel = mesh(new THREE.BoxGeometry(0.2, 0.02, 0.46), mat('water'), [
       cx,
       top + 0.012,
       cz,
     ])
     channel.rotation.y = w
     channel.castShadow = false
-    const [ex, ez] = along(w, rw + 0.07)
+    // Past the foot of the rock, which leans out a little, so the fall never cuts through it
+    const [ex, ez] = along(w, rw + 0.15)
     const [lx, lz] = along(w, rw + 0.3)
     const drop = top
     const fall = mesh(new THREE.BoxGeometry(0.2, drop, 0.05), mat('water'), [
@@ -1308,6 +1347,57 @@ export function createTheme(palette: Palette) {
     ]
   }
 
+  /**
+   * A street lamp left from the old world: a rusted post on a concrete footing, leaning, its
+   * arm bent, a vine up it and the one lamp head still lit. `side` is the way the arm points.
+   */
+  function streetlamp(x: number, z: number, tall: number, side: 1 | -1) {
+    const g = new THREE.Group()
+    const arm = mesh(new THREE.BoxGeometry(0.3, 0.035, 0.035), mat('roof'), [
+      side * 0.13,
+      tall + 0.04,
+      0,
+    ])
+    arm.rotation.z = side * 0.3
+    g.add(
+      mesh(new THREE.BoxGeometry(0.14, 0.08, 0.14), mat('rock'), [0, 0.04, 0]),
+      mesh(new THREE.CylinderGeometry(0.025, 0.04, tall, 6), mat('roof'), [
+        0,
+        tall / 2,
+        0,
+      ]),
+      arm,
+      mesh(new THREE.BoxGeometry(0.17, 0.05, 0.1), mat('rockDark'), [
+        side * 0.3,
+        tall + 0.07,
+        0,
+      ]),
+      mesh(new THREE.BoxGeometry(0.13, 0.04, 0.07), mat('glow', true), [
+        side * 0.3,
+        tall + 0.03,
+        0,
+      ]),
+      mesh(new THREE.BoxGeometry(0.05, tall * 0.5, 0.05), mat('moss'), [
+        0.02,
+        tall * 0.27,
+        0.02,
+      ]),
+      mesh(new THREE.IcosahedronGeometry(0.07, 0), mat('lime'), [
+        0.03,
+        tall * 0.55,
+        0.03,
+      ]),
+      mesh(
+        new THREE.IcosahedronGeometry(0.07, 0).scale(1, 0.5, 1),
+        mat('moss'),
+        [side * 0.3, tall + 0.11, 0],
+      ),
+    )
+    g.position.set(x, 0, z)
+    g.rotation.z = -side * 0.09
+    return g
+  }
+
   function props(role: ZoneRole): THREE.Object3D[] {
     if (role === 'first')
       // A rusted signboard with one strip still lit: where things start
@@ -1334,19 +1424,8 @@ export function createTheme(palette: Palette) {
         ),
       ]
     if (role === 'middle')
-      // A glowing lamp
-      return [
-        mesh(
-          new THREE.CylinderGeometry(0.04, 0.04, 1.2, 6),
-          mat('rockDark'),
-          [1.6, 0.6, -1.6],
-        ),
-        mesh(
-          new THREE.SphereGeometry(0.12, 10, 8),
-          mat('glow', true),
-          [1.6, 1.25, -1.6],
-        ),
-      ]
+      // An old street lamp, still lit
+      return [streetlamp(1.6, -1.6, 1.25, 1)]
     return []
   }
 
@@ -1433,13 +1512,19 @@ export function createTheme(palette: Palette) {
       // The lantern on a post at the stern, moss on the bow
       mesh(
         new THREE.CylinderGeometry(0.012, 0.012, 0.22, 5),
-        mat('rockDark'),
+        mat('roof'),
         [-0.38, 0.1, 0],
       ),
+      // A box lantern under a dark cap, like the street lamps, not a bare bulb
       mesh(
-        new THREE.SphereGeometry(0.04, 8, 6),
+        new THREE.BoxGeometry(0.06, 0.06, 0.06),
         mat('gold', true),
         [-0.38, 0.23, 0],
+      ),
+      mesh(
+        new THREE.BoxGeometry(0.085, 0.02, 0.085),
+        mat('rockDark'),
+        [-0.38, 0.27, 0],
       ),
       mesh(
         new THREE.IcosahedronGeometry(0.06, 0).scale(1.2, 0.5, 1),
@@ -2527,32 +2612,55 @@ export function createTheme(palette: Palette) {
     [
       part(tuft(0.34, 0.5), 'rock', [0, 0.1, 0]),
       part(tuft(0.14, 0.4), 'moss', [-0.2, 0.12, 0.14]),
-      // Two rings of petals, the outer leaning wide, round a lit heart
-      ...(
-        [
-          [8, 1.1, 1, false],
-          [6, 0.55, 0.9, true],
-        ] as const
-      ).flatMap(([n, lean, long, lit]) =>
-        Array.from({ length: n }, (_, k) => {
-          const a = (k / n) * Math.PI * 2 + lean
-          const reach = Math.sin(lean) * 0.17
-          return part(
-            new THREE.SphereGeometry(1, 6, 4)
-              .scale(0.1, 0.2 * long, 0.04)
-              .rotateX(lean)
-              .rotateY(a),
-            'gold',
+      // Three rings of petals in one piece: deep amber at the foot, gold along the blade,
+      // pale at the tip, and each ring inward a little paler, round a lit heart
+      {
+        geometry: mergeGeometries(
+          (
             [
-              Math.sin(a) * reach,
-              0.26 + 0.18 * long * Math.cos(lean),
-              Math.cos(a) * reach,
-            ],
-            lit,
-          )
-        }),
-      ),
-      part(tube(0.06, 0.08, 8), 'tech', [0, 0.36, 0], true),
+              [9, 1.2, 1, 0],
+              [7, 0.75, 0.92, 0.2],
+              [5, 0.32, 0.8, 0.4],
+            ] as const
+          ).flatMap(([n, lean, long, pale]) => {
+            const foot = palette.tech.clone().offsetHSL(-0.035, 0.2, -0.2)
+            const tip = palette.gold.clone().lerp(palette.cream, 0.55)
+            const shade = new THREE.Color()
+            return Array.from({ length: n }, (_, k) => {
+              const a = (k / n) * Math.PI * 2 + lean
+              const geo = new THREE.SphereGeometry(1, 7, 6).scale(
+                0.1,
+                0.21 * long,
+                0.035,
+              )
+              const at = geo.attributes.position
+              const colours = new Float32Array(at.count * 3)
+              for (let i = 0; i < at.count; i++) {
+                // 0 at the petal's foot, 1 at its tip
+                const t = (at.getY(i) / (0.21 * long) + 1) / 2
+                if (t < 0.45) shade.copy(foot).lerp(palette.gold, t / 0.45)
+                else
+                  shade.copy(palette.gold).lerp(tip, ((t - 0.45) / 0.55) ** 1.5)
+                shade.lerp(tip, pale * 0.35).toArray(colours, i * 3)
+              }
+              geo.setAttribute('color', new THREE.BufferAttribute(colours, 3))
+              const reach = Math.sin(lean) * 0.18
+              return geo
+                .rotateX(lean)
+                .rotateY(a)
+                .translate(
+                  Math.sin(a) * reach,
+                  0.27 + 0.19 * long * Math.cos(lean),
+                  Math.cos(a) * reach,
+                )
+            })
+          }),
+        )!,
+        material: gilt,
+      },
+      part(ball(0.035), 'cream', [0.05, 0.43, 0.02], true),
+      part(ball(0.03), 'cream', [-0.04, 0.42, -0.04], true),
+      part(tube(0.07, 0.1, 8), 'tech', [0, 0.36, 0], true),
     ],
     [
       part(box(0.44, 0.1, 0.44), 'rock', [0, 0.05, 0]),
@@ -2570,6 +2678,9 @@ export function createTheme(palette: Palette) {
       part(tuft(0.1, 0.4), 'moss', [0.16, 0.12, 0.18]),
     ],
   ]
+
+  // The lotus is the prize: drawn a size up
+  for (const { geometry } of landmarks[0]) geometry.scale(1.25, 1.25, 1.25)
 
   /** A closed Item with any other Outcome: a small flower bed. */
   const garden: Part[] = [
@@ -2615,23 +2726,9 @@ export function createTheme(palette: Palette) {
         out.push(...lotus(x, y, z, size, k ? 'cream' : 'flower', 1, seed + k))
       }
     if (tier >= 3)
-      // A pair of lamps either side of the way up to the door
-      for (const [x, z] of [pre([0, 0.55]), pre([1, 0.55])]) {
-        out.push(
-          mesh(
-            new THREE.CylinderGeometry(0.03, 0.03, 0.9, 6),
-            mat('rockDark'),
-            [x, 0.45, z],
-          ),
-        )
-        out.push(
-          mesh(new THREE.SphereGeometry(0.09, 8, 6), mat('glow', true), [
-            x,
-            0.95,
-            z,
-          ]),
-        )
-      }
+      // A pair of old street lamps either side of the way up to the door, arms inward
+      for (const [k, [x, z]] of [pre([0, 0.55]), pre([1, 0.55])].entries())
+        out.push(streetlamp(x, z, 0.85, k ? -1 : 1))
     return out
   }
 
