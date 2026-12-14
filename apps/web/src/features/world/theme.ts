@@ -263,11 +263,209 @@ export function createTheme(palette: Palette) {
     return m
   }
 
-  /** A pointed leaf, flat, from its stalk at the origin to its tip up +Y. */
-  const blade = (w: number, long: number) =>
-    new THREE.OctahedronGeometry(1, 0)
-      .scale(w, long / 2, w * 0.25)
-      .translate(0, long / 2, 0)
+  type Spot = [number, number, number]
+  /** Where a stalk of length h ends, standing at `at`, leaned by `lean` toward `turn`. */
+  const top = (at: Spot, h: number, lean: number, turn: number): Spot =>
+    new THREE.Vector3(0, h, 0)
+      .applyEuler(new THREE.Euler(lean, turn, 0, 'YXZ'))
+      .add(new THREE.Vector3(...at))
+      .toArray()
+  /** A thin stalk from `at`, leaned by `lean` toward `turn`. */
+  const stalk = (
+    at: Spot,
+    h: number,
+    lean: number,
+    turn: number,
+    r = 0.012,
+  ) => {
+    const m = mesh(
+      new THREE.CylinderGeometry(r * 0.7, r, h, 4, 1, true).translate(
+        0,
+        h / 2,
+        0,
+      ),
+      mat('leaf'),
+      at,
+    )
+    m.rotation.set(lean, turn, 0, 'YXZ')
+    return m
+  }
+  /**
+   * A tuft of grass: thin blades from one foot, each its own length. On the ground they stand
+   * and splay; with `lean` they all fall one way, toward `turn`, as grass does over an edge.
+   */
+  const grass = (at: Spot, size: number, seed: number, lean = 0, turn = 0) => {
+    const out: THREE.Object3D[] = []
+    const n = 7 + Math.floor(rand(seed, 1) * 4)
+    const first = Math.floor(rand(seed, 2) * 3)
+    for (let b = 0; b < n; b++) {
+      const long = size * (0.5 + 0.6 * rand(seed, 10 + b))
+      const m = mesh(
+        new THREE.ConeGeometry(0.014 + 0.02 * size, long, 3, 1, true).translate(
+          0,
+          long / 2,
+          0,
+        ),
+        mat((['lime', 'leaf', 'olive'] as const)[(b + first) % 3]),
+        at,
+      )
+      m.rotation.set(
+        lean
+          ? lean + 0.7 * (rand(seed, 30 + b) - 0.5)
+          : 0.08 + 0.6 * rand(seed, 30 + b),
+        lean ? turn + 1.5 * (rand(seed, 50 + b) - 0.5) : b * 2.4 + seed,
+        0,
+        'YXZ',
+      )
+      m.castShadow = false
+      out.push(m)
+    }
+    return out
+  }
+  /**
+   * A spray of small flowers on thin stalks from one foot. White and mauve ones carry a flat
+   * head of tiny blooms; blue ones carry theirs up the stalk in a spike.
+   */
+  const spray = (
+    at: Spot,
+    tall: number,
+    key: 'cream' | 'panel' | 'tank',
+    seed: number,
+    lean = 0,
+    turn = 0,
+  ) => {
+    const out: THREE.Object3D[] = []
+    const n = 3 + Math.floor(rand(seed, 3) * 2)
+    for (let k = 0; k < n; k++) {
+      const h = tall * (0.65 + 0.45 * rand(seed, 60 + k))
+      const tilt = lean + 0.12 + 0.3 * rand(seed, 70 + k)
+      const way = lean ? turn + (k - (n - 1) / 2) * 0.5 : k * 2.2 + seed
+      out.push(stalk(at, h, tilt, way, 0.01))
+      for (let f = 0; f < 4; f++) {
+        // A spike climbs the stalk; a head sits in a ring at its top
+        const [x, y, z] =
+          key === 'panel'
+            ? top(at, h * (0.55 + 0.15 * f), tilt, way)
+            : top(at, h, tilt, way)
+        const ring = key === 'panel' ? 0 : 0.035 + 0.01 * tall
+        const bloom = mesh(
+          new THREE.OctahedronGeometry(
+            (key === 'panel' ? 0.034 - 0.005 * f : 0.03) * (0.8 + tall * 0.6),
+            0,
+          ),
+          mat(key),
+          [
+            x + Math.sin(f * 1.57 + k) * ring,
+            y + (f === 3 && key !== 'panel' ? 0.015 : 0),
+            z + Math.cos(f * 1.57 + k) * ring,
+          ],
+        )
+        bloom.castShadow = false
+        out.push(bloom)
+      }
+    }
+    return out
+  }
+  /** A young lotus leaf: small and round with its one slit, tipped to face `turn`. */
+  const leaflet = (
+    at: Spot,
+    r: number,
+    key: 'leaf' | 'lime' | 'moss',
+    tilt: number,
+    turn: number,
+  ) => {
+    const m = mesh(
+      // Flat, facing up: it is only ever seen from above
+      new THREE.CircleGeometry(r, 8, 0.3, Math.PI * 2 - 0.6).rotateX(
+        -Math.PI / 2,
+      ),
+      mat(key),
+      at,
+    )
+    m.rotation.set(tilt, turn, 0, 'YXZ')
+    return m
+  }
+  /**
+   * A lotus head at one moment of its life, sitting at `at`: 0 a tight green bud, 1 a bud
+   * showing its colour, 2 half open, 3 in full bloom, 4 the seed pod left when the petals
+   * fall, 5 a young leaf still furled.
+   */
+  const head = (
+    at: Spot,
+    stage: number,
+    colour: 'flower' | 'cream',
+    size: number,
+    seed: number,
+  ): THREE.Object3D[] => {
+    const [x, y, z] = at
+    if (stage === 2 || stage === 3)
+      return lotus(x, y, z, size, colour, stage === 2 ? 0.3 : 1, seed)
+    if (stage === 4)
+      return [
+        mesh(
+          new THREE.CylinderGeometry(0.2 * size, 0.07 * size, 0.24 * size, 8),
+          mat('olive'),
+          [x, y + 0.12 * size, z],
+        ),
+        ...[0, 1, 2, 3, 4].map((k) =>
+          mesh(new THREE.SphereGeometry(0.035 * size, 4, 3), mat('wood'), [
+            x + Math.sin(k * 1.26) * 0.11 * size * (k ? 1 : 0),
+            y + 0.24 * size,
+            z + Math.cos(k * 1.26) * 0.11 * size * (k ? 1 : 0),
+          ]),
+        ),
+      ]
+    if (stage === 5) {
+      const roll = mesh(
+        new THREE.SphereGeometry(0.1 * size, 5, 4).scale(0.6, 2.8, 0.6),
+        mat('lime'),
+        [x, y + 0.14 * size, z],
+      )
+      roll.rotation.z = 0.5
+      return [roll]
+    }
+    return [
+      mesh(
+        new THREE.SphereGeometry(0.13 * size, 5, 4).scale(1, 1.8, 1),
+        mat('lime'),
+        [x, y + 0.2 * size, z],
+      ),
+      ...(stage === 1
+        ? [
+            mesh(
+              new THREE.ConeGeometry(0.095 * size, 0.24 * size, 6),
+              mat(colour, true),
+              [x, y + 0.44 * size, z],
+            ),
+          ]
+        : []),
+    ]
+  }
+  /** Young lotus coming up from one foot: small round leaves on short stalks, and one head. */
+  const sprout = (at: Spot, size: number, seed: number) => {
+    const out: THREE.Object3D[] = []
+    for (let k = 0; k < 3; k++) {
+      const h = size * (0.5 + 0.7 * rand(seed, 80 + k))
+      const [lean, way] = [0.15 + 0.35 * rand(seed, 84 + k), k * 2.1 + seed]
+      out.push(
+        stalk(at, h, lean, way),
+        leaflet(
+          top(at, h, lean, way),
+          size * (0.3 + 0.16 * rand(seed, 88 + k)),
+          GREENS[(k + Math.floor(rand(seed, 4) * 3)) % 3],
+          0.3 + lean,
+          way,
+        ),
+      )
+    }
+    const h = size * 1.25
+    const s = rand(seed, 92) < 0.5 ? 0 : 5
+    out.push(
+      stalk(at, h, 0.06, seed),
+      ...head(top(at, h, 0.06, seed), s, 'flower', size * 0.9, seed),
+    )
+    return out
+  }
 
   /** An islet's land: grass on a band of earth over rock, with moss round its lip and vines
    * and leaves hanging from it. */
@@ -311,9 +509,10 @@ export function createTheme(palette: Palette) {
         [0, -2.55 - 0.45 * rnd(6), 0],
       ),
     )
-    // What grows over the edge and down the rock, never the same twice: trailing vines in
-    // leaf, curtains of long leaves, fern sprays, cushions of moss, and bare stone between
-    // them. Uneven steps round the rim, so it bunches and thins. Not round a pond
+    // What grows over the edge and down the rock, never the same twice: lotus stems trailing
+    // down in round leaves to a bud or a seed pod, grass spilling over, young leaves leaning
+    // out on short stalks, a spray of small flowers, and bare stone between them. Uneven
+    // steps round the rim, so it bunches and thins. Not round a pond
     if (!pond) {
       let a = rnd(700) * Math.PI * 2
       const stop = a + Math.PI * 2 - 0.15
@@ -322,20 +521,7 @@ export function createTheme(palette: Palette) {
         const [sx, sz] = [Math.sin(a), Math.cos(a)]
         const reach = r * edge(a, seed)
         const [px, pz] = [sx * reach, sz * reach]
-        const green = (j: number) => mat(GREENS[(i + j) % 3])
-        // A leaf from its stalk at (x, y, z): `tilt` 0 stands up, 3 hangs straight down
-        const leaf = (
-          w: number,
-          long: number,
-          at: [number, number, number],
-          tilt: number,
-          turn: number,
-          j: number,
-        ) => {
-          const m = mesh(blade(w, long), green(j), at)
-          m.rotation.set(tilt, a + turn, 0, 'YXZ')
-          base.add(m)
-        }
+        const foot: Spot = [px, -0.06, pz]
         if (kind < 2) {
           const long = 0.45 + 1.5 * rnd(730 + i)
           const sway = 0.2 * (rnd(740 + i) - 0.5)
@@ -349,72 +535,90 @@ export function createTheme(palette: Palette) {
                 ),
             ),
           )
+          const key = GREENS[i % 3]
           base.add(
-            mesh(new THREE.TubeGeometry(line, 6, 0.03, 4), green(0), [0, 0, 0]),
+            mesh(
+              new THREE.TubeGeometry(line, 5, 0.026, 3),
+              mat(key),
+              [0, 0, 0],
+            ),
           )
-          const n = 3 + Math.floor(long * 4)
+          const n = 2 + Math.floor(long * 3)
           for (let j = 0; j < n; j++) {
-            const t = (j + 0.6) / (n + 0.4)
+            const t = (j + 0.6) / (n + 0.6)
             const p = line.getPoint(t)
-            leaf(
-              0.095 * (1.15 - 0.5 * t),
-              0.36 * (1.15 - 0.5 * t),
-              [p.x, p.y, p.z],
-              2.1 + 0.3 * rnd(750 + i * 9 + j),
-              j % 2 ? 1.2 : -1.2,
-              j,
-            )
-          }
-          const tip = line.getPoint(1)
-          if (rnd(760 + i) < 0.3)
+            const side = j % 2 ? 1 : -1
             base.add(
-              mesh(
-                new THREE.SphereGeometry(0.085, 6, 5).scale(1, 1.6, 1),
-                mat(i % 2 ? 'cream' : 'flower', true),
-                [tip.x, tip.y - 0.08, tip.z],
+              leaflet(
+                [
+                  p.x + sz * side * 0.07 + sx * 0.05,
+                  p.y,
+                  p.z - sx * side * 0.07 + sz * 0.05,
+                ],
+                0.15 * (1.1 - 0.4 * t),
+                GREENS[(i + j) % 3],
+                1.0 + 0.3 * rnd(750 + i * 9 + j),
+                a + side * 0.7,
               ),
             )
+          }
+          // It ends in a bud, green or showing its colour, or in the pod of a flower gone by
+          const tip = line.getPoint(1)
+          const what = rnd(760 + i)
+          const end = mesh(
+            what < 0.25
+              ? new THREE.CylinderGeometry(0.05, 0.12, 0.16, 8)
+              : new THREE.SphereGeometry(0.075, 5, 4).scale(1, 1.7, 1),
+            what < 0.25
+              ? mat('olive')
+              : what < 0.6
+                ? mat('lime')
+                : mat(i % 2 ? 'cream' : 'flower', true),
+            [tip.x, tip.y - 0.08, tip.z],
+          )
+          base.add(end)
         } else if (kind === 2) {
-          const n = 5 + Math.floor(rnd(770 + i) * 3)
-          for (let j = 0; j < n; j++) {
-            const b = a + (j - (n - 1) / 2) * 0.075
-            const k = r * edge(b, seed) * 1.01
-            leaf(
-              0.13 + 0.06 * rnd(780 + i * 9 + j),
-              0.4 + 0.6 * rnd(790 + i * 9 + j),
-              [Math.sin(b) * k, -0.14 - 0.1 * (j % 2), Math.cos(b) * k],
-              2.85 + 0.2 * rnd(800 + i * 9 + j),
-              (j - (n - 1) / 2) * 0.075,
-              j,
-            )
-          }
+          base.add(
+            ...grass(foot, 0.55 + 0.4 * rnd(770 + i), seed + i, 1.75, a),
+            ...grass(
+              [Math.sin(a + 0.1) * reach, -0.06, Math.cos(a + 0.1) * reach],
+              0.4 + 0.3 * rnd(780 + i),
+              seed + i + 0.5,
+              1.45,
+              a + 0.1,
+            ),
+          )
         } else if (kind === 3) {
-          const n = 4 + Math.floor(rnd(810 + i) * 3)
-          for (let j = 0; j < n; j++)
-            leaf(
-              0.07,
-              0.5 + 0.3 * rnd(820 + i * 9 + j),
-              [px, -0.2, pz],
-              1.5 + 0.9 * rnd(830 + i * 9 + j),
-              (j - (n - 1) / 2) * 0.5,
-              j,
-            )
-        } else if (kind === 4) {
-          const n = 2 + Math.floor(rnd(840 + i) * 2)
+          const n = 2 + Math.floor(rnd(790 + i) * 2)
           for (let j = 0; j < n; j++) {
-            const b = a + (j - 0.5) * 0.13
-            const k = r * edge(b, seed)
-            const size = 0.16 + 0.16 * rnd(850 + i * 9 + j)
-            const tuft = mesh(
-              new THREE.IcosahedronGeometry(size, 0),
-              green(j),
-              [Math.sin(b) * k, -0.24 - 0.1 * j, Math.cos(b) * k],
+            const h = 0.22 + 0.3 * rnd(800 + i * 9 + j)
+            const lean = 0.9 + 0.5 * rnd(810 + i * 9 + j)
+            const way = a + (j - (n - 1) / 2) * 0.55
+            base.add(
+              stalk(foot, h, lean, way, 0.016),
+              leaflet(
+                top(foot, h, lean, way),
+                0.15 + 0.1 * rnd(820 + i * 9 + j),
+                GREENS[(i + j) % 3],
+                0.55,
+                way,
+              ),
             )
-            tuft.scale.y = 0.75
-            tuft.rotation.y = rnd(860 + i * 9 + j) * 3
-            base.add(tuft)
           }
-        }
+        } else if (kind === 4)
+          base.add(
+            ...spray(
+              foot,
+              0.36 + 0.2 * rnd(830 + i),
+              (['cream', 'panel', 'tank'] as const)[
+                Math.floor(rnd(840 + i) * 3)
+              ],
+              seed + i,
+              0.75,
+              a,
+            ),
+            ...grass(foot, 0.3, seed + i + 0.3, 1.3, a),
+          )
         a += 0.2 + 0.34 * rnd(720 + i) + (kind === 5 ? 0.3 : 0)
       }
     }
@@ -862,45 +1066,40 @@ export function createTheme(palette: Palette) {
       const d = 2.0 + 0.2 * rnd(70 + k)
       const [bx, bz] = pre([Math.sin(a) * d, Math.cos(a) * d])
       const size = (0.13 + 0.14 * rnd(80 + k)) * (1.6 - 0.15 * Math.abs(k - 4))
-      const hue = (j: number) =>
-        mat(GREENS[(k + j + Math.floor(rnd(90) * 3)) % 3])
-      const kind = Math.floor(rnd(110 + k) * 3)
-      if (kind === 0)
-        // A clump of three, each its own size and green
-        for (const [j, [dx, dy, dz, f]] of [
-          [0, 0.55, 0, 1],
-          [-0.75, 0.4, 0.2, 0.62],
-          [0.6, 0.3, 0.35, 0.48],
-        ].entries()) {
-          const ball = mesh(
-            new THREE.IcosahedronGeometry(size * f, 0),
-            hue(j),
-            [bx + dx * size, dy * size, bz + dz * size],
-          )
-          ball.scale.y = 0.85
-          ball.rotation.y = rnd(100 + k + j) * 3
-          back.push(ball)
-        }
-      else
-        // Spears standing in a fan, or broad leaves spread low
-        for (let j = 0; j < (kind === 1 ? 7 : 6); j++) {
-          const m = mesh(
-            kind === 1
-              ? blade(size * 0.26, size * (1.7 + 0.8 * rnd(120 + k * 9 + j)))
-              : blade(size * 0.55, size * (1.5 + 0.5 * rnd(120 + k * 9 + j))),
-            hue(j),
-            [bx, 0, bz],
-          )
-          m.rotation.set(
-            kind === 1
-              ? 0.2 + 0.55 * rnd(130 + k * 9 + j)
-              : 0.95 + 0.35 * rnd(130 + k * 9 + j),
-            j * (kind === 1 ? 0.9 : 1.05) + rnd(100 + k) * 3,
-            0,
-            'YXZ',
-          )
-          back.push(m)
-        }
+      // Each is a plant with a name: tall grass, a spray of white, mauve or blue flowers,
+      // young lotus, or one lotus at its own moment, from green bud to seed pod
+      const kind = Math.floor(rnd(110 + k) * 5)
+      const foot: Spot = [bx, 0, bz]
+      const plant =
+        kind === 0
+          ? grass(foot, 0.5 + 1.6 * size, seed + k)
+          : kind === 1 || kind === 2
+            ? [
+                ...spray(
+                  foot,
+                  0.45 + 1.2 * size,
+                  (['cream', 'panel', 'tank'] as const)[
+                    Math.floor(rnd(120 + k) * 3)
+                  ],
+                  seed + k,
+                ),
+                ...grass(foot, 0.3 + 0.5 * size, seed + k + 0.5),
+              ]
+            : kind === 3
+              ? sprout(foot, 0.4 + 1.3 * size, seed + k)
+              : [
+                  stalk(foot, 0.5 + 1.4 * size, 0.08, k, 0.018),
+                  ...head(
+                    top(foot, 0.5 + 1.4 * size, 0.08, k),
+                    // Mostly buds and pods: a bloom is the rare one
+                    [0, 1, 1, 4, 5, 3][Math.floor(rnd(130 + k) * 6)],
+                    rnd(140 + k) < 0.5 ? 'flower' : 'cream',
+                    0.45 + 0.6 * size,
+                    seed + k,
+                  ),
+                  ...grass(foot, 0.3 + 0.6 * size, seed + k + 0.5),
+                ]
+      back.push(...plant)
       if (k % 3 === 1)
         for (let f = 0; f < 4; f++) {
           const fa = (f / 4) * Math.PI * 2 + k
@@ -1283,24 +1482,15 @@ export function createTheme(palette: Palette) {
         m.castShadow = false
         out.push(m)
       }
-    // Tufts of three blades, kept off the middle where the buildings stand and off the open
+    // Tufts of grass, kept off the middle where the buildings stand and off the open
     // ground at the front left, which stays empty so it reads as the way in
-    for (let k = 0; k < 5; k++) {
+    for (let k = 0; k < 12; k++) {
       const a = rnd(190 + k) * Math.PI * 2
       const d = 1.2 + 0.85 * rnd(200 + k)
       const [x, z] = [Math.sin(a) * d, Math.cos(a) * d * 0.95]
       if (Math.abs(x - 0.5) < 1.2 && Math.abs(z + 0.55) < 0.7) continue
       if (x < 1.2 && z > -0.1) continue
-      for (let b = 0; b < 3; b++) {
-        const blade = mesh(
-          new THREE.ConeGeometry(0.035, 0.2 + 0.1 * rnd(210 + k + b), 4),
-          mat(GREENS[(k + b) % 3]),
-          [x + (b - 1) * 0.06, 0.1, z + (b % 2) * 0.05],
-        )
-        blade.rotation.z = (b - 1) * 0.35
-        blade.castShadow = false
-        out.push(blade)
-      }
+      out.push(...grass([x, 0, z], 0.28 + 0.22 * rnd(210 + k), 190 + k))
     }
     return out
   }
@@ -1870,20 +2060,16 @@ export function createTheme(palette: Palette) {
       // Flowers on the ground are the big ones; those afloat on ponds stay small
       out.push(...lotus(dx, tall, dz, size * 1.3, colour, open, rnd(slot + 7)))
     }
+    // A head that is not in bloom: `stage` as in head(), a green bud unless told
     const bud = (
       dx: number,
       tall: number,
       dz: number,
       colour: 'flower' | 'cream',
+      stage = rnd(slot + 8) < 0.5 ? 0 : 1,
     ) => {
       stem(dx, tall, dz)
-      out.push(
-        mesh(
-          new THREE.SphereGeometry(0.11, 6, 5).scale(1, 1.7, 1),
-          mat(colour, true),
-          [dx, tall + 0.12, dz],
-        ),
-      )
+      out.push(...head([dx, tall, dz], stage, colour, 0.85, rnd(slot + 7)))
     }
     const j = (k: number) => (rnd(slot + k) - 0.5) * 0.2
     if (kind === 0) {
@@ -1892,18 +2078,21 @@ export function createTheme(palette: Palette) {
       leaf(0.5, 0.75, 0.2 + j(3), 0.55, 'leaf')
       bloom(0.05, 2.3, 0.05, 0.85, 'cream')
       bud(-0.6, 1.9 + j(4), -0.15, 'cream')
+      bud(0.55, 1.3, -0.35, 'cream', 5)
     } else if (kind === 1) {
       leaf(0, 0.85, 0, 0.6, 'leaf')
       leaf(-0.55, 0.65 + j(1), 0.25, 0.45, 'leaf')
       leaf(0.5, 1.1, -0.15 + j(2), 0.5, 'moss')
       bloom(-0.15, 1.55, 0.1, 0.8, 'flower')
       bloom(0.1, 1.95, -0.25, 0.45, 'flower', 0)
+      bud(0.6, 1.4 + j(3), 0.3, 'flower', 4)
     } else if (kind === 3) {
       // Leaves only, for the back rim: cheap to draw, and no flower to pull the eye there
       leaf(0.05 + j(1), 1.5, 0, 0.58, 'moss')
       leaf(-0.5, 0.9 + j(2), 0.15, 0.48, 'leaf')
       leaf(0.5, 1.1, 0.1 + j(3), 0.5, 'lime')
       bud(-0.2, 1.95 + j(4), -0.2, rnd(slot + 5) < 0.5 ? 'cream' : 'flower')
+      bud(0.3, 1.6, -0.3, 'flower', rnd(slot + 9) < 0.5 ? 4 : 5)
     } else {
       for (let k = 0; k < 5; k++) {
         const [dx, dz] = [
@@ -3850,27 +4039,37 @@ export function createTheme(palette: Palette) {
       // The clump, and a tuft of the same green on the rubble, as one piece
       part(
         mergeGeometries([
-          // Three mounds of different size, and spears of leaf standing out of them
-          new THREE.IcosahedronGeometry(w * 0.15, 0).translate(
-            -w * 0.5,
-            w * 0.1,
-            w * 0.25,
-          ),
-          new THREE.IcosahedronGeometry(w * 0.1, 0).translate(
-            -w * 0.64,
-            w * 0.06,
-            w * 0.36,
-          ),
-          new THREE.IcosahedronGeometry(w * 0.075, 0).translate(
-            -w * 0.4,
-            w * 0.2,
-            w * 0.18,
-          ),
-          ...[0, 1, 2, 3, 4].map((j) =>
-            blade(w * 0.035, w * (0.24 + 0.05 * (j % 3)))
-              .rotateX(0.35 + 0.18 * (j % 2))
-              .rotateY(j * 1.26)
-              .translate(-w * 0.5, w * 0.16, w * 0.25),
+          // Young lotus by the wall: three round leaves on stalks, and grass at their foot
+          ...[0, 1, 2].flatMap((j) => {
+            const h = w * (0.16 + 0.09 * j)
+            const [dx, dz] = [-w * (0.42 + 0.1 * j), w * (0.34 - 0.07 * j)]
+            return [
+              new THREE.CylinderGeometry(w * 0.008, w * 0.012, h, 4)
+                .toNonIndexed()
+                .translate(dx, h / 2, dz),
+              new THREE.CylinderGeometry(
+                w * (0.11 - 0.015 * j),
+                w * (0.095 - 0.015 * j),
+                w * 0.012,
+                9,
+                1,
+                false,
+                0.3 + j * 2,
+                Math.PI * 2 - 0.6,
+              )
+                .toNonIndexed()
+                .rotateX(0.3)
+                .rotateY(-0.6 + j * 0.5)
+                .translate(dx, h, dz),
+            ]
+          }),
+          ...[0, 1, 2, 3, 4, 5].map((j) =>
+            new THREE.ConeGeometry(w * 0.012, w * (0.14 + 0.03 * (j % 3)), 3)
+              .toNonIndexed()
+              .translate(0, w * 0.07, 0)
+              .rotateX(0.2 + 0.12 * (j % 3))
+              .rotateY(j * 1.1)
+              .translate(-w * 0.62, 0, w * 0.4),
           ),
           new THREE.IcosahedronGeometry(w * 0.07, 0)
             .scale(1, 0.5, 1)
