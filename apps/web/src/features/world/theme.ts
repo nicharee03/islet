@@ -110,19 +110,9 @@ export function createTheme(palette: Palette) {
     return m
   }
 
-  /**
-   * One Zone's floating islet, in layers: grass, soil, rock and a long tip, with bushes, flowers
-   * and hanging vines, the props its role gets and what its Island tier has grown. Every islet's
-   * shape and extras come from its seed, so it looks the same on every visit.
-   */
-  function islet(
-    role: ZoneRole,
-    seed: number,
-    tier = 0,
-    things = 0,
-  ): THREE.Group {
-    const g = new THREE.Group()
-    const r = 2.8
+  /** An islet's land: grass on a band of earth over rock, with moss round its lip and vines
+   * hanging from it. */
+  function land(seed: number, r: number): THREE.Group {
     const rnd = (slot: number) => rand(seed, slot)
     // The land, stretched, turned and deepened per islet. Never narrower, so Items stay on it.
     const base = new THREE.Group()
@@ -191,6 +181,24 @@ export function createTheme(palette: Palette) {
         ]),
       )
     }
+    return base
+  }
+
+  /**
+   * One Zone's floating islet, in layers: grass, soil, rock and a long tip, with bushes, flowers
+   * and hanging vines, the props its role gets and what its Island tier has grown. Every islet's
+   * shape and extras come from its seed, so it looks the same on every visit.
+   */
+  function islet(
+    role: ZoneRole,
+    seed: number,
+    tier = 0,
+    things = 0,
+  ): THREE.Group {
+    const g = new THREE.Group()
+    const r = 2.8
+    const rnd = (slot: number) => rand(seed, slot)
+    const base = land(seed, r)
     g.add(base)
 
     // Rocks floating below, as if broken off
@@ -2419,74 +2427,105 @@ export function createTheme(palette: Palette) {
   }
 
   /**
-   * Home: a big lotus pond. A ring of mossy stones holds still water; lily pads drift on it
-   * with small lotuses, and stepping stones lead out to a grassy mound in the middle, where one
-   * great lotus glows like Home's lamp.
+   * Home: the whole islet is one giant pond, held by a grassy lip. Small pads and lotuses drift
+   * on it, a line of pads leads in from the front left, and in the middle stands the lotus
+   * house: a tower with a round door and lit windows, ringed by huge petals, under a seed-pod
+   * roof, on a giant pad.
    */
   function home(): THREE.Group {
     const g = new THREE.Group()
-    const R = 1.3
-    g.add(
-      mesh(
-        wobbly(new THREE.CylinderGeometry(R, R * 0.96, 0.06, 28), 7),
-        mat('water'),
-        [0, 0.03, 0],
-      ),
+    const r = 2.8
+    const seed = 5
+    const base = land(seed, r)
+    base.scale.x *= LAND
+    base.scale.z *= LAND
+    g.add(base)
+    // The water, just under the lip, following the land's own wobble
+    const water = mesh(
+      wobbly(new THREE.CylinderGeometry(r * 0.86, r * 0.86, 0.1, 28), seed),
+      mat('water'),
+      [0, 0.0, 0],
     )
-    // The rim: stones and moss in turn, so the pond reads as dug into the grass
-    for (let i = 0; i < 18; i++) {
-      const a = (i / 18) * Math.PI * 2
-      const k = R + 0.04 * Math.sin(i * 2.3)
-      const stone = mesh(
-        new THREE.DodecahedronGeometry(0.13 + 0.05 * Math.sin(i * 1.7) ** 2, 0),
-        mat(i % 3 ? 'rock' : 'moss'),
-        [Math.sin(a) * k, 0.05, Math.cos(a) * k],
-      )
-      stone.scale.y = 0.55
-      g.add(stone)
-    }
-    // Lily pads on the water; a few carry small lotuses
-    const pads: [number, number, number, 'leaf' | 'lime' | 'moss'][] = [
-      [-0.75, 0.35, 0.2, 'leaf'],
-      [-0.55, -0.6, 0.17, 'lime'],
-      [0.2, -0.85, 0.15, 'moss'],
-      [0.8, -0.35, 0.21, 'leaf'],
-      [0.7, 0.6, 0.16, 'lime'],
-      [-0.2, 0.9, 0.14, 'moss'],
-      [-0.95, -0.15, 0.13, 'lime'],
+    water.scale.copy(base.scale)
+    water.rotation.copy(base.rotation)
+    g.add(water)
+    // Small pads drifting, a few with small lotuses
+    const drift: [number, number, number, 'leaf' | 'lime' | 'moss'][] = [
+      [1.5, -0.6, 0.24, 'leaf'],
+      [1.1, -1.35, 0.2, 'lime'],
+      [0.2, -1.7, 0.22, 'moss'],
+      [-0.9, -1.4, 0.18, 'leaf'],
+      [-1.6, -0.5, 0.22, 'lime'],
+      [1.6, 0.5, 0.18, 'moss'],
+      [1.0, 1.45, 0.24, 'leaf'],
+      [-0.2, 1.75, 0.16, 'lime'],
     ]
-    pads.forEach(([x, z, r, key], i) => {
-      g.add(...pad(x, 0.07, z, r, key))
-      if (i % 2 === 0)
-        g.add(...lotus(x, 0.09, z, 0.22, i % 4 ? 'cream' : 'flower', 1, i))
+    drift.forEach(([x, z, rr, key], i) => {
+      g.add(...pad(x, 0.07, z, rr, key))
+      if (i % 3 === 0)
+        g.add(...lotus(x, 0.09, z, 0.24, i % 2 ? 'cream' : 'flower', 1, i))
     })
-    // Stepping stones from the front edge out to the mound
-    for (const [x, z] of [
-      [-0.25, 1.05],
-      [-0.1, 0.72],
+    // The way in: pads from the front left up to the door
+    for (const [x, z, rr] of [
+      [-1.8, 1.25, 0.24],
+      [-1.35, 1.2, 0.22],
+      [-0.9, 1.08, 0.2],
     ])
-      g.add(
-        mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.08, 8), mat('rock'), [
-          x,
-          0.06,
-          z,
-        ]),
-      )
-    // The mound and Home's great lotus
-    const mound = mesh(
-      new THREE.IcosahedronGeometry(0.42, 1).scale(1, 0.35, 1),
-      mat('grass'),
-      [0, 0.08, 0.15],
-    )
+      g.add(...pad(x, 0.07, z, rr, 'moss'))
+    // The lotus house on its giant pad
+    const tower = (
+      rt: number,
+      rb: number,
+      h: number,
+      key: keyof Palette,
+      y: number,
+    ) => mesh(new THREE.CylinderGeometry(rt, rb, h, 16), mat(key), [0, y, 0])
+    const front = (
+      geo: THREE.BufferGeometry,
+      key: keyof Palette,
+      a: number,
+      y: number,
+      reach: number,
+      glow = false,
+    ) => {
+      const o = mesh(geo, mat(key, glow), [
+        Math.sin(a) * reach,
+        y,
+        Math.cos(a) * reach,
+      ])
+      o.rotation.y = a
+      return o
+    }
+    const disc = (rr: number) =>
+      new THREE.CylinderGeometry(rr, rr, 0.04, 14).rotateX(Math.PI / 2)
     g.add(
-      mound,
-      mesh(
-        new THREE.CylinderGeometry(0.4, 0.3, 0.12, 10),
-        mat('rock'),
-        [0, 0.02, 0.15],
+      ...pad(0, 0.07, 0, 1.15, 'leaf'),
+      ...lotus(0, 0.12, 0, 1.9, 'flower', 1, seed),
+      tower(0.42, 0.5, 1.5, 'cream', 0.95),
+      // Seed-pod roof with its seeds, and a bud on top
+      tower(0.6, 0.44, 0.28, 'lime', 1.84),
+      ...[0, 1, 2, 3, 4].map((k) =>
+        mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.03, 8), mat('olive'), [
+          Math.sin(k * 1.26) * 0.34,
+          1.99,
+          Math.cos(k * 1.26) * 0.34,
+        ]),
       ),
-      ...pad(0, 0.2, 0.15, 0.36, 'leaf'),
-      ...lotus(0, 0.24, 0.15, 0.95, 'flower', 1, 3),
+      ...lotus(0, 2.0, 0, 0.3, 'cream', 0.2, seed + 1),
+      // Round door, its step and knob; lit windows round the tower
+      front(new THREE.BoxGeometry(0.3, 0.26, 0.04), 'wood', 0, 0.46, 0.49),
+      front(disc(0.15), 'wood', 0, 0.59, 0.48),
+      front(
+        new THREE.SphereGeometry(0.03, 6, 4),
+        'gold',
+        0.12,
+        0.47,
+        0.52,
+        true,
+      ),
+      front(disc(0.11), 'glow', 0.9, 1.25, 0.45, true),
+      front(disc(0.11), 'glow', -0.9, 1.25, 0.45, true),
+      front(disc(0.09), 'glow', 0, 1.35, 0.44, true),
     )
     return bake(g)
   }
