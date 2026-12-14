@@ -2064,10 +2064,11 @@ export function createTheme(palette: Palette) {
     boat.scale.setScalar(2.3)
     // Moored against the landing at the foot of the steps, broadside, close enough to board
     const rim = rimAt(Math.PI / 2)
-    const quay = 1.1
+    // Beside the mouth, where the pond meets the rim: the pier stays over water all the way
+    const quay = 1.22
     const [qx, qz] = [Math.sin(quay), Math.cos(quay)]
     const edgeAt = rimAt(quay)
-    boat.position.set(qx * (edgeAt + 1.32), -0.47, qz * (edgeAt + 1.32))
+    boat.position.set(qx * (edgeAt + 1.04), -0.47, qz * (edgeAt + 1.04))
     boat.rotation.y = quay
     const adrift = new THREE.Group()
     adrift.add(boat)
@@ -2152,20 +2153,20 @@ export function createTheme(palette: Palette) {
       y,
       qz * (edgeAt + d) - side * qx,
     ]
-    for (let k = 0; k < 5; k++) {
+    for (let k = 0; k < 3; k++) {
       const step = b(
         0.42,
         0.03,
         0.17,
         k % 2 ? 'wood' : 'rock',
-        out2(0.08 + 0.15 * k, 0.06 - 0.09 * k),
+        out2(0.08 + 0.15 * k, 0.04 - 0.14 * k),
       )
       step.rotation.y = quay + 0.04 * Math.sin(k * 2.9)
       adrift.add(step)
     }
-    const landing = b(0.56, 0.035, 0.3, 'wood', out2(0.9, -0.4))
+    const landing = b(0.56, 0.035, 0.3, 'wood', out2(0.62, -0.4))
     landing.rotation.y = quay
-    const line = b(0.014, 0.014, 0.2, 'cream', out2(1.1, -0.33, 0.24))
+    const line = b(0.014, 0.014, 0.2, 'cream', out2(0.82, -0.33, 0.24))
     line.rotation.y = quay
     adrift.add(
       landing,
@@ -2173,10 +2174,10 @@ export function createTheme(palette: Palette) {
       mesh(
         new THREE.TorusGeometry(0.05, 0.016, 5, 10).rotateX(Math.PI / 2),
         mat('cream'),
-        out2(1.0, -0.2, 0.24),
+        out2(0.72, -0.2, 0.24),
       ),
       ...[-0.24, 0.24].map((side) => {
-        const post = b(0.07, 0.6, 0.07, 'rockDark', out2(1.0, -0.42, side))
+        const post = b(0.07, 0.6, 0.07, 'rockDark', out2(0.72, -0.42, side))
         post.rotation.y = quay
         return post
       }),
