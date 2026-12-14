@@ -117,3 +117,6 @@ From past World issues. Each one is a rule a change must not break.
   spike. The boat is wood, with a paler floor so it stays dry to the eye (#156)
 - Detail grows from front to back: the front is open, the building stands clear of the plants,
   and the back rim is the fullest part. Back plants are leaves only, to keep triangles down (#156)
+- One salvaged-world look on every islet: a ruin at the back rim, a piece of salvage at the left
+  rim, old concrete and a drain pipe in the rock, rubble at each building's foot. Man-made things
+  are concrete or rust and carry moss. Detail must show from above, not hide under the rim (#158)
