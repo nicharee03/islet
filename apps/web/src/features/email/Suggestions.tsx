@@ -20,9 +20,12 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 export function Suggestions({
   tracker,
   onAccepted,
+  onResolved,
 }: {
   tracker: Tracker
   onAccepted: () => void
+  /** Called when a Suggestion is accepted, rejected or dismissed. */
+  onResolved?: () => void
 }) {
   const [suggestions, setSuggestions] = useState<Suggestion[]>([])
   const [openItems, setOpenItems] = useState<Item[]>([]) // to pick from, when Claude was unsure
@@ -118,6 +121,7 @@ export function Suggestions({
             openItems={openItems}
             onDone={(accepted) => {
               remove(s.id)
+              onResolved?.()
               if (accepted) onAccepted()
             }}
           />
