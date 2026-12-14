@@ -131,3 +131,5 @@ From past World issues. Each one is a rule a change must not break.
   grows keeps its colour. No candy-bright man-made colour (#166)
 - Big or tall details stand at the back: the front third of an islet stays open and low. Tall
   salvage goes to the back-left rim, lamps to the building's corners (#168)
+- Home is all water and plants, not a piece of the old city: no ruin, salvage, rubble or
+  concrete on Home. The salvaged-world look is for Islands only (#159)
