@@ -14,29 +14,32 @@
   --color-success: #5fd38a;
   --color-danger: #ff6b6b;
 
-  /* World: the moss garden Island theme (ADR-0006) */
-  --world-sky: #8fc6ea;
-  --world-grass: #abd67a;
-  --world-grass-dark: #86bf62;
-  --world-rock: #bfb8ab;
-  --world-rock-dark: #8c867c;
-  --world-wood: #a07752;
-  --world-cream: #f9f2e0;
-  --world-roof: #e6836a;
-  --world-water: #9be0dc;
-  --world-glow: #ffe08a;
-  --world-path: #f0d8a6;
-  --world-gold: #f5d06c;
-  --world-flower: #f8adc2;
-  --world-cloud: #fdfcf8;
-  --world-tech: #f7af6a;
-  --world-moss: #56986a;
-  --world-leaf: #78bd72;
-  --world-lime: #93b84e;
-  --world-teal: #62b3a0;
-  --world-olive: #9db56c;
-  --world-panel: #5f86bd;
-  --world-tank: #b7a0e0;
+  /*
+   * World: the moss garden Island theme (ADR-0006). A worn palette: what people made is faded
+   * (rust, slate, ochre, mauve, verdigris); what grows keeps its colour.
+   */
+  --world-sky: #9bc4dc;
+  --world-grass: #a5c878;
+  --world-grass-dark: #84b263;
+  --world-rock: #b9b1a3;
+  --world-rock-dark: #857f75;
+  --world-wood: #8f6c4e;
+  --world-cream: #f1e8d2;
+  --world-roof: #c4694e;
+  --world-water: #9ad6cf;
+  --world-glow: #ffdf8f;
+  --world-path: #dcc79d;
+  --world-gold: #ecc866;
+  --world-flower: #f4a6bd;
+  --world-cloud: #f8f4ea;
+  --world-tech: #d99a5e;
+  --world-moss: #528c66;
+  --world-leaf: #74b06e;
+  --world-lime: #8fae52;
+  --world-teal: #6a9f92;
+  --world-olive: #94a86a;
+  --world-panel: #6682a3;
+  --world-tank: #a493b4;
 
   /* Typography */
   --font-family-base: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;

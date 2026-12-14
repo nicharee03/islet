@@ -127,3 +127,5 @@ From past World issues. Each one is a rule a change must not break.
 - Audit every building and prop in the gallery, not only the islets: nothing looks brand new.
   Each building carries rust or moss; rubble is broken pieces, not one clean slab; lights are box
   lanterns or street lamps, never a bare ball (#164)
+- The palette is worn: what people made is faded (rust, slate, ochre, mauve, verdigris), what
+  grows keeps its colour. No candy-bright man-made colour (#166)
