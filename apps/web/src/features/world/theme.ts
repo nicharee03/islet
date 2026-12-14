@@ -318,8 +318,16 @@ export function createTheme(palette: Palette) {
     // Things made of several pieces go up a level together; loose growth goes piece by piece
     const bunches = [
       [...decor],
-      // A piece of salvage on every islet, at the left rim, off the open ground
-      moved(salvage(rnd), pre([-1.85, -0.1])),
+      // A piece of salvage on every islet, off the open ground: low pieces at the left rim, and
+      // the tall ones (pillar, utility pole, road sign) further back, where the islet is fullest
+      moved(
+        salvage(rnd),
+        pre(
+          [1, 4, 5].includes(Math.floor(rnd(200) * 6))
+            ? [-2.0, -0.95]
+            : [-1.85, -0.1],
+        ),
+      ),
       // What is left of the old world stands at the back rim, behind everything lived in
       ruin(rnd, pre([-1.15, -1.9])),
       // The role's marker stands on the upper level, behind and left of the building
@@ -2779,8 +2787,9 @@ export function createTheme(palette: Palette) {
         out.push(...lotus(x, y, z, size, k ? 'cream' : 'flower', 1, seed + k))
       }
     if (tier >= 3)
-      // A pair of old street lamps either side of the way up to the door, arms inward
-      for (const [k, [x, z]] of [pre([0, 0.55]), pre([1, 0.55])].entries())
+      // A pair of old street lamps at the building's front corners, arms inward: tall things
+      // stay back with the building, and the ground in front of it stays open
+      for (const [k, [x, z]] of [pre([-0.3, 0.2]), pre([1.3, 0.2])].entries())
         out.push(streetlamp(x, z, 0.85, k ? -1 : 1))
     return out
   }
