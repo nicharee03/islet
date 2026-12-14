@@ -152,3 +152,4 @@ From past World issues. Each one is a rule a change must not break.
 - Tall props (door lamps) stand clear of the building's walls (#180)
 - Building wear stays light and warm: a few flakes in rust red, orange and ochre, brown dirt,
   never one dark rust over everything; the building's own colours lead (#183)
+- A moored boat lies against its landing, close enough to step aboard (#186)
