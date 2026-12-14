@@ -66,3 +66,8 @@ def item_deleted(*, item_id: int, created_at: datetime) -> None:
 
 def count_for_tracker(tracker_id: int) -> int:
     return Milestone.objects.filter(tracker_id=tracker_id).count()
+
+
+def count_for_user(user_id: int) -> int:
+    """Every Milestone the user has earned, whatever became of its Tracker."""
+    return Milestone.objects.filter(user_id=user_id).count()

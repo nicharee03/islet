@@ -46,18 +46,21 @@ export function WorldPage() {
       api.GET('/api/items/'),
       api.GET('/api/tasks/upcoming/'),
       api.GET('/api/world/islands/'),
+      api.GET('/api/world/home/'),
     ])
-      .then(([trackers, archived, items, tasks, positions]) =>
+      .then(([trackers, archived, items, tasks, positions, home]) =>
         trackers.data &&
         archived.data &&
         items.data &&
         tasks.data &&
-        positions.data
+        positions.data &&
+        home.data
           ? {
               trackers: [...trackers.data, ...archived.data],
               items: items.data,
               tasks: tasks.data,
               positions: positions.data,
+              home: home.data,
             }
           : ('error' as const),
       )

@@ -108,7 +108,7 @@ export function renderWorld(
   })
 
   // Home stays put: it isn't dragged and doesn't bob, so it's never in the way.
-  const homeIslet = theme.home()
+  const homeIslet = theme.home(world.home.tier)
   homeIslet.scale.setScalar(1.3)
   homeIslet.position.set(world.home.x, world.home.y, world.home.z)
   scene.add(homeIslet)
@@ -131,6 +131,7 @@ export function renderWorld(
       parent.add(mesh)
     }
   }
+  instanced(scene, theme.homeDetail, world.home.details)
   world.islands.forEach((island, i) => {
     const zones = island.zones
     // Each Item takes one of its tier's designs, so neighbours look different. On the last
