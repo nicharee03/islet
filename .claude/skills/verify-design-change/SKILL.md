@@ -144,3 +144,5 @@ From past World issues. Each one is a rule a change must not break.
 - At the harbour the boat is docked, not leaving: moored broadside at the islet's edge, with a
   pier from the deck and steps down over the rim to it. What hangs off the rim is marked
   `adrift` and left out of the camera's frame, so it never shrinks the view (#174, #176)
+- Buildings are never one flat colour: each surface is shaded, darker at the foot, with rust
+  on metal and moss creeping up from the ground and on roofs (#178)

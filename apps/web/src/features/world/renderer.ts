@@ -193,8 +193,14 @@ export function renderWorld(
       if (!(o instanceof THREE.Mesh)) return
       const faded = (m: THREE.Material) => {
         const c = m.clone() as THREE.MeshStandardMaterial
-        c.color?.lerp(mist, 0.7)
-        c.emissive?.multiplyScalar(0.2)
+        if (m.userData.worn) {
+          // Its colour is in its corners, not in `color`: dim those and add the mist as light
+          c.color.setScalar(0.32)
+          c.emissive = mist.clone().multiplyScalar(0.55)
+        } else {
+          c.color?.lerp(mist, 0.7)
+          c.emissive?.multiplyScalar(0.2)
+        }
         fadedMaterials.push(c)
         return c
       }
