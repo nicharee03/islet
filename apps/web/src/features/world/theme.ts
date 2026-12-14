@@ -126,7 +126,7 @@ export function createTheme(palette: Palette) {
 
   /** An islet's land: grass on a band of earth over rock, with moss round its lip and vines
    * hanging from it. */
-  function land(seed: number, r: number): THREE.Group {
+  function land(seed: number, r: number, bones = true): THREE.Group {
     const rnd = (slot: number) => rand(seed, slot)
     // The land, stretched, turned and deepened per islet. Never narrower, so Items stay on it.
     const base = new THREE.Group()
@@ -196,8 +196,9 @@ export function createTheme(palette: Palette) {
       )
     }
     // Old-world bones in the rock: a drain pipe still trickling, and a slab of concrete with
-    // its rebar showing, so the land reads as a piece of a city, broken off and grown over
-    {
+    // its rebar showing, so the land reads as a piece of a city, broken off and grown over.
+    // Home has none: it is a pond, not a piece of the old city.
+    if (bones) {
       const a = rnd(50) * Math.PI * 2
       const [sx, sz] = [Math.sin(a), Math.cos(a)]
       const pipe = mesh(
@@ -2961,47 +2962,41 @@ export function createTheme(palette: Palette) {
     const g = new THREE.Group()
     const r = 2.8
     const seed = 5
-    const base = land(seed, r)
+    const base = land(seed, r, false)
     base.scale.x *= LAND
     base.scale.z *= LAND
     g.add(base)
-    // The water, just under the lip, following the land's own wobble
+    // The whole top is water, out to the moss at the rim, following the land's own wobble
     const water = mesh(
-      wobbly(new THREE.CylinderGeometry(r * 0.86, r * 0.86, 0.1, 28), seed),
+      wobbly(new THREE.CylinderGeometry(r * 0.99, r * 0.97, 0.12, 28), seed),
       mat('water'),
       [0, 0.0, 0],
     )
     water.scale.copy(base.scale)
     water.rotation.copy(base.rotation)
     g.add(water)
-    // Small pads drifting round the back and sides, a few with small lotuses
-    const drift: [number, number, number, 'leaf' | 'lime' | 'moss'][] = [
-      [1.5, -0.6, 0.24, 'leaf'],
-      [1.1, -1.35, 0.2, 'lime'],
-      [0.2, -1.7, 0.22, 'moss'],
-      [-0.9, -1.4, 0.18, 'leaf'],
-      [-1.6, -0.5, 0.22, 'lime'],
-    ]
-    drift.forEach(([x, z, rr, key], i) => {
-      g.add(...pad(x, 0.07, z, rr, key))
-      if (i % 3 === 0)
-        g.add(...lotus(x, 0.09, z, 0.24, i % 2 ? 'cream' : 'flower', 1, i))
-    })
-    // The old world here too (issue 158): a ruin at the back rim and salvage at the left, half sunk
-    // in the pond, sized and placed as on every islet
-    const rnd = (slot: number) => rand(seed, slot)
-    for (const o of [
-      ...ruin(rnd, pre([-1.15, -1.9])),
-      ...moved(salvage(rnd), pre([-1.85, -0.1])),
-    ]) {
-      o.position.set(
-        o.position.x * LAND,
-        o.position.y * DECOR,
-        o.position.z * LAND,
-      )
-      o.scale.multiplyScalar(DECOR)
-      g.add(o)
+    // Lily pads all over the pond, thick round the back and sides and thinning toward the
+    // open front, a few carrying small lotuses
+    for (let i = 0; i < 26; i++) {
+      const a = i * 2.4 + 0.3
+      const k = 1.45 + 0.75 * rand(seed, 60 + i)
+      const [x, z] = [Math.sin(a) * k, Math.cos(a) * k]
+      // Keep the way in at the front clear
+      if (z > 1.2 && Math.abs(x) < 1.0) continue
+      const key = (['leaf', 'lime', 'moss'] as const)[i % 3]
+      g.add(...pad(x, 0.08, z, 0.18 + 0.16 * rand(seed, 90 + i), key))
+      if (i % 4 === 0)
+        g.add(...lotus(x, 0.1, z, 0.22, i % 8 ? 'flower' : 'cream', 1, i))
     }
+    // Lotus leaves held up out of the water on their stalks, reeds with cattails, and buds
+    for (const [x, z, scale, kind, slot] of [
+      [-1.55, -1.25, 0.62, 3, 200],
+      [1.6, -1.1, 0.58, 1, 210],
+      [0.45, -2.0, 0.5, 3, 220],
+      [-2.05, 0.55, 0.48, 2, 230],
+      [2.0, 0.75, 0.46, 2, 240],
+    ] as const)
+      g.add(...grove(x, z, scale, kind, (n) => rand(seed, n), slot))
     // The lotus alcove: a bud opened at the front into a quiet sanctuary. The front petals
     // lie flat as the way in, rise round the sides, and stand closed behind the daybed.
     const house = new THREE.Group()
@@ -3188,24 +3183,6 @@ export function createTheme(palette: Palette) {
       fly.castShadow = false
       house.add(fly)
     }
-    // Rubble at the alcove's back, mossed over (issue 158)
-    house.add(
-      mesh(
-        new THREE.DodecahedronGeometry(0.14, 0),
-        mat('rock'),
-        [0.85, 0.1, -0.95],
-      ),
-      mesh(
-        new THREE.DodecahedronGeometry(0.09, 0),
-        mat('rockDark'),
-        [1.0, 0.08, -0.8],
-      ),
-      mesh(
-        new THREE.IcosahedronGeometry(0.1, 0).scale(1, 0.5, 1),
-        mat('moss'),
-        [0.85, 0.2, -0.95],
-      ),
-    )
     return bake(g)
   }
 
