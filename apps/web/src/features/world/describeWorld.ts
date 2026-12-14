@@ -87,7 +87,7 @@ export const CLUSTER_THRESHOLD = 1
 const KEY_FIELDS = 2
 // Wide enough that one row of Islands never covers the next on screen
 export const ISLAND_SPACING = 12
-// Every other islet steps a little aside, so an Island reads as a path, not a ruler.
+// Every other islet steps a little aside, so an Island reads as a winding line, not a ruler.
 const ZIG = 0.9
 
 type TrackerInput = Pick<
@@ -357,16 +357,17 @@ function roleOf(i: number, n: number): ZoneRole {
 }
 
 /**
- * The path every islet is laid out along, relative to its centre: in at the left rim, round
- * the front of the building, out at the right rim. An Island's lily pads run from one islet's
- * way out to the next one's way in, so the whole Island is one walk.
+ * The line every islet is laid out along, relative to its centre: in at the front left, by the
+ * pond, up to the building, out at the right rim. No path is paved along it. Water and open
+ * ground mark it, and what stands on the islet keeps to its sides. An Island's lily pads run
+ * from one islet's way out to the next one's way in, so the eye walks the whole Island.
  */
-export const WAY_IN: [number, number] = [-1.8, 0.85]
+export const WAY_IN: [number, number] = [-2.0, 1.55]
 export const WAY_OUT: [number, number] = [1.8, 0.85]
 
 /**
  * Where objects stand on an islet, relative to its centre: one big building in the middle,
- * behind the path, and the Cluster, when there is one, in front of the path on the right.
+ * and the Cluster, when there is one, at the front right, clear of the way in.
  */
 export const SPOTS: [number, number][] = [
   [0, 0.1],
@@ -374,8 +375,8 @@ export const SPOTS: [number, number][] = [
 ]
 
 /**
- * Where Outcome features stand. The first three line the path, in a row along its front
- * edge, facing the door. The rest go round the back of the rim, inside the edge.
+ * Where Outcome features stand. The first three stand in a row along the front edge,
+ * facing the door. The rest go round the back of the rim, inside the edge.
  * shortcut: past these spots features share places; fine until an Island has years of history.
  */
 export const RIM: [number, number][] = [
@@ -388,11 +389,11 @@ export const RIM: [number, number][] = [
   }),
 ]
 
-/** Where details stand: as gateposts, a pair where the path comes in and a pair where it leaves. */
+/** Where details stand: as gateposts, a pair either side of the way in and a pair at the way out. */
 const NOOKS: [number, number][] = [
-  [-1.6, 1.4],
+  [-2.05, 0.8],
   [1.6, 1.4],
-  [-1.95, 0.4],
+  [-0.65, 2.1],
   [1.95, 0.4],
 ]
 // shortcut: details stop showing past this many; raise it if long-lived Islands look finished.
