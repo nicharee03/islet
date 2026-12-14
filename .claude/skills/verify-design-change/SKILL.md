@@ -124,3 +124,6 @@ From past World issues. Each one is a rule a change must not break.
   way in. A waterfall starts at the rim and falls outside the land, never through it. Lamps are
   old street lamps, rusted and leaning, not a clean pole with a ball. The golden lotus has a
   gradient along its petals (#161)
+- Audit every building and prop in the gallery, not only the islets: nothing looks brand new.
+  Each building carries rust or moss; rubble is broken pieces, not one clean slab; lights are box
+  lanterns or street lamps, never a bare ball (#164)

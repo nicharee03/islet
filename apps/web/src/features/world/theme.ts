@@ -207,35 +207,35 @@ export function createTheme(palette: Palette) {
       const pipe = mesh(
         new THREE.CylinderGeometry(0.15, 0.15, 0.9, 8).rotateX(Math.PI / 2),
         mat('roof'),
-        [sx * r * 0.8, -1.0, sz * r * 0.8],
+        [sx * r * 0.92, -0.75, sz * r * 0.92],
       )
       pipe.rotation.y = a
       const lip = mesh(
         new THREE.CylinderGeometry(0.19, 0.19, 0.08, 8).rotateX(Math.PI / 2),
         mat('rockDark'),
-        [sx * (r * 0.8 + 0.45), -1.0, sz * (r * 0.8 + 0.45)],
+        [sx * (r * 0.92 + 0.45), -0.75, sz * (r * 0.92 + 0.45)],
       )
       lip.rotation.y = a
       base.add(
         pipe,
         lip,
         mesh(new THREE.BoxGeometry(0.07, 0.7, 0.07), mat('water'), [
-          sx * (r * 0.8 + 0.47),
-          -1.45,
-          sz * (r * 0.8 + 0.47),
+          sx * (r * 0.92 + 0.47),
+          -1.2,
+          sz * (r * 0.92 + 0.47),
         ]),
         mesh(
           new THREE.IcosahedronGeometry(0.13, 0).scale(1, 0.5, 1),
           mat('moss'),
-          [sx * (r * 0.8 + 0.3), -0.84, sz * (r * 0.8 + 0.3)],
+          [sx * (r * 0.92 + 0.3), -0.59, sz * (r * 0.92 + 0.3)],
         ),
       )
       const b = a + 1.6 + 2.2 * rnd(51)
       const [bx, bz] = [Math.sin(b), Math.cos(b)]
       const slab = mesh(new THREE.BoxGeometry(0.5, 0.2, 1.1), mat('rock'), [
-        bx * r * 0.9,
-        -0.62,
-        bz * r * 0.9,
+        bx * r * 0.98,
+        -0.58,
+        bz * r * 0.98,
       ])
       slab.rotation.set(0.18, b, 0)
       base.add(slab)
@@ -246,9 +246,9 @@ export function createTheme(palette: Palette) {
           ),
           mat('roof'),
           [
-            bx * (r * 0.9 + 0.68) + bz * side,
+            bx * (r * 0.98 + 0.68) + bz * side,
             -0.72 - 0.04 * k,
-            bz * (r * 0.9 + 0.68) - bx * side,
+            bz * (r * 0.98 + 0.68) - bx * side,
           ],
         )
         bar.rotation.set(0.18 + 0.3 * k, b, 0)
@@ -1765,6 +1765,25 @@ export function createTheme(palette: Palette) {
       part(ring(r * 1.004, 0.008).rotateX(Math.PI / 2), 'rockDark', [0, cy, 0]),
       part(tuft(r * 0.42, 0.4), 'moss', on(2.5, 0.8)),
       part(box(0.02, 0.1, 0.014).rotateY(-1.4), 'moss', on(-1.4, 0.4)),
+      // Rust where the paint has gone: a patch on the shoulder and a streak run down from it
+      part(
+        mergeGeometries([
+          ball(r * 0.3, 0.7)
+            .scale(1, 1, 0.25)
+            .rotateY(1.7)
+            .translate(...on(1.7, 0.35, 0.97)),
+          box(r * 0.12, r * 0.5, 0.012)
+            .rotateY(1.7)
+            .translate(...on(1.7, -0.05, 1.0)),
+          ball(r * 0.2, 0.8)
+            .scale(1, 1, 0.25)
+            .rotateY(0.2)
+            .translate(...on(0.2, -0.45, 0.97)),
+        ])!,
+        'roof',
+        [0, 0, 0],
+      ),
+      part(tuft(r * 0.3, 0.4), 'moss', on(-2.2, -0.75, 1.15)),
     ]
     if (yellow) {
       const a = -0.75
@@ -2494,6 +2513,13 @@ export function createTheme(palette: Palette) {
       part(box(0.03, 0.34, 0.03), 'rockDark', [-0.23, 0.36, -0.14]),
       part(box(0.03, 0.34, 0.03), 'rockDark', [0.23, 0.36, -0.14]),
       part(box(0.6, 0.014, 0.28).rotateX(0.32), 'teal', [0, 0.5, -0.06]),
+      // The awning is patched with a rusty sheet and has moss in its fold
+      part(
+        box(0.16, 0.016, 0.12).rotateX(0.32).rotateY(0.15),
+        'roof',
+        [-0.19, 0.488, 0],
+      ),
+      part(tuft(0.07, 0.35), 'moss', [0.2, 0.522, -0.1]),
       ...[-0.2, 0, 0.2].map((x) =>
         part(box(0.012, 0.01, 0.28).rotateX(0.32), 'cream', [x, 0.51, -0.06]),
       ),
@@ -2587,19 +2613,44 @@ export function createTheme(palette: Palette) {
     const size = bounds.getSize(new THREE.Vector3())
     const w = Math.max(size.x, size.z)
     return [
-      part(new THREE.IcosahedronGeometry(w * 0.2, 0), 'leaf', [
-        -w * 0.5,
-        w * 0.14,
-        w * 0.25,
-      ]),
+      // The clump, and a tuft of the same green on the rubble, as one piece
       part(
-        box(w * 0.3, w * 0.05, w * 0.22)
-          .rotateZ(0.9)
-          .rotateY(0.3),
-        'rock',
-        [w * 0.56, w * 0.1, w * 0.2],
+        mergeGeometries([
+          new THREE.IcosahedronGeometry(w * 0.2, 0).translate(
+            -w * 0.5,
+            w * 0.14,
+            w * 0.25,
+          ),
+          new THREE.IcosahedronGeometry(w * 0.07, 0)
+            .scale(1, 0.5, 1)
+            .translate(w * 0.6, w * 0.15, w * 0.22),
+        ])!,
+        'leaf',
+        [0, 0, 0],
       ),
-      part(tube(w * 0.07, w * 0.17, 8), 'roof', [w * 0.5, w * 0.085, w * 0.42]),
+      // Broken concrete: one piece leaning on the wall, one lying where it fell
+      part(
+        mergeGeometries([
+          box(w * 0.2, w * 0.045, w * 0.18)
+            .rotateZ(1.0)
+            .rotateY(0.3)
+            .translate(w * 0.56, w * 0.085, w * 0.2),
+          box(w * 0.16, w * 0.04, w * 0.13)
+            .rotateZ(0.12)
+            .rotateY(0.7)
+            .translate(w * 0.6, w * 0.025, w * 0.36),
+        ])!,
+        'rock',
+        [0, 0, 0],
+      ),
+      // A rusty drum, tipped over
+      part(
+        tube(w * 0.055, w * 0.15, 8)
+          .rotateZ(Math.PI / 2)
+          .rotateY(0.5),
+        'roof',
+        [w * 0.42, w * 0.055, w * 0.47],
+      ),
     ]
   }
 
@@ -2682,9 +2733,11 @@ export function createTheme(palette: Palette) {
   // The lotus is the prize: drawn a size up
   for (const { geometry } of landmarks[0]) geometry.scale(1.25, 1.25, 1.25)
 
-  /** A closed Item with any other Outcome: a small flower bed. */
+  /** A closed Item with any other Outcome: a small flower bed in an old tyre. */
   const garden: Part[] = [
-    part(new THREE.CylinderGeometry(0.3, 0.3, 0.1, 12), 'moss', [0, 0.05, 0]),
+    // Planted in an old tyre
+    part(ring(0.29, 0.07).rotateX(Math.PI / 2), 'rockDark', [0, 0.06, 0]),
+    part(new THREE.CylinderGeometry(0.27, 0.27, 0.1, 12), 'moss', [0, 0.06, 0]),
     ...[
       [-0.1, -0.08],
       [0.12, -0.05],
@@ -2739,7 +2792,7 @@ export function createTheme(palette: Palette) {
       'roof',
       [0, 0.12, 0],
     ),
-    part(new THREE.SphereGeometry(0.06, 8, 6), 'glow', [0, 0.28, 0], true),
+    part(box(0.09, 0.09, 0.09), 'glow', [0, 0.28, 0], true),
     part(
       new THREE.CylinderGeometry(0.05, 0.07, 0.03, 6),
       'rockDark',
