@@ -1971,127 +1971,76 @@ export function createTheme(palette: Palette) {
   }
 
   /**
-   * The Home building, standing in the middle of the Home Island: a rounded cream and teal house
-   * with neon signs, lit rooms, a roof tank, a solar panel and a dish, half taken back by plants.
+   * Home: a big lotus pond. A ring of mossy stones holds still water; lily pads drift on it
+   * with small lotuses, and stepping stones lead out to a grassy mound in the middle, where one
+   * great lotus glows like Home's lamp.
    */
   function home(): THREE.Group {
     const g = new THREE.Group()
-    const b = (
-      w: number,
-      h: number,
-      d: number,
-      key: keyof Palette,
-      at: [number, number, number],
-      glow = false,
-    ) => mesh(new THREE.BoxGeometry(w, h, d), mat(key, glow), at)
-    const turned = (o: THREE.Mesh, x: number, y: number, z: number) => {
-      o.rotation.set(x, y, z)
-      return o
-    }
+    const R = 1.3
     g.add(
-      // Ground floor, the teal wing and the upper room with its rounded roof
-      b(1.5, 0.8, 1.1, 'cream', [-0.2, 0.4, 0]),
-      b(0.7, 1.5, 1.0, 'water', [0.85, 0.75, 0]),
-      b(1.0, 0.6, 0.9, 'cream', [-0.3, 1.1, -0.05]),
-      turned(
-        mesh(
-          new THREE.CylinderGeometry(0.45, 0.45, 1.0, 12, 1, false, 0, Math.PI),
-          mat('cream'),
-          [-0.3, 1.4, -0.05],
-        ),
-        0,
-        0,
-        Math.PI / 2,
-      ),
-      // Lit rooms, a door and a pink awning
-      b(0.5, 0.36, 0.04, 'glow', [-0.5, 0.45, 0.56], true),
-      b(0.6, 0.3, 0.04, 'glow', [-0.3, 1.12, 0.41], true),
-      b(0.26, 0.5, 0.04, 'wood', [0.15, 0.25, 0.56]),
-      turned(b(0.7, 0.04, 0.45, 'flower', [-0.55, 0.78, 0.72]), 0.35, 0, 0),
-      // Neon: a ring window on the teal wing, bars over the door, steps up to it
       mesh(
-        new THREE.TorusGeometry(0.2, 0.045, 8, 20),
-        mat('flower', true),
-        [0.85, 1.0, 0.52],
-      ),
-      mesh(
-        new THREE.CylinderGeometry(0.15, 0.15, 0.03, 16).rotateX(Math.PI / 2),
-        mat('glow', true),
-        [0.85, 1.0, 0.51],
-      ),
-      b(0.4, 0.06, 0.04, 'flower', [0.15, 0.62, 0.57], true),
-      b(0.4, 0.07, 0.3, 'flower', [0.15, 0.04, 0.85], true),
-      b(0.4, 0.07, 0.3, 'flower', [0.15, 0.1, 0.72], true),
-      // Roof: tank on legs, tilted solar panel, mast and dish
-      mesh(
-        new THREE.CylinderGeometry(0.22, 0.22, 0.34, 12),
-        mat('roof'),
-        [0.85, 1.92, -0.15],
-      ),
-      mesh(
-        new THREE.ConeGeometry(0.24, 0.12, 12),
-        mat('wood'),
-        [0.85, 2.15, -0.15],
-      ),
-      b(0.3, 0.25, 0.3, 'rockDark', [0.85, 1.62, -0.15]),
-      turned(b(0.5, 0.04, 0.36, 'rockDark', [0.15, 0.86, 0.2]), 0.5, 0, 0),
-      b(0.04, 0.7, 0.04, 'rockDark', [-0.7, 2.0, -0.2]),
-      mesh(
-        new THREE.SphereGeometry(0.06, 8, 6),
-        mat('flower', true),
-        [-0.7, 2.38, -0.2],
-      ),
-      turned(
-        mesh(
-          new THREE.SphereGeometry(0.24, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2),
-          mat('cream'),
-          [0.9, 1.6, 0.3],
-        ),
-        2.2,
-        0,
-        -0.4,
-      ),
-      // Taken back by plants: moss on the roofs, vines down the front, a lotus by the door
-      mesh(
-        new THREE.IcosahedronGeometry(0.3, 0).scale(1, 0.4, 1),
-        mat('moss'),
-        [-0.75, 0.86, 0.3],
-      ),
-      mesh(
-        new THREE.IcosahedronGeometry(0.26, 0).scale(1, 0.45, 1),
-        mat('lime'),
-        [-0.05, 1.86, -0.1],
-      ),
-      mesh(
-        new THREE.IcosahedronGeometry(0.22, 0),
-        mat('leaf'),
-        [1.25, 0.18, 0.4],
-      ),
-      b(0.06, 0.6, 0.05, 'moss', [0.62, 1.2, 0.52]),
-      b(0.06, 0.4, 0.05, 'lime', [1.08, 1.3, 0.52]),
-      b(0.06, 0.45, 0.05, 'moss', [-0.85, 0.58, 0.57]),
-      bent(-0.75, 0.55, 0.85, 0.02, 'leaf'),
-      ...lotus(-0.75, 0.55, 0.85, 0.5),
-      // Aged: rust plates, a damp stain, a crack, and rubble by the wall
-      b(0.03, 0.9, 0.5, 'roof', [1.21, 0.6, -0.1]),
-      b(0.4, 0.22, 0.03, 'rock', [-0.7, 0.12, 0.56]),
-      turned(b(0.02, 0.4, 0.03, 'rockDark', [0.3, 0.5, 0.56]), 0, 0, 0.4),
-      b(0.35, 0.2, 0.03, 'roof', [-0.55, 1.15, 0.41]),
-      mesh(
-        new THREE.IcosahedronGeometry(0.1, 0),
-        mat('rock'),
-        [-1.05, 0.07, 0.5],
-      ),
-      mesh(
-        new THREE.IcosahedronGeometry(0.06, 0),
-        mat('path'),
-        [-0.95, 0.04, 0.7],
+        wobbly(new THREE.CylinderGeometry(R, R * 0.96, 0.06, 28), 7),
+        mat('water'),
+        [0, 0.03, 0],
       ),
     )
-    g.position.set(-0.2, 0, 0.1)
-    const baked = bake(g)
-    baked.scale.setScalar(0.95)
-    return baked
+    // The rim: stones and moss in turn, so the pond reads as dug into the grass
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2
+      const k = R + 0.04 * Math.sin(i * 2.3)
+      const stone = mesh(
+        new THREE.DodecahedronGeometry(0.13 + 0.05 * Math.sin(i * 1.7) ** 2, 0),
+        mat(i % 3 ? 'rock' : 'moss'),
+        [Math.sin(a) * k, 0.05, Math.cos(a) * k],
+      )
+      stone.scale.y = 0.55
+      g.add(stone)
+    }
+    // Lily pads on the water; a few carry small lotuses
+    const pads: [number, number, number, 'leaf' | 'lime' | 'moss'][] = [
+      [-0.75, 0.35, 0.2, 'leaf'],
+      [-0.55, -0.6, 0.17, 'lime'],
+      [0.2, -0.85, 0.15, 'moss'],
+      [0.8, -0.35, 0.21, 'leaf'],
+      [0.7, 0.6, 0.16, 'lime'],
+      [-0.2, 0.9, 0.14, 'moss'],
+      [-0.95, -0.15, 0.13, 'lime'],
+    ]
+    pads.forEach(([x, z, r, key], i) => {
+      g.add(...pad(x, 0.07, z, r, key))
+      if (i % 2 === 0)
+        g.add(...lotus(x, 0.09, z, 0.22, i % 4 ? 'cream' : 'flower', 1, i))
+    })
+    // Stepping stones from the front edge out to the mound
+    for (const [x, z] of [
+      [-0.25, 1.05],
+      [-0.1, 0.72],
+    ])
+      g.add(
+        mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.08, 8), mat('rock'), [
+          x,
+          0.06,
+          z,
+        ]),
+      )
+    // The mound and Home's great lotus
+    const mound = mesh(
+      new THREE.IcosahedronGeometry(0.42, 1).scale(1, 0.35, 1),
+      mat('grass'),
+      [0, 0.08, 0.15],
+    )
+    g.add(
+      mound,
+      mesh(
+        new THREE.CylinderGeometry(0.4, 0.3, 0.12, 10),
+        mat('rock'),
+        [0, 0.02, 0.15],
+      ),
+      ...pad(0, 0.2, 0.15, 0.36, 'leaf'),
+      ...lotus(0, 0.24, 0.15, 0.95, 'flower', 1, 3),
+    )
+    return bake(g)
   }
 
   const dispose = () => mats.forEach((m) => m.dispose())
