@@ -181,6 +181,62 @@ export function createTheme(palette: Palette) {
         ]),
       )
     }
+    // Old-world bones in the rock: a drain pipe still trickling, and a slab of concrete with
+    // its rebar showing, so the land reads as a piece of a city, broken off and grown over
+    {
+      const a = rnd(50) * Math.PI * 2
+      const [sx, sz] = [Math.sin(a), Math.cos(a)]
+      const pipe = mesh(
+        new THREE.CylinderGeometry(0.15, 0.15, 0.9, 8).rotateX(Math.PI / 2),
+        mat('roof'),
+        [sx * r * 0.8, -1.0, sz * r * 0.8],
+      )
+      pipe.rotation.y = a
+      const lip = mesh(
+        new THREE.CylinderGeometry(0.19, 0.19, 0.08, 8).rotateX(Math.PI / 2),
+        mat('rockDark'),
+        [sx * (r * 0.8 + 0.45), -1.0, sz * (r * 0.8 + 0.45)],
+      )
+      lip.rotation.y = a
+      base.add(
+        pipe,
+        lip,
+        mesh(new THREE.BoxGeometry(0.07, 0.7, 0.07), mat('water'), [
+          sx * (r * 0.8 + 0.47),
+          -1.45,
+          sz * (r * 0.8 + 0.47),
+        ]),
+        mesh(
+          new THREE.IcosahedronGeometry(0.13, 0).scale(1, 0.5, 1),
+          mat('moss'),
+          [sx * (r * 0.8 + 0.3), -0.84, sz * (r * 0.8 + 0.3)],
+        ),
+      )
+      const b = a + 1.6 + 2.2 * rnd(51)
+      const [bx, bz] = [Math.sin(b), Math.cos(b)]
+      const slab = mesh(new THREE.BoxGeometry(0.5, 0.2, 1.1), mat('rock'), [
+        bx * r * 0.9,
+        -0.62,
+        bz * r * 0.9,
+      ])
+      slab.rotation.set(0.18, b, 0)
+      base.add(slab)
+      for (const [k, side] of [-0.14, 0.12].entries()) {
+        const bar = mesh(
+          new THREE.CylinderGeometry(0.014, 0.014, 0.34, 5).rotateX(
+            Math.PI / 2,
+          ),
+          mat('roof'),
+          [
+            bx * (r * 0.9 + 0.68) + bz * side,
+            -0.72 - 0.04 * k,
+            bz * (r * 0.9 + 0.68) - bx * side,
+          ],
+        )
+        bar.rotation.set(0.18 + 0.3 * k, b, 0)
+        base.add(bar)
+      }
+    }
     return base
   }
 
@@ -201,6 +257,28 @@ export function createTheme(palette: Palette) {
     const base = land(seed, r)
     g.add(base)
 
+    // A lump of broken concrete adrift below, rebar and all, among the rocks
+    {
+      const a = rnd(36) * Math.PI * 2
+      const [x, y, z] = [
+        Math.sin(a) * (r - 0.4),
+        -2.0 - rnd(37),
+        Math.cos(a) * (r - 0.4),
+      ]
+      const lump = mesh(new THREE.BoxGeometry(0.42, 0.3, 0.34), mat('rock'), [
+        x,
+        y,
+        z,
+      ])
+      lump.rotation.set(0.5, a, 0.3)
+      const bar = mesh(
+        new THREE.CylinderGeometry(0.014, 0.014, 0.4, 5),
+        mat('roof'),
+        [x + 0.08, y + 0.22, z],
+      )
+      bar.rotation.z = -0.5
+      g.add(lump, bar)
+    }
     // Rocks floating below, as if broken off
     for (let i = 0; i < 2; i++) {
       const a = rnd(30 + i) * Math.PI * 2
@@ -240,14 +318,16 @@ export function createTheme(palette: Palette) {
     // Things made of several pieces go up a level together; loose growth goes piece by piece
     const bunches = [
       [...decor],
-      // A piece of salvage on some islets, at the left rim, off the open ground
-      high || rnd(231) < 0.5 ? [] : moved(salvage(rnd), pre([-1.85, -0.1])),
+      // A piece of salvage on every islet, at the left rim, off the open ground
+      moved(salvage(rnd), pre([-1.85, -0.1])),
+      // What is left of the old world stands at the back rim, behind everything lived in
+      ruin(rnd, pre([-1.15, -1.9])),
       // The role's marker stands on the upper level, behind and left of the building
       moved(props(role), pre(high ? [-0.55, -1.15] : [-1.0, -1.0])),
     ]
     const under = shelf(seed, things)
     const loose = growth(tier, treeAt, seed, under)
-    decor.push(...bunches[1], ...bunches[2], ...loose)
+    decor.push(...bunches.slice(1).flat(), ...loose)
     // Smaller land, larger things on it, so each islet reads as a few big, different pieces
     base.scale.x *= LAND
     base.scale.z *= LAND
@@ -566,14 +646,283 @@ export function createTheme(palette: Palette) {
     new THREE.SphereGeometry(r, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2)
 
   /**
+   * What is left of an old building, one per islet, picked and turned by seed: a wall corner
+   * with an empty window, a rusted steel frame, or a row of broken columns. Concrete and rust
+   * under moss and vines, lower than the building that is lived in now.
+   */
+  function ruin(
+    rnd: (slot: number) => number,
+    [x, z]: readonly number[],
+  ): THREE.Object3D[] {
+    const b = (
+      w: number,
+      h: number,
+      d: number,
+      key: keyof Palette,
+      at: [number, number, number],
+      rz = 0,
+    ) => {
+      const o = mesh(new THREE.BoxGeometry(w, h, d), mat(key), at)
+      o.rotation.z = rz
+      return o
+    }
+    const moss = (
+      r: number,
+      at: [number, number, number],
+      key: keyof Palette = 'moss',
+    ) =>
+      mesh(new THREE.IcosahedronGeometry(r, 0).scale(1, 0.5, 1), mat(key), at)
+    const bar = (at: [number, number, number], rz: number) => {
+      const o = mesh(
+        new THREE.CylinderGeometry(0.012, 0.012, 0.24, 5),
+        mat('roof'),
+        at,
+      )
+      o.rotation.z = rz
+      return o
+    }
+    const pick = Math.floor(rnd(210) * 3)
+    const out: THREE.Object3D[] =
+      pick === 0
+        ? [
+            // Two piers, the sill between them and half a lintel: a window with no glass
+            b(0.22, 0.75, 0.12, 'rock', [-0.3, 0.375, 0]),
+            b(0.22, 0.45, 0.12, 'rock', [0.3, 0.225, 0]),
+            b(0.4, 0.2, 0.12, 'rock', [0, 0.1, 0]),
+            b(0.3, 0.12, 0.12, 'rock', [-0.08, 0.66, 0], -0.12),
+            // The side wall, stepping down to nothing
+            b(0.12, 0.42, 0.45, 'path', [-0.35, 0.21, 0.28]),
+            b(0.12, 0.2, 0.3, 'path', [-0.35, 0.1, 0.62]),
+            bar([0.26, 0.55, 0], 0.3),
+            bar([0.36, 0.53, 0.02], -0.25),
+            moss(0.14, [-0.3, 0.77, 0]),
+            moss(0.1, [0.02, 0.22, 0.03], 'lime'),
+            b(0.05, 0.4, 0.03, 'moss', [-0.22, 0.5, 0.07]),
+            moss(0.07, [-0.22, 0.3, 0.08], 'lime'),
+          ]
+        : pick === 1
+          ? [
+              // Steel posts on concrete footings, one leaning, a beam and a brace still up
+              b(0.16, 0.1, 0.16, 'rock', [-0.3, 0.05, 0]),
+              b(0.16, 0.1, 0.16, 'rock', [0.3, 0.05, 0]),
+              b(0.06, 0.9, 0.06, 'roof', [-0.3, 0.5, 0]),
+              b(0.06, 0.7, 0.06, 'roof', [0.33, 0.4, 0], -0.12),
+              b(0.72, 0.06, 0.06, 'roof', [0.02, 0.86, 0], -0.2),
+              b(0.05, 0.6, 0.05, 'rockDark', [-0.05, 0.42, 0], 0.85),
+              // A scrap of cladding hangs on, and the vines have the rest
+              b(0.26, 0.3, 0.02, 'cloud', [-0.14, 0.72, 0.04], -0.2),
+              b(0.04, 0.45, 0.04, 'moss', [0.2, 0.6, 0.02]),
+              moss(0.08, [0.2, 0.36, 0.02], 'lime'),
+              moss(0.12, [-0.3, 0.97, 0]),
+              moss(0.13, [0.34, 0.04, 0.1]),
+            ]
+          : [
+              // Three columns of different heights, and the fourth fallen in front of them
+              ...[0.7, 0.42, 0.24].map((h, k) =>
+                mesh(new THREE.CylinderGeometry(0.09, 0.1, h, 8), mat('path'), [
+                  -0.34 + 0.34 * k,
+                  h / 2,
+                  0,
+                ]),
+              ),
+              b(0.26, 0.06, 0.26, 'rock', [-0.34, 0.73, 0]),
+              (() => {
+                const o = mesh(
+                  new THREE.CylinderGeometry(0.09, 0.09, 0.5, 8).rotateZ(
+                    Math.PI / 2,
+                  ),
+                  mat('path'),
+                  [0.12, 0.09, 0.34],
+                )
+                o.rotation.y = 0.4
+                return o
+              })(),
+              bar([0.34, 0.3, 0], 0.2),
+              moss(0.13, [-0.34, 0.79, 0]),
+              moss(0.1, [0, 0.45, 0], 'lime'),
+              moss(0.12, [0.14, 0.2, 0.34]),
+              b(0.04, 0.35, 0.03, 'moss', [-0.26, 0.5, 0.06]),
+            ]
+    const g = new THREE.Group()
+    g.add(...out)
+    g.position.set(x, 0, z)
+    g.rotation.y = 0.35 + (rnd(211) - 0.5) * 0.7
+    return [g]
+  }
+
+  /**
    * One piece of salvage per islet, picked by seed, so islets differ: rusty barrels, a broken
-   * pillar with its rebar showing, or old tyres gone to moss.
+   * pillar with its rebar showing, old tyres gone to moss, a car husk with a flower growing
+   * through it, a leaning utility pole trailing its wire, or a bent road sign. Each carries
+   * moss: the old world, grown over.
    */
   function salvage(rnd: (slot: number) => number): THREE.Object3D[] {
     const a = Math.PI + (rnd(121) - 0.5) * 3
     const x = Math.sin(a) * 1.8
     const z = Math.cos(a) * 1.8
-    const pick = Math.floor(rnd(200) * 3)
+    const pick = Math.floor(rnd(200) * 6)
+    // The bigger pieces are built round the origin, then set down whole and turned
+    const set = (objs: THREE.Object3D[]) => {
+      const g = new THREE.Group()
+      g.add(...objs)
+      g.position.set(x, 0, z)
+      g.rotation.y = (rnd(201) - 0.5) * 1.6
+      return [g]
+    }
+    const turned = (o: THREE.Mesh, rx: number, ry: number, rz: number) => {
+      o.rotation.set(rx, ry, rz)
+      return o
+    }
+    if (pick === 3) {
+      // A car husk, sunk on its rims, moss on the roof and a flower up through the bonnet
+      const wheel = (wx: number, wz: number) =>
+        mesh(
+          new THREE.CylinderGeometry(0.09, 0.09, 0.06, 8).rotateX(Math.PI / 2),
+          mat('rockDark'),
+          [wx, 0.07, wz],
+        )
+      return set([
+        turned(
+          mesh(
+            new THREE.BoxGeometry(0.72, 0.16, 0.34),
+            mat('roof'),
+            [0, 0.17, 0],
+          ),
+          0,
+          0,
+          0.06,
+        ),
+        mesh(
+          new THREE.BoxGeometry(0.34, 0.15, 0.3),
+          mat('tech'),
+          [-0.06, 0.32, 0],
+        ),
+        mesh(
+          new THREE.BoxGeometry(0.36, 0.09, 0.26),
+          mat('rockDark'),
+          [-0.06, 0.32, 0],
+        ),
+        wheel(0.24, 0.17),
+        wheel(-0.24, 0.17),
+        wheel(0.24, -0.17),
+        wheel(-0.24, -0.17),
+        mesh(
+          new THREE.IcosahedronGeometry(0.16, 0).scale(1.2, 0.4, 1),
+          mat('moss'),
+          [-0.08, 0.41, 0],
+        ),
+        mesh(
+          new THREE.IcosahedronGeometry(0.1, 0).scale(1, 0.5, 1),
+          mat('lime'),
+          [0.3, 0.27, 0.08],
+        ),
+        mesh(
+          new THREE.CylinderGeometry(0.012, 0.012, 0.26, 5),
+          mat('moss'),
+          [0.24, 0.38, -0.04],
+        ),
+        mesh(
+          new THREE.SphereGeometry(0.06, 6, 5),
+          mat('flower', true),
+          [0.24, 0.53, -0.04],
+        ),
+      ])
+    }
+    if (pick === 4) {
+      // A utility pole, leaning, one wire still hanging from its crossbar, a vine up it
+      const lean = 0.22
+      const pole = new THREE.Group()
+      pole.add(
+        mesh(
+          new THREE.CylinderGeometry(0.035, 0.045, 1.5, 6),
+          mat('wood'),
+          [0, 0.75, 0],
+        ),
+        mesh(new THREE.BoxGeometry(0.6, 0.05, 0.05), mat('wood'), [0, 1.3, 0]),
+        ...[-0.25, 0.25].map((dx) =>
+          mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.07, 6), mat('cream'), [
+            dx,
+            1.36,
+            0,
+          ]),
+        ),
+        // The wire: one end still on its insulator, the rest hanging slack
+        mesh(
+          new THREE.BoxGeometry(0.012, 0.7, 0.012),
+          mat('rockDark'),
+          [0.25, 0.98, 0],
+        ),
+        mesh(
+          new THREE.BoxGeometry(0.07, 0.8, 0.07),
+          mat('moss'),
+          [0.03, 0.4, 0.02],
+        ),
+        mesh(
+          new THREE.IcosahedronGeometry(0.1, 0),
+          mat('lime'),
+          [0.05, 0.85, 0.03],
+        ),
+        mesh(
+          new THREE.IcosahedronGeometry(0.09, 0).scale(1, 0.6, 1),
+          mat('moss'),
+          [-0.25, 1.35, 0],
+        ),
+      )
+      pole.rotation.z = lean
+      return set([
+        pole,
+        mesh(
+          new THREE.IcosahedronGeometry(0.16, 0).scale(1, 0.45, 1),
+          mat('moss'),
+          [0.02, 0.04, 0.05],
+        ),
+      ])
+    }
+    if (pick === 5) {
+      // A road sign, its post bent, paint faded, rust at one corner, by a block of old kerb
+      const sign = new THREE.Group()
+      sign.add(
+        mesh(
+          new THREE.CylinderGeometry(0.02, 0.02, 0.9, 5),
+          mat('rockDark'),
+          [0, 0.45, 0],
+        ),
+        mesh(
+          new THREE.BoxGeometry(0.42, 0.3, 0.03),
+          mat('panel'),
+          [0, 0.95, 0],
+        ),
+        mesh(
+          new THREE.BoxGeometry(0.3, 0.05, 0.035),
+          mat('cream'),
+          [0, 0.98, 0],
+        ),
+        mesh(
+          new THREE.BoxGeometry(0.14, 0.1, 0.036),
+          mat('roof'),
+          [0.14, 0.85, 0],
+        ),
+      )
+      sign.rotation.set(0.1, 0, -0.3)
+      return set([
+        sign,
+        turned(
+          mesh(
+            new THREE.BoxGeometry(0.4, 0.12, 0.16),
+            mat('rock'),
+            [0.32, 0.05, 0.12],
+          ),
+          0,
+          0.5,
+          0.12,
+        ),
+        mesh(
+          new THREE.IcosahedronGeometry(0.12, 0).scale(1, 0.45, 1),
+          mat('moss'),
+          [0.3, 0.13, 0.1],
+        ),
+      ])
+    }
     if (pick === 0) {
       const tipped = mesh(
         new THREE.CylinderGeometry(0.13, 0.13, 0.34, 10),
@@ -2148,7 +2497,10 @@ export function createTheme(palette: Palette) {
       for (const { geometry } of design) geometry.scale(3.3, 3.3, 3.3)
     }
 
-  /** A leafy clump at a building's foot. */
+  /**
+   * What every building shares, whatever its style: a leafy clump at its foot on one side, and
+   * on the other a slab of old concrete leaning on the wall by a rusty drum.
+   */
   function overgrow(design: Part[]): Part[] {
     const bounds = new THREE.Box3()
     for (const { geometry } of design) {
@@ -2163,6 +2515,14 @@ export function createTheme(palette: Palette) {
         w * 0.14,
         w * 0.25,
       ]),
+      part(
+        box(w * 0.3, w * 0.05, w * 0.22)
+          .rotateZ(0.9)
+          .rotateY(0.3),
+        'rock',
+        [w * 0.56, w * 0.1, w * 0.2],
+      ),
+      part(tube(w * 0.07, w * 0.17, 8), 'roof', [w * 0.5, w * 0.085, w * 0.42]),
     ]
   }
 
@@ -2465,6 +2825,21 @@ export function createTheme(palette: Palette) {
       if (i % 3 === 0)
         g.add(...lotus(x, 0.09, z, 0.24, i % 2 ? 'cream' : 'flower', 1, i))
     })
+    // The old world here too (#158): a ruin at the back rim and salvage at the left, half sunk
+    // in the pond, sized and placed as on every islet
+    const rnd = (slot: number) => rand(seed, slot)
+    for (const o of [
+      ...ruin(rnd, pre([-1.15, -1.9])),
+      ...moved(salvage(rnd), pre([-1.85, -0.1])),
+    ]) {
+      o.position.set(
+        o.position.x * LAND,
+        o.position.y * DECOR,
+        o.position.z * LAND,
+      )
+      o.scale.multiplyScalar(DECOR)
+      g.add(o)
+    }
     // The way in: pads from the front left up to the door
     for (const [x, z, rr] of [
       [-1.8, 1.25, 0.24],
@@ -2500,6 +2875,22 @@ export function createTheme(palette: Palette) {
       new THREE.CylinderGeometry(rr, rr, 0.04, 14).rotateX(Math.PI / 2)
     g.add(
       ...pad(0, 0.07, 0, 1.15, 'leaf'),
+      // Rubble at the house's foot, with moss on it
+      mesh(
+        new THREE.DodecahedronGeometry(0.14, 0),
+        mat('rock'),
+        [0.75, 0.1, 0.55],
+      ),
+      mesh(
+        new THREE.DodecahedronGeometry(0.09, 0),
+        mat('rockDark'),
+        [0.9, 0.08, 0.3],
+      ),
+      mesh(
+        new THREE.IcosahedronGeometry(0.1, 0).scale(1, 0.5, 1),
+        mat('moss'),
+        [0.75, 0.2, 0.55],
+      ),
       ...lotus(0, 0.12, 0, 1.9, 'flower', 1, seed),
       tower(0.42, 0.5, 1.5, 'cream', 0.95),
       // Seed-pod roof with its seeds, and a bud on top
