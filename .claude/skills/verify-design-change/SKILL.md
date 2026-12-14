@@ -154,3 +154,5 @@ From past World issues. Each one is a rule a change must not break.
   never one dark rust over everything; the building's own colours lead (#183)
 - A boat is moored where the water meets the islet's rim, against its landing: the pier stays
   over water and the steps are short (#186, #189)
+- Plants are never bare blobs in a row: each has a leaf shape and silhouette, and kind, size
+  and spacing vary round an islet and from islet to islet (#191)
