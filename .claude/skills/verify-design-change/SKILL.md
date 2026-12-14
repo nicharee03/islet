@@ -93,3 +93,6 @@ From past World issues. Each one is a rule a change must not break.
   left up to the building, and lily pads arrive at the pond (#139, replaces #135)
 - Open ground must not read as a path: no sand colour, no tapering trail, no lined edges.
   A glade is a broad soft patch of lighter grass (#141)
+- Islets are composed like the reference pictures: the building stands back and to one side,
+  the front is open ground, and water crosses it in a wide bend to a long fall off the rim.
+  A building in the middle leaves no room for the eye to travel (#144)

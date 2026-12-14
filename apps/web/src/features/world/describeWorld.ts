@@ -315,12 +315,12 @@ export const PLATFORM = 0.36
 /**
  * The upper level of an islet: a round of land one step up, relative to the islet's centre.
  * Every islet has one, so the land is terraced. It takes in the building when that is raised
- * (see raisedSpot), and otherwise sits at the back, clear of the middle.
+ * (see raisedSpot), and otherwise sits at the back left, clear of the building.
  */
 export function upperLevel(stageId: number, things: number) {
   return raisedSpot(stageId, things) < 0
-    ? { x: -0.65, z: -1.1, r: 0.95 }
-    : { x: -0.3, z: -0.4, r: 1.3 }
+    ? { x: -1.0, z: -1.0, r: 0.85 }
+    : { x: 0.25, z: -0.85, r: 1.2 }
 }
 
 /** How high the land is at a place on an islet: PLATFORM on its upper level, 0 elsewhere. */
@@ -366,11 +366,12 @@ export const WAY_IN: [number, number] = [-2.0, 1.55]
 export const WAY_OUT: [number, number] = [1.8, 0.85]
 
 /**
- * Where objects stand on an islet, relative to its centre: one big building in the middle,
- * and the Cluster, when there is one, at the front right, clear of the way in.
+ * Where objects stand on an islet, relative to its centre: one big building set back and to
+ * the right, so the front left is open ground for the eye to cross, and the Cluster, when
+ * there is one, at the front right, clear of the way in.
  */
 export const SPOTS: [number, number][] = [
-  [0, 0.1],
+  [0.5, -0.55],
   [1.0, 1.82],
 ]
 
