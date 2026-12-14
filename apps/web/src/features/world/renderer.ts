@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { SPOTS, WAY_IN, WAY_OUT, type World } from './describeWorld'
+import { shelf, SPOTS, WAY_IN, WAY_OUT, type World } from './describeWorld'
 import { buildingStyle, createTheme, readPalette, type Part } from './theme'
 
 /** A label drawn as HTML over the canvas, kept over its point in the World, and on its Island. */
@@ -77,7 +77,15 @@ export function renderWorld(
         // centre and miss the paths; turn the paths with the layout if phones need the walk.
         const across = world.layout === 'across'
         const [ax, az] = across ? WAY_OUT : [0, 0]
-        const [bx, bz] = across ? WAY_IN : [0, 0]
+        const pond = shelf(
+          zone.stageId,
+          zone.objects.length + (zone.cluster ? 1 : 0),
+        )
+        const [bx, bz] = !across
+          ? [0, 0]
+          : pond.pond
+            ? [pond.x, pond.z]
+            : WAY_IN
         for (const t of across ? [0.2, 0.4, 0.6, 0.8] : [0.4, 0.5, 0.6]) {
           const s = theme.stone(zone.stageId + t * 10)
           s.scale.setScalar(0.7 + 0.5 * t)

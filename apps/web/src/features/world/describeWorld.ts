@@ -344,6 +344,30 @@ export function raisedSpot(stageId: number, things: number) {
   return things > 0 && r - Math.floor(r) < 0.5 ? 0 : -1
 }
 
+/**
+ * The small shelf that hangs under an islet's rim, relative to the islet's centre, and whether
+ * it is there at all: islets differ, so it is on most, not all, and at its own place on the
+ * left or front rim. `a` is its angle round the rim. It holds a pond, and it is the way in:
+ * a stream leaves the islet here, and lily pads arrive here. The same Stage always answers
+ * the same.
+ */
+export function shelf(stageId: number, things: number) {
+  const stream = raisedSpot(stageId, things) === 0
+  const r = (k: number) => {
+    const v = Math.sin(stageId * k) * 6151.3
+    return v - Math.floor(v)
+  }
+  // A stream needs the open ground at the front left; a still pond can sit further round
+  const spots = stream ? [0.54, 0.8, 1.05] : [0.3, 0.54, 1.05, 1.6]
+  const a = spots[Math.floor(r(7.77) * spots.length)]
+  return {
+    a,
+    x: -Math.sin(a) * 2.51,
+    z: Math.cos(a) * 2.51,
+    pond: r(3.31) >= 0.35,
+  }
+}
+
 /** How high an islet floats, from -1 to 1. The same Stage always floats at the same height. */
 export function isletHeight(stageId: number) {
   const r = Math.sin(stageId * 12.9898) * 43758.5453
@@ -357,8 +381,8 @@ function roleOf(i: number, n: number): ZoneRole {
 }
 
 /**
- * The line every islet is laid out along, relative to its centre: in at the front left, by the
- * pond, up to the building, out at the right rim. No path is paved along it. Water and open
+ * The line every islet is laid out along, relative to its centre: in at the front left, at
+ * the pond shelf where there is one (see shelf), up to the building, out at the right rim. No path is paved along it. Water and open
  * ground mark it, and what stands on the islet keeps to its sides. An Island's lily pads run
  * from one islet's way out to the next one's way in, so the eye walks the whole Island.
  */

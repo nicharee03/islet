@@ -6,6 +6,7 @@ import {
   describeWorld,
   HOME,
   ISLAND_SPACING,
+  shelf,
   SPOTS,
   ZONE_SPACING,
 } from './describeWorld'
@@ -254,6 +255,15 @@ describe('describeWorld', () => {
   it('gives every object its own spot until the islet is full', () => {
     expect(new Set(SPOTS.map(String)).size).toBe(SPOTS.length)
     expect(SPOTS.length).toBeGreaterThan(CLUSTER_THRESHOLD)
+  })
+
+  it('varies the pond shelf from islet to islet, the same each time', () => {
+    const shelves = Array.from({ length: 40 }, (_, id) => shelf(id + 1, 1))
+    expect(shelves).toEqual(shelves.map((_, id) => shelf(id + 1, 1)))
+    expect(new Set(shelves.map((s) => s.pond)).size).toBe(2)
+    expect(new Set(shelves.map((s) => s.a)).size).toBeGreaterThan(2)
+    // Never on the right, where the way out is
+    expect(shelves.every((s) => s.x < 0)).toBe(true)
   })
 
   it('shows every Item in a Zone at the threshold, and gathers the rest into a Cluster above it', () => {
