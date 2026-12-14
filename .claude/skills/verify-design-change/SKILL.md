@@ -105,3 +105,6 @@ From past World issues. Each one is a rule a change must not break.
   not all, at its own place on the rim; whatever belongs to it follows it (#148)
 - One look per kind of thing: there is one pond platform, the pond shelf. A waterfall runs
   from the rim to it and ends there; no fall passes through a platform (#150)
+- Only water is a water colour: nothing that holds things (a boat, a trough) is teal inside,
+  or it reads as flooded (#151)
+- Animals take colours a real one has: koi are white, red-orange and black, with pale fins (#151)

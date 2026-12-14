@@ -213,7 +213,7 @@ export function createTheme(palette: Palette) {
     // things only: the building, or the role's marker. The rest is left as open grass.
     const high = raisedSpot(seed, things) === 0
     const groveSide = 1
-    const groveAt = pre([1.85, 0.25])
+    const groveAt = pre([1.85, -0.5])
     const treeAt = pre([1.45, -1.5])
     decor.push(
       ...grove(groveAt[0], groveAt[1], 0.36, Math.floor(rnd(40) * 3), rnd, 41),
@@ -987,8 +987,8 @@ export function createTheme(palette: Palette) {
   }
 
   /**
-   * The last Zone's marker: a little wooden rowing boat docked at a jetty on the islet's right
-   * rim, where no stepping stones lead on. A red cushion in the bow, its lantern lit, tied
+   * The last Zone's marker: a little rowing boat moored at a plank dock on the islet's right
+   * rim, where no stepping stones lead on. Green hull, wooden inside, a red cushion in the bow, its lantern lit, tied
    * fore and aft: where things end up, ready to set off again.
    */
   function rowboat(): THREE.Object3D[] {
@@ -1022,10 +1022,11 @@ export function createTheme(palette: Palette) {
             Math.PI / 2,
           ).scale(1, 0.7, 1),
         ),
-        mat('wood'),
+        mat('teal'),
         [0, 0, 0],
       ),
-      // The pale gunwale, the green floor inside it, and two sand thwarts
+      // Green outside, wood inside, so it never reads as full of water: the pale gunwale,
+      // the plank floor inside it, two pale thwarts and a red fender on each side
       mesh(
         hull(new THREE.TorusGeometry(0.22, 0.016, 6, 20).rotateX(Math.PI / 2)),
         mat('cream'),
@@ -1033,8 +1034,15 @@ export function createTheme(palette: Palette) {
       ),
       mesh(
         hull(new THREE.CylinderGeometry(0.205, 0.205, 0.02, 14)),
-        mat('teal'),
+        mat('wood'),
         [0, -0.035, 0],
+      ),
+      ...[-1, 1].map((side) =>
+        mesh(
+          new THREE.SphereGeometry(0.035, 8, 6).scale(2.2, 1, 1),
+          mat('roof'),
+          [0.02, -0.02, side * 0.19],
+        ),
       ),
       mesh(
         new THREE.BoxGeometry(0.07, 0.02, 0.32),
@@ -1086,15 +1094,66 @@ export function createTheme(palette: Palette) {
       key: keyof Palette,
       at: [number, number, number],
     ) => mesh(new THREE.BoxGeometry(w, h, d), mat(key), at)
-    return [
-      boat,
-      b(0.42, 0.04, 1.8, 'wood', [2.32, 0.03, 0.55]),
-      ...[-0.3, 1.4].flatMap((z) => [
-        b(0.06, 0.5, 0.06, 'wood', [2.5, 0, z]),
-        b(0.2, 0.015, 0.015, 'cream', [2.59, 0.2, z]),
-      ]),
-      b(0.05, 0.4, 0.05, 'wood', [2.5, -0.12, 0.55]),
-    ]
+    // The dock: a deck of worn planks laid crosswise, none quite the same length or quite
+    // square, with a lower landing at its far end
+    const planks = Array.from({ length: 12 }, (_, k) => {
+      const low = k > 8
+      const plank = b(
+        (low ? 0.5 : 0.62) + 0.08 * Math.sin(k * 2.3),
+        0.035,
+        0.17,
+        k % 3 === 1 ? 'rock' : 'wood',
+        [
+          2.36 + 0.03 * Math.sin(k * 1.7),
+          low ? -0.07 : 0.04 + 0.008 * (k % 2),
+          -0.32 + k * 0.19,
+        ],
+      )
+      plank.rotation.y = 0.05 * Math.sin(k * 3.1)
+      return plank
+    })
+    // Posts at the corners stand proud of the deck; the outer pair are wrapped in rope and
+    // hold the mooring lines, and a red buoy hangs from one
+    const posts = [
+      [2.08, -0.38],
+      [2.66, -0.38],
+      [2.66, 1.28],
+      [2.08, 1.28],
+      [2.62, 1.86],
+    ].flatMap(([x, z], k) => {
+      const tall = 0.62 + 0.1 * Math.sin(k * 2.1)
+      const post = b(0.07, tall, 0.07, 'rockDark', [x, tall / 2 - 0.36, z])
+      post.rotation.y = 0.3 * k
+      const moored = k === 1 || k === 2
+      return [
+        post,
+        ...(moored
+          ? [
+              mesh(
+                new THREE.TorusGeometry(0.05, 0.016, 5, 10).rotateX(
+                  Math.PI / 2,
+                ),
+                mat('cream'),
+                [x, tall - 0.44, z],
+              ),
+              b(0.26, 0.015, 0.015, 'cream', [x + 0.13, 0.16, z]),
+            ]
+          : []),
+      ]
+    })
+    const buoy = mesh(
+      new THREE.SphereGeometry(0.06, 8, 6),
+      mat('roof'),
+      [2.72, 0.02, 1.3],
+    )
+    buoy.scale.y = 1.3
+    const mossy = mesh(
+      new THREE.IcosahedronGeometry(0.06, 0),
+      mat('moss'),
+      [2.08, 0.3, -0.38],
+    )
+    mossy.scale.y = 0.5
+    return [boat, ...planks, ...posts, buoy, mossy]
   }
 
   /** A stepping stone between islets: a flat lily pad, its slit turned its own way. */
@@ -1826,13 +1885,17 @@ export function createTheme(palette: Palette) {
     return bake(g)
   }
 
-  /** A koi that flies round an islet, nose towards +x. Each one gets its own colours. */
+  /**
+   * A koi that flies round an islet, nose towards +x. Each takes one of the real patterns:
+   * white with red patches, the same with black spots, or orange all over with a pale back.
+   * Fins are always pale, as on a real koi.
+   */
   function koi(seed: number): THREE.Group {
-    const [body, patch] = (
+    const [body, patch, spot] = (
       [
-        ['cream', 'tech'],
-        ['tech', 'cream'],
-        ['gold', 'flower'],
+        ['cream', 'roof', null],
+        ['cream', 'roof', 'rockDark'],
+        ['tech', 'cream', null],
       ] as const
     )[Math.floor(rand(seed, 70) * 3)]
     const g = new THREE.Group()
@@ -1845,7 +1908,7 @@ export function createTheme(palette: Palette) {
     ) => {
       const f = mesh(
         new THREE.ConeGeometry(0.16, long, 4).scale(1, 1, 0.2),
-        mat(patch),
+        mat('cream'),
         [x, y, z],
       )
       f.rotation.z = turn
@@ -1870,14 +1933,27 @@ export function createTheme(palette: Palette) {
       ),
       mesh(
         new THREE.SphereGeometry(0.04, 6, 5),
-        mat('wood'),
+        mat('rockDark'),
         [0.4, 0.06, 0.11],
       ),
       mesh(
         new THREE.SphereGeometry(0.04, 6, 5),
-        mat('wood'),
+        mat('rockDark'),
         [0.4, 0.06, -0.11],
       ),
+      ...(spot
+        ? [
+            [0.0, 0.2, 0.08, 0.07],
+            [-0.32, 0.14, -0.06, 0.06],
+            [0.3, 0.17, -0.07, 0.05],
+          ].map(([x, y, z, r]) =>
+            mesh(
+              new THREE.SphereGeometry(r, 6, 5).scale(1, 0.5, 1),
+              mat(spot),
+              [x, y, z],
+            ),
+          )
+        : []),
       // A long forked tail, then the back fin
       fin(-0.72, 0.16, 0, 0.7, -2.2),
       fin(-0.72, -0.16, 0, 0.7, -0.95),
