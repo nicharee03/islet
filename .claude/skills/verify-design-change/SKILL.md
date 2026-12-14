@@ -165,5 +165,7 @@ From past World issues. Each one is a rule a change must not break.
 - Plants grow in clusters, one kind to a cluster, never as singles in a row. Three tiers step
   down from the back: tall stands at the back rim, mid-height drifts in front, short patches
   nearest. Rim growth hangs in bunches of one kind with bare stone between (#197)
+- Nothing small grows at the back: the back rim carries tall plants and hanging stems only;
+  mid-height drifts stand at the sides and short patches further forward (#197)
 - Heads carry their parts: a bud has sepals and folded petals, a pod has a rim, seeds and a
   withered petal (#197)

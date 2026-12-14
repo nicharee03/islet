@@ -590,13 +590,15 @@ export function createTheme(palette: Palette) {
       let a = rnd(700) * Math.PI * 2
       const stop = a + Math.PI * 2 - 0.15
       // In bunches: two or three of one kind side by side, then bare stone
-      let [kind, left] = [0, 0]
+      let [bunch, left] = [0, 0]
       for (let i = 0; a < stop; i++) {
         if (!left) {
-          kind = Math.floor(rnd(710 + i) * 5)
+          bunch = Math.floor(rnd(710 + i) * 5)
           left = 2 + Math.floor(rnd(715 + i) * 2)
         }
         left--
+        // Along the back only what hangs down: nothing small stands up behind the tall plants
+        const kind = Math.cos(a + base.rotation.y) < -0.1 ? 0 : bunch
         const [sx, sz] = [Math.sin(a), Math.cos(a)]
         const reach = r * edge(a, seed)
         const [px, pz] = [sx * reach, sz * reach]
@@ -1140,8 +1142,8 @@ export function createTheme(palette: Palette) {
     ]
     const under = shelf(seed, things)
     // Plants grow in clusters, one kind to a cluster, so an islet reads as a few bunches. Three
-    // tiers step down from the back rim: tall stands at the rim, mid-height drifts in front of
-    // them, short patches nearest. Each tier is smaller than the one behind it
+    // tiers step down from the back rim: tall stands at the rim, mid-height drifts at the
+    // sides, short patches forward of those. Each tier is smaller than the one behind it
     const back: THREE.Object3D[] = []
     const cluster = (tier: number, turn: number, d: number, k: number) => {
       const a = Math.PI + turn + 0.14 * (rnd(60 + k) - 0.5)
@@ -1163,7 +1165,10 @@ export function createTheme(palette: Palette) {
           0,
           cz + Math.cos(t) * out * 0.7,
         ]
-        const big = i ? 0.65 + 0.3 * rnd(170 + k * 9 + i) : 1.1
+        // The smaller ones stand in front, the bigger behind
+        const big = i
+          ? 0.92 - 0.14 * (Math.cos(t) + 1) + 0.1 * rnd(170 + k * 9 + i)
+          : 1.1
         const s = seed + k * 10 + i
         if (tier === 0 && kind === 0) {
           // A stand of lotus, each stalk at its own moment, young leaves among them
@@ -1240,8 +1245,15 @@ export function createTheme(palette: Palette) {
       }
     }
     ;[-0.45, 0.95].forEach((turn, k) => cluster(0, turn, 2.15, k))
-    ;[-1.0, -0.15, 1.25].forEach((turn, k) => cluster(1, turn, 1.85, 2 + k))
-    ;[-1.3, -0.6, 0.6].forEach((turn, k) => cluster(2, turn, 1.6, 6 + k))
+    // Mid-height drifts at the sides; short patches further forward still, on the right and
+    // at the left side: nothing small at the back, and the front left stays open
+    ;[-1.05, -1.5, 1.15].forEach((turn, k) => cluster(1, turn, 1.9, 2 + k))
+    for (const [k, [turn, d]] of [
+      [1.45, 1.55],
+      [-1.95, 1.95],
+      [-2.3, 2.05],
+    ].entries())
+      cluster(2, turn, d, 6 + k)
     // Reeds stand tallest of the low growth, in three clumps along the back
     for (const [k, turn] of [-0.75, 0.1, 0.8].entries()) {
       const a = Math.PI + turn
