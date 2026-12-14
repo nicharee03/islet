@@ -341,11 +341,23 @@ export function createTheme(palette: Palette) {
       const tilt = lean + 0.12 + 0.3 * rand(seed, 70 + k)
       const way = lean ? turn + (k - (n - 1) / 2) * 0.5 : k * 2.2 + seed
       out.push(stalk(at, h, tilt, way, 0.01))
-      for (let f = 0; f < 4; f++) {
+      // A leaf part way up, flat, on alternate sides
+      const leaf = mesh(
+        new THREE.CircleGeometry(0.05 + 0.05 * tall, 5)
+          .scale(1, 0.45, 1)
+          .rotateX(-Math.PI / 2)
+          .translate(0.05 + 0.05 * tall, 0, 0),
+        mat('leaf'),
+        top(at, h * 0.4, tilt, way),
+      )
+      leaf.rotation.y = way + (k % 2 ? 0 : Math.PI)
+      leaf.castShadow = false
+      out.push(leaf)
+      for (let f = 0; f < 3; f++) {
         // A spike climbs the stalk; a head sits in a ring at its top
         const [x, y, z] =
           key === 'panel'
-            ? top(at, h * (0.55 + 0.15 * f), tilt, way)
+            ? top(at, h * (0.55 + 0.2 * f), tilt, way)
             : top(at, h, tilt, way)
         const ring = key === 'panel' ? 0 : 0.035 + 0.01 * tall
         const bloom = mesh(
@@ -355,9 +367,9 @@ export function createTheme(palette: Palette) {
           ),
           mat(key),
           [
-            x + Math.sin(f * 1.57 + k) * ring,
-            y + (f === 3 && key !== 'panel' ? 0.015 : 0),
-            z + Math.cos(f * 1.57 + k) * ring,
+            x + Math.sin(f * 2.09 + k) * ring,
+            y,
+            z + Math.cos(f * 2.09 + k) * ring,
           ],
         )
         bloom.castShadow = false
@@ -399,47 +411,108 @@ export function createTheme(palette: Palette) {
   ): THREE.Object3D[] => {
     const [x, y, z] = at
     if (stage === 2 || stage === 3)
-      return lotus(x, y, z, size, colour, stage === 2 ? 0.3 : 1, seed)
+      return lotus(x, y, z, size, colour, stage === 2 ? 0.3 : 1, seed, false)
     if (stage === 4)
+      // The pod: a cup with a pale rim, seeds set in its flat top, one withered petal left
       return [
         mesh(
           new THREE.CylinderGeometry(0.2 * size, 0.07 * size, 0.24 * size, 8),
           mat('olive'),
           [x, y + 0.12 * size, z],
         ),
-        ...[0, 1, 2, 3, 4].map((k) =>
+        mesh(
+          new THREE.TorusGeometry(0.19 * size, 0.028 * size, 4, 10).rotateX(
+            Math.PI / 2,
+          ),
+          mat('lime'),
+          [x, y + 0.24 * size, z],
+        ),
+        ...[0, 1, 2, 3, 4, 5].map((k) =>
           mesh(new THREE.SphereGeometry(0.035 * size, 4, 3), mat('wood'), [
-            x + Math.sin(k * 1.26) * 0.11 * size * (k ? 1 : 0),
-            y + 0.24 * size,
-            z + Math.cos(k * 1.26) * 0.11 * size * (k ? 1 : 0),
+            x + Math.sin(k * 1.26 + seed) * 0.11 * size * (k ? 1 : 0),
+            y + 0.25 * size,
+            z + Math.cos(k * 1.26 + seed) * 0.11 * size * (k ? 1 : 0),
           ]),
         ),
+        mesh(
+          new THREE.SphereGeometry(0.11 * size, 5, 3)
+            .scale(0.7, 1.7, 0.25)
+            .rotateZ(2.6)
+            .rotateY(seed),
+          mat(colour),
+          [
+            x + Math.cos(seed) * 0.2 * size,
+            y - 0.04 * size,
+            z - Math.sin(seed) * 0.2 * size,
+          ],
+        ),
       ]
-    if (stage === 5) {
-      const roll = mesh(
-        new THREE.SphereGeometry(0.1 * size, 5, 4).scale(0.6, 2.8, 0.6),
-        mat('lime'),
-        [x, y + 0.14 * size, z],
-      )
-      roll.rotation.z = 0.5
-      return [roll]
-    }
-    return [
+    if (stage === 5)
+      // A young leaf, still rolled: a pale spindle with a darker fold along it and a point
+      return [
+        mesh(
+          new THREE.SphereGeometry(0.1 * size, 5, 4)
+            .scale(0.6, 2.8, 0.6)
+            .rotateZ(0.5),
+          mat('lime'),
+          [x, y + 0.14 * size, z],
+        ),
+        mesh(
+          new THREE.SphereGeometry(0.1 * size, 5, 4)
+            .scale(0.3, 2.4, 0.5)
+            .translate(0.035 * size, 0, 0.03 * size)
+            .rotateZ(0.5),
+          mat('leaf'),
+          [x, y + 0.14 * size, z],
+        ),
+      ]
+    // A bud: three dark sepals cup its foot. Green and tight at first, with a point; then
+    // four folded petals show their colour
+    const turn = (k: number, n: number) => (k / n) * Math.PI * 2 + seed
+    const bud: THREE.Object3D[] = [0, 1, 2].map((k) =>
       mesh(
-        new THREE.SphereGeometry(0.13 * size, 5, 4).scale(1, 1.8, 1),
-        mat('lime'),
-        [x, y + 0.2 * size, z],
+        new THREE.SphereGeometry(0.1 * size, 4, 2)
+          .scale(0.75, 1.3, 0.3)
+          .rotateX(0.4)
+          .rotateY(turn(k, 3)),
+        mat('moss'),
+        [
+          x + Math.sin(turn(k, 3)) * 0.08 * size,
+          y + 0.11 * size,
+          z + Math.cos(turn(k, 3)) * 0.08 * size,
+        ],
       ),
-      ...(stage === 1
-        ? [
-            mesh(
-              new THREE.ConeGeometry(0.095 * size, 0.24 * size, 6),
-              mat(colour, true),
-              [x, y + 0.44 * size, z],
-            ),
-          ]
-        : []),
-    ]
+    )
+    if (stage === 0)
+      bud.push(
+        mesh(
+          new THREE.SphereGeometry(0.12 * size, 5, 4).scale(1, 1.9, 1),
+          mat('lime'),
+          [x, y + 0.22 * size, z],
+        ),
+        mesh(new THREE.ConeGeometry(0.05 * size, 0.16 * size, 5), mat('leaf'), [
+          x,
+          y + 0.48 * size,
+          z,
+        ]),
+      )
+    else
+      for (let k = 0; k < 4; k++)
+        bud.push(
+          mesh(
+            new THREE.SphereGeometry(0.13 * size, 4, 3)
+              .scale(0.62, 1.9, 0.5)
+              .rotateX(0.13)
+              .rotateY(turn(k, 4)),
+            mat(colour, true),
+            [
+              x + Math.sin(turn(k, 4)) * 0.04 * size,
+              y + 0.3 * size,
+              z + Math.cos(turn(k, 4)) * 0.04 * size,
+            ],
+          ),
+        )
+    return bud
   }
   /** Young lotus coming up from one foot: small round leaves on short stalks, and one head. */
   const sprout = (at: Spot, size: number, seed: number) => {
@@ -516,8 +589,14 @@ export function createTheme(palette: Palette) {
     if (!pond) {
       let a = rnd(700) * Math.PI * 2
       const stop = a + Math.PI * 2 - 0.15
+      // In bunches: two or three of one kind side by side, then bare stone
+      let [kind, left] = [0, 0]
       for (let i = 0; a < stop; i++) {
-        const kind = Math.floor(rnd(710 + i) * 6)
+        if (!left) {
+          kind = Math.floor(rnd(710 + i) * 5)
+          left = 2 + Math.floor(rnd(715 + i) * 2)
+        }
+        left--
         const [sx, sz] = [Math.sin(a), Math.cos(a)]
         const reach = r * edge(a, seed)
         const [px, pz] = [sx * reach, sz * reach]
@@ -562,21 +641,23 @@ export function createTheme(palette: Palette) {
               ),
             )
           }
-          // It ends in a bud, green or showing its colour, or in the pod of a flower gone by
+          // It ends in a head hung upside down: a bud, green or showing its colour, or the
+          // pod of a flower gone by
           const tip = line.getPoint(1)
           const what = rnd(760 + i)
-          const end = mesh(
-            what < 0.25
-              ? new THREE.CylinderGeometry(0.05, 0.12, 0.16, 8)
-              : new THREE.SphereGeometry(0.075, 5, 4).scale(1, 1.7, 1),
-            what < 0.25
-              ? mat('olive')
-              : what < 0.6
-                ? mat('lime')
-                : mat(i % 2 ? 'cream' : 'flower', true),
-            [tip.x, tip.y - 0.08, tip.z],
+          const hang = new THREE.Group()
+          hang.add(
+            ...head(
+              [0, 0, 0],
+              what < 0.25 ? 4 : what < 0.6 ? 0 : 1,
+              i % 2 ? 'cream' : 'flower',
+              0.5,
+              seed + i,
+            ),
           )
-          base.add(end)
+          hang.position.copy(tip)
+          hang.rotation.x = Math.PI
+          base.add(hang)
         } else if (kind === 2) {
           base.add(
             ...grass(foot, 0.55 + 0.4 * rnd(770 + i), seed + i, 1.75, a),
@@ -619,7 +700,7 @@ export function createTheme(palette: Palette) {
             ),
             ...grass(foot, 0.3, seed + i + 0.3, 1.3, a),
           )
-        a += 0.2 + 0.34 * rnd(720 + i) + (kind === 5 ? 0.3 : 0)
+        a += 0.16 + 0.14 * rnd(720 + i) + (left ? 0 : 0.4 + 0.4 * rnd(725 + i))
       }
     }
     if (pond) {
@@ -1058,64 +1139,109 @@ export function createTheme(palette: Palette) {
       moved(props(role), pre(high ? [-0.55, -1.15] : [-1.0, -1.0])),
     ]
     const under = shelf(seed, things)
-    // The back rim is the fullest part: bushes of mixed size and green in a row along it, and
-    // ferns between them. All low, so they fill in under the ruins and the tall plants
+    // Plants grow in clusters, one kind to a cluster, so an islet reads as a few bunches. Three
+    // tiers step down from the back rim: tall stands at the rim, mid-height drifts in front of
+    // them, short patches nearest. Each tier is smaller than the one behind it
     const back: THREE.Object3D[] = []
-    for (let k = 0; k < 9; k++) {
-      const a = Math.PI + ((k - 4) / 4) * 1.15 + (rnd(60 + k) - 0.5) * 0.18
-      const d = 2.0 + 0.2 * rnd(70 + k)
-      const [bx, bz] = pre([Math.sin(a) * d, Math.cos(a) * d])
-      const size = (0.13 + 0.14 * rnd(80 + k)) * (1.6 - 0.15 * Math.abs(k - 4))
-      // Each is a plant with a name: tall grass, a spray of white, mauve or blue flowers,
-      // young lotus, or one lotus at its own moment, from green bud to seed pod
-      const kind = Math.floor(rnd(110 + k) * 5)
-      const foot: Spot = [bx, 0, bz]
-      const plant =
-        kind === 0
-          ? grass(foot, 0.5 + 1.6 * size, seed + k)
-          : kind === 1 || kind === 2
-            ? [
-                ...spray(
-                  foot,
-                  0.45 + 1.2 * size,
-                  (['cream', 'panel', 'tank'] as const)[
-                    Math.floor(rnd(120 + k) * 3)
-                  ],
-                  seed + k,
-                ),
-                ...grass(foot, 0.3 + 0.5 * size, seed + k + 0.5),
-              ]
-            : kind === 3
-              ? sprout(foot, 0.4 + 1.3 * size, seed + k)
-              : [
-                  stalk(foot, 0.5 + 1.4 * size, 0.08, k, 0.018),
-                  ...head(
-                    top(foot, 0.5 + 1.4 * size, 0.08, k),
-                    // Mostly buds and pods: a bloom is the rare one
-                    [0, 1, 1, 4, 5, 3][Math.floor(rnd(130 + k) * 6)],
-                    rnd(140 + k) < 0.5 ? 'flower' : 'cream',
-                    0.45 + 0.6 * size,
-                    seed + k,
-                  ),
-                  ...grass(foot, 0.3 + 0.6 * size, seed + k + 0.5),
-                ]
-      back.push(...plant)
-      if (k % 3 === 1)
-        for (let f = 0; f < 4; f++) {
-          const fa = (f / 4) * Math.PI * 2 + k
-          const frond = mesh(
-            new THREE.SphereGeometry(0.2, 6, 4).scale(1.4, 0.12, 0.45),
-            mat(f % 2 ? 'leaf' : 'lime'),
-            [
-              bx * 0.9 + Math.cos(fa) * 0.2,
-              0.17,
-              bz * 0.9 + Math.sin(fa) * 0.2,
-            ],
+    const cluster = (tier: number, turn: number, d: number, k: number) => {
+      const a = Math.PI + turn + 0.14 * (rnd(60 + k) - 0.5)
+      const [cx, cz] = pre([Math.sin(a) * d, Math.cos(a) * d])
+      const kind = Math.floor(rnd(110 + k) * 2)
+      const colour = (['cream', 'panel', 'tank'] as const)[
+        Math.floor(rnd(120 + k) * 3)
+      ]
+      const pink = rnd(140 + k) < 0.5 ? 'flower' : 'cream'
+      const n = 3 + Math.floor(rnd(150 + k) * 2)
+      for (let i = 0; i < n; i++) {
+        // One in the middle, the biggest, and the rest round it
+        const t = (i / n) * Math.PI * 2 + k
+        const out = i
+          ? [0.3, 0.26, 0.2][tier] * (0.6 + 0.5 * rnd(160 + k * 9 + i))
+          : 0
+        const foot: Spot = [
+          cx + Math.sin(t) * out,
+          0,
+          cz + Math.cos(t) * out * 0.7,
+        ]
+        const big = i ? 0.65 + 0.3 * rnd(170 + k * 9 + i) : 1.1
+        const s = seed + k * 10 + i
+        if (tier === 0 && kind === 0) {
+          // A stand of lotus, each stalk at its own moment, young leaves among them
+          const h = big * (1.0 + 0.5 * rnd(180 + k * 9 + i))
+          back.push(
+            stalk(foot, h, 0.07, s, 0.02),
+            ...head(
+              top(foot, h, 0.07, s),
+              [3, 1, 0, 4, 1, 5][i % 6],
+              pink,
+              0.55 * big,
+              s,
+            ),
           )
-          frond.rotation.set(0, -fa, 0.5)
-          back.push(frond)
-        }
+          if (i % 2)
+            back.push(
+              stalk(foot, h * 0.55, 0.3, s + 2, 0.016),
+              leaflet(
+                top(foot, h * 0.55, 0.3, s + 2),
+                0.2 * big,
+                GREENS[i % 3],
+                0.35,
+                s + 2,
+              ),
+            )
+        } else if (tier === 0)
+          // Tall grass, with flowers standing through it
+          back.push(
+            ...grass(foot, big, s),
+            ...(i % 2 ? [] : spray(foot, 0.95 * big, colour, s)),
+          )
+        else if (tier === 1 && kind === 0)
+          // A drift of one flower
+          back.push(
+            ...spray(foot, 0.6 * big, colour, s),
+            ...grass(foot, 0.32 * big, s + 0.5),
+          )
+        else if (tier === 1)
+          // Young lotus coming up together
+          back.push(...sprout(foot, 0.6 * big, s))
+        else if (kind === 0) {
+          // A patch of short grass, a small flower in each tuft
+          const h = 0.24 * big
+          const bloom = mesh(
+            new THREE.OctahedronGeometry(0.04 * big, 0),
+            mat(colour),
+            top(foot, h, 0.1, s),
+          )
+          bloom.castShadow = false
+          back.push(
+            ...grass(foot, 0.3 * big, s),
+            stalk(foot, h, 0.1, s, 0.008),
+            bloom,
+          )
+        } else
+          // Small round leaves, low to the ground
+          for (const side of [0, 1]) {
+            const [h, lean, way] = [
+              0.12 * big + 0.05 * side,
+              0.5,
+              s + side * 2.6,
+            ]
+            back.push(
+              stalk(foot, h, lean, way, 0.01),
+              leaflet(
+                top(foot, h, lean, way),
+                0.11 * big,
+                GREENS[(i + side) % 3],
+                0.3,
+                way,
+              ),
+            )
+          }
+      }
     }
+    ;[-0.45, 0.95].forEach((turn, k) => cluster(0, turn, 2.15, k))
+    ;[-1.0, -0.15, 1.25].forEach((turn, k) => cluster(1, turn, 1.85, 2 + k))
+    ;[-1.3, -0.6, 0.6].forEach((turn, k) => cluster(2, turn, 1.6, 6 + k))
     // Reeds stand tallest of the low growth, in three clumps along the back
     for (const [k, turn] of [-0.75, 0.1, 0.8].entries()) {
       const a = Math.PI + turn
@@ -1482,15 +1608,27 @@ export function createTheme(palette: Palette) {
         m.castShadow = false
         out.push(m)
       }
-    // Tufts of grass, kept off the middle where the buildings stand and off the open
-    // ground at the front left, which stays empty so it reads as the way in
-    for (let k = 0; k < 12; k++) {
+    // Grass in patches of three tufts, kept off the middle where the buildings stand and off
+    // the open ground at the front left, which stays empty so it reads as the way in. Tufts
+    // are smaller toward the front
+    for (let k = 0; k < 7; k++) {
       const a = rnd(190 + k) * Math.PI * 2
       const d = 1.2 + 0.85 * rnd(200 + k)
       const [x, z] = [Math.sin(a) * d, Math.cos(a) * d * 0.95]
       if (Math.abs(x - 0.5) < 1.2 && Math.abs(z + 0.55) < 0.7) continue
       if (x < 1.2 && z > -0.1) continue
-      out.push(...grass([x, 0, z], 0.28 + 0.22 * rnd(210 + k), 190 + k))
+      for (let b = 0; b < 3; b++)
+        out.push(
+          ...grass(
+            [
+              x + 0.16 * Math.sin(b * 2.1 + k),
+              0,
+              z + 0.12 * Math.cos(b * 2.1 + k),
+            ],
+            (0.26 + 0.16 * rnd(210 + k * 3 + b)) * (1 - 0.16 * z),
+            190 + k * 3 + b,
+          ),
+        )
     }
     return out
   }
@@ -1855,6 +1993,8 @@ export function createTheme(palette: Palette) {
     colour: 'flower' | 'cream' = 'flower',
     open = 1,
     seed = 0,
+    // Small heads among other plants are drawn coarser: two rings, fewer faces
+    fine = true,
   ): THREE.Object3D[] {
     const out: THREE.Object3D[] = []
     // Petals fade from a pale base to a blushing tip; inner rings blush deeper
@@ -1884,11 +2024,11 @@ export function createTheme(palette: Palette) {
       [8, 1.15, 1],
       [7, 0.75, 0.95],
       [5, 0.35, 0.85],
-    ]) {
+    ].filter((_, k) => fine || k !== 1)) {
       const count = n + more
       const lean = tilt * spread * (0.15 + 0.85 * open)
       const blush = 0.75 + 0.25 * ring++
-      const geo = new THREE.SphereGeometry(1, 6, 4).scale(
+      const geo = new THREE.SphereGeometry(1, fine ? 6 : 5, fine ? 4 : 3).scale(
         0.17 * size * wide,
         0.34 * size * long,
         0.07 * size,
