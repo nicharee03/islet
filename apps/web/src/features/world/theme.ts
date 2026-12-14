@@ -70,6 +70,28 @@ ramp.minFilter = ramp.magFilter = THREE.NearestFilter
 ramp.needsUpdate = true
 
 const WHITE = new THREE.Color(0xffffff)
+/** What grows: weather() leaves these their colour. */
+const LIVING = new Set<string>([
+  'moss',
+  'leaf',
+  'lime',
+  'grass',
+  'grassDark',
+  'flower',
+  'olive',
+])
+/** What rusts: metal, and paint over metal. */
+const METAL = new Set<string>([
+  'roof',
+  'panel',
+  'teal',
+  'tech',
+  'gold',
+  'tank',
+  'cloud',
+  'cream',
+  'rockDark',
+])
 
 export function createTheme(palette: Palette) {
   const mats = new Map<string, THREE.Material>()
@@ -100,6 +122,13 @@ export function createTheme(palette: Palette) {
     gradientMap: ramp,
   })
   mats.set('glade', glade)
+  // Building surfaces carry their colour in each corner, so weather() can shade and stain them
+  const worn = new THREE.MeshToonMaterial({
+    vertexColors: true,
+    gradientMap: ramp,
+  })
+  worn.userData.worn = true
+  mats.set('worn', worn)
   // The golden lotus: petals shaded along their length, and lit so they read as a prize
   const gilt = new THREE.MeshToonMaterial({
     vertexColors: true,
@@ -1839,7 +1868,11 @@ export function createTheme(palette: Palette) {
     key: keyof Palette,
     [x, y, z]: [number, number, number],
     glow = false,
-  ): Part => ({ geometry: geo.translate(x, y, z), material: mat(key, glow) })
+  ): Part => {
+    // weather() reads these to know what the piece is made of
+    geo.userData = { key, glow }
+    return { geometry: geo.translate(x, y, z), material: mat(key, glow) }
+  }
   const box = (w: number, h: number, d: number) =>
     new THREE.BoxGeometry(w, h, d)
   const roof = (r: number, h: number) =>
@@ -3030,10 +3063,167 @@ export function createTheme(palette: Palette) {
       )
     return sized(out, tier)
   }
+  /**
+   * Weathers a building, so nothing on it is one flat colour. Every piece is shaded darker
+   * toward the ground and a little unevenly; moss creeps over what people made, most near the
+   * ground and on tops; rust blooms on metal and paint. It also grows moss tufts on the biggest
+   * tops, hangs vines down the walls and bolts on a couple of rusty patch plates. `seed` picks
+   * where, the same at every Item tier, so a building keeps its stains as it grows.
+   */
+  function weather(design: Part[], seed: number) {
+    const size = new THREE.Vector3()
+    const mid = new THREE.Vector3()
+    const boxOf = (geo: THREE.BufferGeometry) => {
+      geo.computeBoundingBox()
+      return geo.boundingBox!
+    }
+    const made = design.filter(
+      ({ geometry: { userData: u } }) =>
+        u.key && !u.glow && !LIVING.has(u.key) && u.key !== 'water',
+    )
+    // A box that has not been turned: its sides are where its bounds are
+    const plain = (geo: THREE.BufferGeometry) => {
+      const p = (geo as THREE.BoxGeometry).parameters
+      boxOf(geo).getSize(size)
+      return (
+        geo.type === 'BoxGeometry' &&
+        Math.abs(p.width - size.x) < 1e-3 &&
+        Math.abs(p.height - size.y) < 1e-3
+      )
+    }
+    const r = (slot: number) => rand(seed + 7, slot)
+    const green: THREE.BufferGeometry[] = []
+    const plates: THREE.BufferGeometry[] = []
+    const area = (geo: THREE.BufferGeometry, front: boolean) => {
+      boxOf(geo).getSize(size)
+      return size.x * (front ? size.y : size.z)
+    }
+    // Moss on the four broadest tops, and a vine down the front of the plain ones
+    ;[...made]
+      .sort((a, b) => area(b.geometry, false) - area(a.geometry, false))
+      .slice(0, 4)
+      .forEach(({ geometry: geo }, k) => {
+        const box = boxOf(geo)
+        box.getSize(size)
+        box.getCenter(mid)
+        const flat = plain(geo)
+        if (geo.type === 'BoxGeometry' && !flat) return
+        const tuft = Math.min(
+          0.06,
+          Math.max(0.022, 0.22 * Math.min(size.x, size.z)),
+        )
+        green.push(
+          new THREE.IcosahedronGeometry(tuft, 0)
+            .scale(1.3, 0.45, 1)
+            .translate(
+              mid.x + (flat ? (r(k) - 0.5) * 0.6 * size.x : 0),
+              box.max.y,
+              mid.z + (flat ? (r(k + 10) - 0.5) * 0.6 * size.z : 0),
+            ),
+        )
+        if (flat && size.y > 0.08) {
+          const long = size.y * (0.35 + 0.4 * r(k + 20))
+          const vx = mid.x + (r(k + 30) - 0.5) * 0.8 * size.x
+          green.push(
+            new THREE.BoxGeometry(0.016, long, 0.008)
+              .toNonIndexed()
+              .translate(vx, box.max.y - long / 2, box.max.z + 0.004),
+            new THREE.IcosahedronGeometry(0.016, 0).translate(
+              vx,
+              box.max.y - long,
+              box.max.z + 0.008,
+            ),
+          )
+        }
+      })
+    // Rusty plates patched onto the two biggest plain fronts
+    made
+      .filter(({ geometry: geo }) => plain(geo) && geo.userData.key !== 'roof')
+      .sort((a, b) => area(b.geometry, true) - area(a.geometry, true))
+      .slice(0, 2)
+      .forEach(({ geometry: geo }, k) => {
+        const box = boxOf(geo)
+        box.getSize(size)
+        box.getCenter(mid)
+        if (size.x < 0.1 || size.y < 0.08) return
+        plates.push(
+          new THREE.BoxGeometry(size.x * 0.28, size.y * 0.32, 0.006).translate(
+            mid.x + (r(k + 40) - 0.5) * 0.55 * size.x,
+            mid.y + (r(k + 50) - 0.3) * 0.4 * size.y,
+            box.max.z + 0.003,
+          ),
+        )
+      })
+    if (green.length)
+      design.push(part(mergeGeometries(green)!, 'moss', [0, 0, 0]))
+    if (plates.length)
+      design.push(part(mergeGeometries(plates)!, 'roof', [0, 0, 0]))
+
+    // Then the colour, corner by corner
+    const all = new THREE.Box3()
+    for (const { geometry } of design) all.union(boxOf(geometry))
+    const tall = Math.max(1e-3, all.max.y - all.min.y)
+    const rust = palette.roof.clone().lerp(palette.wood, 0.45)
+    const step = (a: number, b: number, v: number) => {
+      const t = Math.min(1, Math.max(0, (v - a) / (b - a)))
+      return t * t * (3 - 2 * t)
+    }
+    // Smooth blotches, so a stain spreads across a wall instead of speckling it
+    const blotch = (x: number, y: number, z: number, f: number, s: number) =>
+      0.5 +
+      0.3 * Math.sin(x * f + s) * Math.sin(y * f * 1.3 + s * 2.1) +
+      0.2 * Math.sin(z * f * 0.9 + s * 0.7 + x * f * 0.5)
+    const c = new THREE.Color()
+    design.forEach((p, i) => {
+      const { key, glow } = p.geometry.userData as {
+        key?: keyof Palette
+        glow?: boolean
+      }
+      if (!key || glow || key === 'water') return
+      const geo = p.geometry
+      const at = geo.attributes.position
+      const normal = geo.attributes.normal
+      const colours = new Float32Array(at.count * 3)
+      const living = LIVING.has(key)
+      const shade = 0.94 + 0.12 * rand(seed, i)
+      for (let v = 0; v < at.count; v++) {
+        const [x, y, z] = [at.getX(v), at.getY(v), at.getZ(v)]
+        const up = normal ? Math.max(0, normal.getY(v)) : 0
+        const low = 1 - (y - all.min.y) / tall
+        c.copy(palette[key]).multiplyScalar(shade * (1 - 0.22 * low * low))
+        if (!living) {
+          // Tops bleach a little in the sun
+          c.lerp(palette.cream, 0.1 * up)
+          if (METAL.has(key))
+            c.lerp(
+              rust,
+              0.7 * step(0.5, 0.8, blotch(x, y, z, 17, seed) + 0.2 * low),
+            )
+          c.lerp(
+            palette.moss,
+            0.75 *
+              step(
+                0.52,
+                0.82,
+                0.6 * blotch(x, y, z, 13, seed * 1.7 + 3) +
+                  0.3 * low +
+                  0.2 * up,
+              ),
+          )
+        }
+        c.toArray(colours, v * 3)
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(colours, 3))
+      p.material = worn
+    })
+  }
+
   /** The dock house at each Item tier, a little smaller than the others so the water shows. */
   const dock = Array.from({ length: ITEM_TIERS }, (_, tier) => dockhouse(tier))
-  for (const design of dock)
+  for (const design of dock) {
+    weather(design, 23)
     for (const { geometry } of design) geometry.scale(2.8, 2.8, 2.8)
+  }
 
   /** Item objects by building style, Item tier and design. */
   const buildings = Object.fromEntries(
@@ -3045,11 +3235,13 @@ export function createTheme(palette: Palette) {
     ]),
   ) as Record<BuildingStyle, Part[][][]>
   // Buildings are drawn big: one or two per islet, each a landmark
-  for (const tiers of Object.values(buildings))
-    for (const design of tiers.flat()) {
-      design.push(...overgrow(design))
-      for (const { geometry } of design) geometry.scale(3.3, 3.3, 3.3)
-    }
+  for (const [k, tiers] of Object.values(buildings).entries())
+    for (const designs of tiers)
+      designs.forEach((design, d) => {
+        design.push(...overgrow(design))
+        weather(design, k * 10 + d + 1)
+        for (const { geometry } of design) geometry.scale(3.3, 3.3, 3.3)
+      })
 
   /**
    * What every building shares, whatever its style: a leafy clump at its foot on one side, and
