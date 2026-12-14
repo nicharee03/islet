@@ -89,5 +89,7 @@ From past World issues. Each one is a rule a change must not break.
 - The plant cluster stands clear of the upper level (#126)
 - Levels read as land with grassy slopes, not cake layers (#124)
 - Raised ground matches its islet's colours (#114)
-- Each islet has one path, in at the left rim and out at the right, and the lily pad
-  stepping stones meet it (#135)
+- No paved path on islets. Water and open ground lead the eye from the way in at the front
+  left up to the building, and lily pads arrive at the pond (#139, replaces #135)
+- Open ground must not read as a path: no sand colour, no tapering trail, no lined edges.
+  A glade is a broad soft patch of lighter grass (#141)

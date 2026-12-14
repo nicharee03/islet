@@ -92,6 +92,12 @@ export function createTheme(palette: Palette) {
     gradientMap: ramp,
   })
   mats.set('petals', petals)
+  // Grass with the sun on it: the grass colour warmed a little, so it stays part of the land
+  const glade = new THREE.MeshToonMaterial({
+    color: palette.grass.clone().lerp(palette.path, 0.3),
+    gradientMap: ramp,
+  })
+  mats.set('glade', glade)
   const mesh = (
     geo: THREE.BufferGeometry,
     material: THREE.Material,
@@ -478,45 +484,30 @@ export function createTheme(palette: Palette) {
 
   /**
    * Detail on the grass, in the islet's final size: tufts of blades and, where no stream
-   * leads in, a clearing. No path is laid: open ground does the leading.
+   * leads in, a glade. No path is laid: open ground does the leading.
    */
   function ground(
     rnd: (slot: number) => number,
     stream: boolean,
   ): THREE.Object3D[] {
     const out: THREE.Object3D[] = []
-    const flat = (
-      x: number,
-      z: number,
-      r: number,
-      key: keyof Palette,
-      y = 0.01,
-    ) => {
-      const m = mesh(new THREE.CylinderGeometry(r, r, 0.02, 9), mat(key), [
-        x,
-        y,
-        z,
-      ])
-      m.castShadow = false
-      out.push(m)
-    }
-    // The clearing: worn earth, broad at the door and thinning out towards the way in at the
-    // front left, with pebbles down its far side. Its shape points the way; nothing is paved.
+    // The glade: a broad, uneven patch of sunlit grass in front of the door, leaning to the
+    // way in at the front left. It is open ground, not a trail: nothing is paved or lined.
     if (!stream)
-      for (let k = 0; k < 13; k++) {
-        const t = k / 12
-        const [u, v, q] = [(1 - t) ** 2, 2 * t * (1 - t), t * t]
-        const [x, z] = [v * -0.7 + q * -1.45, u * 1.3 + v * 1.65 + q * 1.5]
-        flat(x, z, 0.42 - 0.27 * t + 0.05 * rnd(182 + k), 'path', 0.025)
-        if (k % 4 === 2) {
-          const pebble = mesh(
-            new THREE.IcosahedronGeometry(0.1 - 0.04 * t, 0),
-            mat('rock'),
-            [x - 0.1, 0.03, z - 0.5 + 0.22 * t],
-          )
-          pebble.scale.y = 0.6
-          out.push(pebble)
-        }
+      for (const [k, [x, z, r]] of [
+        [-0.2, 1.3, 0.62],
+        [0.35, 1.4, 0.42],
+        [-0.75, 1.5, 0.46],
+        [-0.1, 0.95, 0.4],
+      ].entries()) {
+        const m = mesh(
+          new THREE.CylinderGeometry(r + 0.08 * rnd(182 + k), r, 0.02, 9),
+          glade,
+          [x + 0.1 * (rnd(160 + k) - 0.5), 0.02, z],
+        )
+        m.rotation.y = rnd(170 + k) * 6.3
+        m.castShadow = false
+        out.push(m)
       }
     // Tufts of three blades, kept off the middle where the buildings stand and off the open
     // ground at the front left, which stays empty so it reads as the way in
@@ -525,7 +516,7 @@ export function createTheme(palette: Palette) {
       const d = 1.2 + 0.85 * rnd(200 + k)
       const [x, z] = [Math.sin(a) * d, Math.cos(a) * d * 0.95]
       if (Math.abs(x) < 1.3 && Math.abs(z - 0.15) < 0.6) continue
-      if (x < 0.5 && z > 0.6) continue
+      if (x < 0.95 && z > 0.5) continue
       for (let b = 0; b < 3; b++) {
         const blade = mesh(
           new THREE.ConeGeometry(0.035, 0.2 + 0.1 * rnd(210 + k + b), 4),
