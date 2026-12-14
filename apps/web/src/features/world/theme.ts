@@ -135,6 +135,102 @@ export function createTheme(palette: Palette) {
   })
   worn.userData.worn = true
   mats.set('worn', worn)
+  // Wear with hard edges, laid over each face: flaked paint, streaks run down from the top
+  // edge, cracks, and dirt along the foot. `metal` rusts; the rest chips and cracks
+  const grime = (metal: boolean) => {
+    const N = 128
+    const G = 6
+    const stain = palette.roof.clone().lerp(palette.wood, 0.3)
+    const dirt = palette.rockDark
+    const cells = Array.from({ length: N * N }, () => WHITE.clone())
+    const s = metal ? 400 : 900
+    const at = (x: number, y: number) =>
+      cells[((y + N) % N) * N + ((x + N) % N)]
+    // Flakes: a coarse field cut at a threshold, so each has a sharp, ragged edge
+    const knot = (x: number, y: number) =>
+      rand(s + (x % G) * 7.13 + (y % G) * 3.71, (x % G) * 1.7 + (y % G) * 9.3)
+    const ease = (t: number) => t * t * (3 - 2 * t)
+    const cut = metal ? 0.66 : 0.76
+    const flake = new Uint8Array(N * N)
+    for (let y = 0; y < N; y++)
+      for (let x = 0; x < N; x++) {
+        const [gx, gy] = [(x * G) / N, (y * G) / N]
+        const [ix, iy] = [Math.floor(gx), Math.floor(gy)]
+        const [fx, fy] = [ease(gx - ix), ease(gy - iy)]
+        const n =
+          (knot(ix, iy) * (1 - fx) + knot(ix + 1, iy) * fx) * (1 - fy) +
+          (knot(ix, iy + 1) * (1 - fx) + knot(ix + 1, iy + 1) * fx) * fy +
+          0.07 * (rand(s + 1 + x * 0.37, y * 1.91) - 0.5)
+        if (n > cut) {
+          flake[y * N + x] = 1
+          at(x, y).lerp(metal ? stain : dirt, metal ? 0.8 : 0.25)
+        } else if (n > cut - 0.025) at(x, y).lerp(dirt, 0.45)
+      }
+    // Bleeding: under a flake, the stain runs down the paint and thins out
+    for (let x = 0; x < N; x += 1)
+      for (let y = N - 1; y > 0; y--)
+        if (
+          flake[y * N + x] &&
+          !flake[(y - 1) * N + x] &&
+          rand(s + 9 + x, y) < (metal ? 0.3 : 0.12)
+        ) {
+          const long = 4 + Math.floor(22 * rand(s + 10 + x, y))
+          for (let d = 1; d <= long; d++)
+            at(x, y - d).lerp(
+              metal ? stain : dirt,
+              (metal ? 0.7 : 0.3) * (1 - d / (long + 1)),
+            )
+        }
+    // Streaks: rust and rain run straight down from the top edge and fade in steps
+    for (let k = 0; k < (metal ? 10 : 5); k++) {
+      const x = Math.floor(rand(s + 2, k) * N)
+      const long = Math.floor(N * (0.25 + 0.6 * rand(s + 3, k)))
+      const wide = 2 + Math.floor(rand(s + 4, k) * 3)
+      for (let d = 0; d < long; d++)
+        for (let w = 0; w < wide; w++)
+          at(x + w, N - 1 - d).lerp(
+            metal ? stain : dirt,
+            (metal ? 0.75 : 0.35) * (1 - Math.floor((3 * d) / long) / 3),
+          )
+    }
+    // Cracks: thin dark lines that wander downward
+    for (let k = 0; k < (metal ? 3 : 6); k++) {
+      let x = Math.floor(rand(s + 5, k) * N)
+      let y = Math.floor(rand(s + 6, k) * N)
+      for (let d = 0; d < 60; d++) {
+        at(x, y).lerp(dirt, 0.6)
+        const turn = rand(s + 7 + k, d)
+        x += turn < 0.3 ? -1 : turn > 0.7 ? 1 : 0
+        if (turn > 0.15) y -= 1
+      }
+    }
+    // Dirt gathers along the foot
+    for (let y = 0; y < 12; y++)
+      for (let x = 0; x < N; x++)
+        if (y < 3 + 9 * rand(s + 8, x >> 3)) at(x, y).lerp(dirt, 0.35)
+    const px = new Uint8Array(N * N * 4)
+    cells.forEach((c, i) => {
+      c.convertLinearToSRGB()
+      px.set([c.r * 255, c.g * 255, c.b * 255, 255], i * 4)
+    })
+    const map = new THREE.DataTexture(px, N, N)
+    map.colorSpace = THREE.SRGBColorSpace
+    map.wrapS = map.wrapT = THREE.RepeatWrapping
+    map.minFilter = THREE.LinearMipmapLinearFilter
+    map.generateMipmaps = true
+    map.needsUpdate = true
+    const m = new THREE.MeshToonMaterial({
+      vertexColors: true,
+      gradientMap: ramp,
+      map,
+    })
+    m.userData.worn = true
+    return m
+  }
+  const aged = grime(false)
+  const rusted = grime(true)
+  mats.set('aged', aged)
+  mats.set('rusted', rusted)
   // The golden lotus: petals shaded along their length, and lit so they read as a prize
   const gilt = new THREE.MeshToonMaterial({
     vertexColors: true,
@@ -3375,15 +3471,21 @@ export function createTheme(palette: Palette) {
       ({ geometry: { userData: u } }) =>
         u.key && !u.glow && !LIVING.has(u.key) && u.key !== 'water',
     )
-    // A box that has not been turned: its sides are where its bounds are
+    // A box that has not been turned: every corner sits on a corner of its bounds
     const plain = (geo: THREE.BufferGeometry) => {
-      const p = (geo as THREE.BoxGeometry).parameters
-      boxOf(geo).getSize(size)
-      return (
-        geo.type === 'BoxGeometry' &&
-        Math.abs(p.width - size.x) < 1e-3 &&
-        Math.abs(p.height - size.y) < 1e-3
-      )
+      const { min, max } = boxOf(geo)
+      const at = geo.attributes.position
+      const on = (v: number, a: number, b: number) =>
+        Math.abs(v - a) < 1e-4 || Math.abs(v - b) < 1e-4
+      if (at.count > 36) return false
+      for (let v = 0; v < at.count; v++)
+        if (
+          !on(at.getX(v), min.x, max.x) ||
+          !on(at.getY(v), min.y, max.y) ||
+          !on(at.getZ(v), min.z, max.z)
+        )
+          return false
+      return true
     }
     const r = (slot: number) => rand(seed + 7, slot)
     const green: THREE.BufferGeometry[] = []
@@ -3448,6 +3550,70 @@ export function createTheme(palette: Palette) {
           ),
         )
       })
+    // What people bolted on to keep it standing: boards, a prop, a pipe, loose cables.
+    // Only on a real body: a plain box that is deep and tall, not a slab, sail or sign
+    const volume = (geo: THREE.BufferGeometry) => {
+      boxOf(geo).getSize(size)
+      return size.y > 0.4 * size.x && size.z > 0.4 * size.x
+        ? size.x * size.y * size.z
+        : 0
+    }
+    const body = made
+      .filter(({ geometry: geo }) => plain(geo) && volume(geo) > 0)
+      .sort((a, b) => volume(b.geometry) - volume(a.geometry))[0]
+    const timber: THREE.BufferGeometry[] = []
+    const iron: THREE.BufferGeometry[] = []
+    if (body) {
+      const wall = boxOf(body.geometry)
+      wall.getSize(size)
+      wall.getCenter(mid)
+      for (const k of [0, 1])
+        timber.push(
+          new THREE.BoxGeometry(size.x * (0.5 + 0.25 * r(60 + k)), 0.022, 0.01)
+            .rotateZ((r(62 + k) - 0.5) * 0.5)
+            .translate(
+              mid.x + (r(64 + k) - 0.5) * 0.3 * size.x,
+              wall.min.y + size.y * (0.3 + 0.2 * k),
+              wall.max.z + 0.014,
+            ),
+        )
+      const lean = 0.3
+      const long = size.y * 0.8
+      timber.push(
+        new THREE.BoxGeometry(0.02, long, 0.02)
+          .rotateZ(lean)
+          .translate(
+            wall.max.x + (Math.sin(lean) * long) / 2,
+            wall.min.y + (Math.cos(lean) * long) / 2,
+            mid.z + (r(66) - 0.5) * 0.4 * size.z,
+          ),
+      )
+      const pz = wall.max.z - 0.03 - 0.2 * r(67) * size.z
+      iron.push(
+        new THREE.CylinderGeometry(0.012, 0.012, size.y + 0.03, 6).translate(
+          wall.min.x - 0.012,
+          wall.min.y + (size.y + 0.03) / 2,
+          pz,
+        ),
+        new THREE.CylinderGeometry(0.012, 0.012, 0.06, 6)
+          .rotateZ(Math.PI / 2)
+          .translate(wall.min.x + 0.018, wall.max.y + 0.03, pz),
+      )
+      for (const k of [0, 1]) {
+        const hang = size.y * (0.2 + 0.25 * r(70 + k))
+        iron.push(
+          new THREE.BoxGeometry(0.007, hang, 0.007).translate(
+            wall.min.x + size.x * (0.2 + 0.5 * k + 0.1 * r(73 + k)),
+            wall.max.y - hang / 2,
+            wall.max.z + 0.008,
+          ),
+        )
+      }
+    }
+    if (timber.length)
+      design.push(part(mergeGeometries(timber)!, 'wood', [0, 0, 0]))
+    if (iron.length)
+      design.push(part(mergeGeometries(iron)!, 'rockDark', [0, 0, 0]))
     if (green.length)
       design.push(part(mergeGeometries(green)!, 'moss', [0, 0, 0]))
     if (plates.length)
@@ -3491,7 +3657,7 @@ export function createTheme(palette: Palette) {
           if (METAL.has(key))
             c.lerp(
               rust,
-              0.7 * step(0.5, 0.8, blotch(x, y, z, 17, seed) + 0.2 * low),
+              0.3 * step(0.5, 0.8, blotch(x, y, z, 17, seed) + 0.2 * low),
             )
           c.lerp(
             palette.moss,
@@ -3508,7 +3674,7 @@ export function createTheme(palette: Palette) {
         c.toArray(colours, v * 3)
       }
       geo.setAttribute('color', new THREE.BufferAttribute(colours, 3))
-      p.material = worn
+      p.material = living ? worn : METAL.has(key) ? rusted : aged
     })
   }
 
@@ -3717,9 +3883,9 @@ export function createTheme(palette: Palette) {
         out.push(...lotus(x, y, z, size, k ? 'cream' : 'flower', 1, seed + k))
       }
     if (tier >= 3 && lamps)
-      // A pair of old street lamps at the building's front corners, arms inward: tall things
-      // stay back with the building, and the ground in front of it stays open
-      for (const [k, [x, z]] of [pre([-0.3, 0.2]), pre([1.3, 0.2])].entries())
+      // A pair of old street lamps wide of the building's front corners, clear of its walls,
+      // arms inward: tall things stay back, and the ground in front of it stays open
+      for (const [k, [x, z]] of [pre([-0.75, 0.3]), pre([1.75, 0.3])].entries())
         out.push(streetlamp(x, z, 0.85, k ? -1 : 1))
     return out
   }

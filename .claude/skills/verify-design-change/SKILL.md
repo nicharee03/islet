@@ -147,3 +147,6 @@ From past World issues. Each one is a rule a change must not break.
   `adrift` and left out of the camera's frame, so it never shrinks the view (#174, #176)
 - Buildings are never one flat colour: each surface is shaded, darker at the foot, with rust
   on metal and moss creeping up from the ground and on roofs (#178)
+- Wear on buildings has hard edges, not soft blotches: flaked paint, rust bleeding down from
+  each flake, streaks from top edges, cracks (#180)
+- Tall props (door lamps) stand clear of the building's walls (#180)
