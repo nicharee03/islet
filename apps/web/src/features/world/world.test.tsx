@@ -204,10 +204,95 @@ describe('World', () => {
 
     expect(
       await screen.findByRole('button', {
-        name: 'Focus on Home, your own Island',
+        name: 'Open Home, your own Island',
       }),
     ).toBeInTheDocument()
     expect(screen.getByText(/appears beside Home/)).toBeInTheDocument()
+  })
+
+  it('opens Home on click: says nothing is waiting, points to Email import, and lists upcoming Tasks', async () => {
+    renderWorld()
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Open Home, your own Island' }),
+    )
+
+    const home = screen.getByRole('complementary', { name: 'Home' })
+    expect(within(home).getByText(/No Suggestions waiting/)).toBeVisible()
+    expect(
+      within(home).getByRole('link', { name: 'set up Email import' }),
+    ).toHaveAttribute('href', '/profile')
+    expect(await within(home).findByLabelText('Send CV')).toBeInTheDocument()
+
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('complementary', { name: 'Home' })).toBeNull()
+  })
+
+  it('marks Home while Suggestions wait, opens it with Enter with Suggestions before Tasks, and clears the marker', async () => {
+    // What the API has pending; emptied once the Suggestion is rejected
+    const pending: { status: number; body: unknown[] } = {
+      status: 200,
+      body: [
+        {
+          id: 9,
+          tracker: 7,
+          kind: 'move',
+          item: 1,
+          item_title: 'Item 1',
+          stage: 2,
+          stage_name: 'Applied',
+          outcome: null,
+          outcome_label: null,
+          due_at: null,
+          due_date: null,
+          needs_item: false,
+          no_longer_applies: null,
+          subject: 'Thanks for applying',
+          sender: 'jobs@acme.example',
+          email_date: '2026-12-01T09:30:00Z',
+          title: '',
+          values: {},
+        },
+      ],
+    }
+    stubApi({
+      'GET /api/accounts/me/': me,
+      'GET /api/trackers/': { status: 200, body: [tracker] },
+      'GET /api/trackers/?archived=true': { status: 200, body: [] },
+      'GET /api/world/islands/': { status: 200, body: [] },
+      'GET /api/items/': { status: 200, body: [item(1, 1)] },
+      'GET /api/tasks/upcoming/': { status: 200, body: [] },
+      'GET /api/trackers/7/': {
+        status: 200,
+        body: { ...tracker, email_import: true },
+      },
+      'GET /api/email/trackers/7/suggestions/': pending,
+      'DELETE /api/email/suggestions/9/': { status: 204 },
+    })
+    renderWorld()
+
+    const marked = await screen.findByRole('button', {
+      name: 'Open Home, your own Island. 1 Suggestion waiting',
+    })
+    marked.focus()
+    await userEvent.keyboard('{Enter}')
+
+    const home = screen.getByRole('complementary', { name: 'Home' })
+    const suggestion = await within(home).findByText('Move Item 1 to Applied')
+    const upcoming = await within(home).findByRole('heading', {
+      name: 'Upcoming',
+    })
+    expect(
+      suggestion.compareDocumentPosition(upcoming) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+
+    pending.body = []
+    await userEvent.click(within(home).getByRole('button', { name: 'Reject' }))
+    expect(
+      await screen.findByRole('button', { name: 'Open Home, your own Island' }),
+    ).toBeInTheDocument()
+    expect(within(home).getByText(/No Suggestions waiting/)).toBeVisible()
   })
 
   it('moves the focused Island with the arrow keys and saves where it went', async () => {
