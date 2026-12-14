@@ -330,6 +330,9 @@ export function createTheme(palette: Palette) {
     }
     // The tree keeps its own size; only its place moves in with the land
     g.add(...tree(treeAt[0], treeAt[1], rnd))
+    // A second tall plant at the back, its own shape, so the islet rises toward its back rim
+    const tree2 = pre([-0.5, -2.0])
+    g.add(...tree(tree2[0], tree2[1], (slot) => rnd(slot + 300)))
     // Things made of several pieces go up a level together; loose growth goes piece by piece
     const bunches = [
       [...decor],
@@ -345,11 +348,75 @@ export function createTheme(palette: Palette) {
       ),
       // What is left of the old world stands at the back rim, behind everything lived in
       ruin(rnd, pre([-1.15, -1.9])),
+      // And a second piece, of another kind, further along the back among the leaves
+      ruin(rnd, pre([0.1, -2.2]), 1),
       // The role's marker stands on the upper level, behind and left of the building
       moved(props(role), pre(high ? [-0.55, -1.15] : [-1.0, -1.0])),
     ]
     const under = shelf(seed, things)
-    const loose = growth(tier, treeAt, seed, under)
+    // The back rim is the fullest part: bushes of mixed size and green in a row along it, and
+    // ferns between them. All low, so they fill in under the ruins and the tall plants
+    const back: THREE.Object3D[] = []
+    for (let k = 0; k < 9; k++) {
+      const a = Math.PI + ((k - 4) / 4) * 1.15 + (rnd(60 + k) - 0.5) * 0.18
+      const d = 2.0 + 0.2 * rnd(70 + k)
+      const [bx, bz] = pre([Math.sin(a) * d, Math.cos(a) * d])
+      const size = (0.13 + 0.14 * rnd(80 + k)) * (1.6 - 0.15 * Math.abs(k - 4))
+      const bush = mesh(
+        new THREE.IcosahedronGeometry(size, 0),
+        mat(GREENS[(k + Math.floor(rnd(90) * 3)) % 3]),
+        [bx, size * 0.55, bz],
+      )
+      bush.scale.y = 0.8
+      bush.rotation.y = rnd(100 + k) * 3
+      back.push(bush)
+      if (k % 3 === 1)
+        for (let f = 0; f < 4; f++) {
+          const fa = (f / 4) * Math.PI * 2 + k
+          const frond = mesh(
+            new THREE.SphereGeometry(0.2, 6, 4).scale(1.4, 0.12, 0.45),
+            mat(f % 2 ? 'leaf' : 'lime'),
+            [
+              bx * 0.9 + Math.cos(fa) * 0.2,
+              0.17,
+              bz * 0.9 + Math.sin(fa) * 0.2,
+            ],
+          )
+          frond.rotation.set(0, -fa, 0.5)
+          back.push(frond)
+        }
+    }
+    // Reeds stand tallest of the low growth, in three clumps along the back
+    for (const [k, turn] of [-0.75, 0.1, 0.8].entries()) {
+      const a = Math.PI + turn
+      const [rx, rz] = pre([Math.sin(a) * 2.12, Math.cos(a) * 2.12])
+      const clump = new THREE.Group()
+      for (let i = 0; i < 5; i++) {
+        const tall = 0.9 + 0.9 * rnd(110 + k * 5 + i)
+        const [dx, dz] = [
+          (rnd(130 + k * 5 + i) - 0.5) * 0.4,
+          (rnd(150 + k * 5 + i) - 0.5) * 0.3,
+        ]
+        const reed = mesh(
+          new THREE.CylinderGeometry(0.012, 0.018, tall, 5),
+          mat('moss'),
+          [dx, tall / 2, dz],
+        )
+        reed.rotation.z = (rnd(170 + k * 5 + i) - 0.5) * 0.25
+        clump.add(reed)
+        if (i % 2 === 0)
+          clump.add(
+            mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.2, 6), mat('wood'), [
+              dx,
+              tall,
+              dz,
+            ]),
+          )
+      }
+      clump.position.set(rx, 0, rz)
+      back.push(clump)
+    }
+    const loose = [...growth(tier, treeAt, seed, under), ...back]
     decor.push(...bunches.slice(1).flat(), ...loose)
     // Smaller land, larger things on it, so each islet reads as a few big, different pieces
     base.scale.x *= LAND
@@ -707,6 +774,7 @@ export function createTheme(palette: Palette) {
   function ruin(
     rnd: (slot: number) => number,
     [x, z]: readonly number[],
+    other = 0,
   ): THREE.Object3D[] {
     const b = (
       w: number,
@@ -735,7 +803,7 @@ export function createTheme(palette: Palette) {
       o.rotation.z = rz
       return o
     }
-    const pick = Math.floor(rnd(210) * 3)
+    const pick = (Math.floor(rnd(210) * 3) + other) % 3
     const out: THREE.Object3D[] =
       pick === 0
         ? [
@@ -800,7 +868,9 @@ export function createTheme(palette: Palette) {
     const g = new THREE.Group()
     g.add(...out)
     g.position.set(x, 0, z)
-    g.rotation.y = 0.35 + (rnd(211) - 0.5) * 0.7
+    g.rotation.y = (other ? -0.3 : 0.35) + (rnd(211 + other) - 0.5) * 0.7
+    // The one furthest back stands tallest
+    g.scale.setScalar(other ? 1.6 : 1.25)
     return [g]
   }
 
@@ -2988,13 +3058,16 @@ export function createTheme(palette: Palette) {
       if (i % 4 === 0)
         g.add(...lotus(x, 0.1, z, 0.22, i % 8 ? 'flower' : 'cream', 1, i))
     }
-    // Lotus leaves held up out of the water on their stalks, reeds with cattails, and buds
+    // Giant lily pads grown up out of the water on tall stalks, round the back and sides so
+    // the alcove's open front stays clear, with reeds and buds at the sides
     for (const [x, z, scale, kind, slot] of [
-      [-1.55, -1.25, 0.62, 3, 200],
-      [1.6, -1.1, 0.58, 1, 210],
-      [0.45, -2.0, 0.5, 3, 220],
-      [-2.05, 0.55, 0.48, 2, 230],
-      [2.0, 0.75, 0.46, 2, 240],
+      [-1.5, -1.35, 1.25, 3, 200],
+      [1.55, -1.25, 1.15, 0, 210],
+      [0.15, -2.05, 1.05, 3, 220],
+      [-2.05, -0.2, 0.95, 1, 250],
+      [2.1, -0.05, 0.9, 3, 260],
+      [-2.0, 0.85, 0.6, 2, 230],
+      [2.0, 0.95, 0.58, 2, 240],
     ] as const)
       g.add(...grove(x, z, scale, kind, (n) => rand(seed, n), slot))
     // The lotus alcove: a bud opened at the front into a quiet sanctuary. The front petals
