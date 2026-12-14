@@ -372,7 +372,7 @@ export function createTheme(palette: Palette) {
       for (let k = 0; k < 3; k++) {
         const h = top * (1 - (k + 1) / 4)
         const [sx, sz] = along(front, R(front) + 0.1 + k * 0.17)
-        const step = mesh(new THREE.BoxGeometry(0.5, h, 0.2), mat('path'), [
+        const step = mesh(new THREE.BoxGeometry(0.5, h, 0.2), mat('rock'), [
           sx,
           h / 2,
           sz,
