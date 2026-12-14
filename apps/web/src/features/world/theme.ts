@@ -456,9 +456,16 @@ export function createTheme(palette: Palette) {
       ...terrain(tier, high, under, rimAt(Math.atan2(under.x, under.z))),
       ...upper(seed, things, rnd, groveSide, mouth(under)),
       ...ground(rnd, high),
-      ...(role === 'last' ? harbour() : []),
     )
-    return bake(g)
+    if (role !== 'last') return bake(g)
+    const { land, adrift } = harbour(rimAt(Math.PI / 2))
+    g.add(...land)
+    const done = bake(g)
+    // The boat is off the island; marked so the camera frames the World without it
+    const away = bake(adrift)
+    away.userData.adrift = true
+    done.add(away)
+    return done
   }
 
   /**
@@ -1514,12 +1521,16 @@ export function createTheme(palette: Palette) {
   }
 
   /**
-   * The last Zone's islet is a harbour, in its final size: a pond over its middle and right,
-   * a boardwalk from the grass out to where the dock house stands on its stilts (see
-   * dockhouse), and a wooden rowing boat afloat beside it, moored and ready: where things end
-   * up, and set off again.
+   * The last Zone's islet is a harbour, in its final size: a big pond over its middle and
+   * right that runs out over the right rim, a boardwalk from the grass out to where the dock
+   * house stands on its stilts (see dockhouse), and the wooden rowing boat cast off and
+   * leaving, out past the rim: where things end up, and set off again. `rim` is how far the
+   * land reaches to the right.
    */
-  function harbour(): THREE.Object3D[] {
+  function harbour(rim: number): {
+    land: THREE.Object3D[]
+    adrift: THREE.Group
+  } {
     const boat = new THREE.Group()
     const hull = (geo: THREE.BufferGeometry) => geo.scale(1.9, 1, 0.8)
     const oar = (side: number) => {
@@ -1617,10 +1628,12 @@ export function createTheme(palette: Palette) {
         [0.36, 0.01, 0.02],
       ),
     )
-    boat.scale.setScalar(2.1)
-    // Afloat on the pond, off the deck's front right corner, on a slack line to its post
-    boat.position.set(1.5, 0.17, 1.0)
-    boat.rotation.y = -0.3
+    boat.scale.setScalar(2.3)
+    // Cast off and leaving: out past the pond's mouth, clear of the island, bow away
+    boat.position.set(rim + 1.7, -0.05, 0.5)
+    boat.rotation.y = -0.22
+    const adrift = new THREE.Group()
+    adrift.add(boat)
     const b = (
       w: number,
       h: number,
@@ -1629,9 +1642,8 @@ export function createTheme(palette: Palette) {
       at: [number, number, number],
     ) => mesh(new THREE.BoxGeometry(w, h, d), mat(key), at)
     // The pond: it takes the middle and right of the islet, under where the building stands
-    const [px, pz, R] = [0.85, 0.15, 1.35]
+    const [px, pz, R] = [0.8, 0.0, 1.58]
     const out: THREE.Object3D[] = [
-      boat,
       mesh(
         wobbly(new THREE.CylinderGeometry(R, R * 0.96, 0.06, 28), 11),
         mat('water'),
@@ -1648,7 +1660,39 @@ export function createTheme(palette: Palette) {
         [px + Math.sin(a) * k, 0.05, pz + Math.cos(a) * k],
       )
       stone.scale.y = 0.55
-      out.push(stone)
+      const [stx, stz] = [stone.position.x, stone.position.z]
+      // None in the mouth on the right, where the water runs out, and none off the land
+      if (
+        stx < rim - 0.35 ||
+        (Math.abs(stz - 0.3) > 0.5 && Math.hypot(stx, stz) < rim - 0.15)
+      )
+        out.push(stone)
+    }
+    // The mouth: the pond runs out over the right rim and falls away, and the boat has gone
+    // out through it. A wake of small clouds trails back from its stern
+    const fall = b(0.05, 0.9, 0.6, 'water', [rim + 0.07, -0.42, 0.3])
+    fall.castShadow = false
+    out.push(
+      b(rim + 0.1 - (px + R * 0.6), 0.06, 0.62, 'water', [
+        (rim + 0.1 + px + R * 0.6) / 2,
+        0.03,
+        0.3,
+      ]),
+      fall,
+    )
+    for (const [k, [dx, size]] of [
+      [0.38, 0.17],
+      [0.68, 0.13],
+      [0.93, 0.09],
+    ].entries()) {
+      const puff = mesh(new THREE.IcosahedronGeometry(size, 1), mat('cloud'), [
+        rim + dx,
+        -0.04,
+        0.36 + 0.05 * k,
+      ])
+      puff.scale.y = 0.5
+      puff.castShadow = false
+      adrift.add(puff)
     }
     // The boardwalk: worn planks laid crosswise from the grass at the front left out over the
     // water to the deck, none quite square, on posts that stand proud of it
@@ -1687,8 +1731,9 @@ export function createTheme(palette: Palette) {
       mz + 0.04,
     ])
     buoy.scale.y = 1.3
-    const line = b(0.4, 0.014, 0.014, 'cream', [mx + 0.18, 0.2, mz + 0.14])
-    line.rotation.y = -0.65
+    // The line lies where it was dropped, one end still on the post
+    const line = b(0.3, 0.014, 0.014, 'cream', [mx + 0.1, 0.075, mz + 0.12])
+    line.rotation.y = -0.9
     out.push(
       b(0.07, 0.5, 0.07, 'rockDark', [mx, 0.15, mz]),
       mesh(
@@ -1717,7 +1762,7 @@ export function createTheme(palette: Palette) {
         ]),
       )
     }
-    return out
+    return { land: out, adrift }
   }
 
   /** A stepping stone between islets: a flat lily pad, its slit turned its own way. */
@@ -2775,7 +2820,7 @@ export function createTheme(palette: Palette) {
       part(ring(0.03, 0.012).rotateX(Math.PI / 2), 'cream', [0.2, 0.118, 0.14]),
       part(box(0.07, 0.06, 0.07), 'path', [0.03, 0.14, 0.15]),
       part(
-        all([0.06, -0.07].map((z) => at(ball(0.026, 1.3), 0.272, 0.085, z))),
+        all([-0.05, -0.15].map((z) => at(ball(0.026, 1.3), 0.272, 0.085, z))),
         'roof',
         [0, 0, 0],
       ),
@@ -2802,6 +2847,97 @@ export function createTheme(palette: Palette) {
       ),
       part(box(0.003, 0.18, 0.003), 'cream', [0.46, 0.21, 0.17]),
     ]
+    out.push(
+      // Seams between the wall boards, the corrugations of the tin, and braces under the deck
+      part(
+        all([
+          ...[0.15, 0.2, 0.25].map((y) =>
+            at(box(0.3, 0.004, 0.004), -0.08, y, 0.062),
+          ),
+          ...[-3, -2, -1, 0, 1, 2, 3].map((k) =>
+            at(
+              box(0.008, 0.006, 0.38).rotateX(0.22),
+              -0.08 + k * 0.06,
+              0.341,
+              -0.02,
+            ),
+          ),
+          at(box(0.5, 0.012, 0.012).rotateZ(0.3), 0, 0.03, 0.18),
+          at(box(0.5, 0.012, 0.012).rotateZ(-0.3), 0, 0.03, -0.18),
+          // A tyre hung on the front as a fender
+          at(ring(0.03, 0.012), 0.19, 0.095, 0.222),
+        ]),
+        'rockDark',
+        [0, 0, 0],
+      ),
+      // A rail along the front right of the deck, and a ladder down into the water
+      part(
+        all([
+          at(box(0.014, 0.075, 0.014), 0.12, 0.146, 0.2),
+          at(box(0.014, 0.075, 0.014), 0.25, 0.146, 0.2),
+          at(box(0.144, 0.012, 0.012), 0.185, 0.185, 0.2),
+          at(box(0.008, 0.17, 0.008), 0.268, 0.03, 0.06),
+          at(box(0.008, 0.17, 0.008), 0.268, 0.03, 0.12),
+          ...[-0.02, 0.025, 0.07].map((y) =>
+            at(box(0.008, 0.006, 0.06), 0.268, y, 0.09),
+          ),
+        ]),
+        'wood',
+        [0, 0, 0],
+      ),
+      // A life ring on the side wall, and a barrel by the steps with moss on its lid
+      part(
+        ring(0.028, 0.011).rotateY(Math.PI / 2),
+        'roof',
+        [0.076, 0.21, -0.06],
+      ),
+      part(tube(0.03, 0.07, 8), 'roof', [-0.215, 0.145, 0.17]),
+      // Fish hung to dry on a line under the eaves
+      part(box(0.38, 0.004, 0.004), 'cream', [-0.08, 0.262, 0.14]),
+      part(
+        all(
+          [-0.2, -0.12, -0.04].map((x) =>
+            at(box(0.014, 0.036, 0.006), x, 0.242, 0.14),
+          ),
+        ),
+        'tech',
+        [0, 0, 0],
+      ),
+      // A folding chair, and a plant in a tin
+      part(
+        all([
+          at(box(0.04, 0.006, 0.04), -0.05, 0.14, 0.165),
+          at(box(0.04, 0.05, 0.006), -0.05, 0.165, 0.146),
+          at(box(0.006, 0.03, 0.006), -0.066, 0.124, 0.18),
+          at(box(0.006, 0.03, 0.006), -0.034, 0.124, 0.18),
+        ]),
+        'panel',
+        [0, 0, 0],
+      ),
+      part(tube(0.016, 0.026, 8), 'tech', [0.145, 0.122, 0.175]),
+      part(tuft(0.028, 1), 'leaf', [0.145, 0.155, 0.175]),
+      // Moss on the roof's high corner and on the barrel, a vine down the front wall
+      part(
+        all([
+          at(
+            new THREE.IcosahedronGeometry(0.04, 0).scale(1, 0.5, 1),
+            0.08,
+            0.385,
+            -0.16,
+          ),
+          at(
+            new THREE.IcosahedronGeometry(0.022, 0).scale(1, 0.5, 1),
+            -0.215,
+            0.185,
+            0.17,
+          ),
+          at(new THREE.IcosahedronGeometry(0.02, 0), 0.05, 0.2, 0.07),
+        ]),
+        'lime',
+        [0, 0, 0],
+      ),
+      part(box(0.018, 0.12, 0.01), 'moss', [0.05, 0.25, 0.066]),
+    )
     if (tier >= 1)
       out.push(
         part(tube(0.02, 0.12, 8), 'rockDark', [-0.19, 0.4, -0.13]),
