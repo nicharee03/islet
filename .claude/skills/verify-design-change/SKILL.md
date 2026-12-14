@@ -120,3 +120,7 @@ From past World issues. Each one is a rule a change must not break.
 - One salvaged-world look on every islet: a ruin at the back rim, a piece of salvage at the left
   rim, old concrete and a drain pipe in the rock, rubble at each building's foot. Man-made things
   are concrete or rust and carry moss. Detail must show from above, not hide under the rim (#158)
+- Outcome features stand at the front right of the rim, never on the stream, the glade or the
+  way in. A waterfall starts at the rim and falls outside the land, never through it. Lamps are
+  old street lamps, rusted and leaning, not a clean pole with a ball. The golden lotus has a
+  gradient along its petals (#161)
