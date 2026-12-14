@@ -215,8 +215,16 @@ export function renderWorld(
   })
 
   // Frame the whole World
+  // A boat that has left its harbour is not part of the frame: taken off while measuring
+  const adrift: [THREE.Object3D, THREE.Object3D][] = []
+  for (const g of islands)
+    g.traverse((o) => {
+      if (o.userData.adrift && o.parent) adrift.push([o, o.parent])
+    })
+  adrift.forEach(([o]) => o.removeFromParent())
   const box = new THREE.Box3().setFromObject(homeIslet)
   islands.forEach((g) => box.expandByObject(g))
+  adrift.forEach(([o, parent]) => parent.add(o))
   const clouds = theme.clouds(box)
   // Clouds stay white: no islet's shadow falls on them
   clouds.traverse((o) => (o.receiveShadow = false))

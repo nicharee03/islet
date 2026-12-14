@@ -136,3 +136,5 @@ From past World issues. Each one is a rule a change must not break.
 - The last Stage's islet is a harbour: a big pond, a dock house on stilts over the water, a
   boardwalk in and the boat afloat. Its land is flat, and its building is the dock house in both
   building styles (#172)
+- At the harbour the boat is leaving: off the island, past the pond's mouth, bow away. It is
+  marked `adrift` and left out of the camera's frame, so it never shrinks the view (#174)
