@@ -213,7 +213,7 @@ export function createTheme(palette: Palette) {
     // things only: the building, or the role's marker. The rest is left as open grass.
     const high = raisedSpot(seed, things) === 0
     const groveSide = 1
-    const groveAt = pre([1.85, 0.25])
+    const groveAt = pre([1.85, -0.5])
     const treeAt = pre([1.45, -1.5])
     decor.push(
       ...grove(groveAt[0], groveAt[1], 0.36, Math.floor(rnd(40) * 3), rnd, 41),
@@ -259,7 +259,7 @@ export function createTheme(palette: Palette) {
     loose.forEach((o) => raise([o]))
     g.add(...decor)
     g.add(
-      ...terrain(tier, high, seed, under),
+      ...terrain(tier, high, under),
       ...upper(seed, things, rnd, groveSide, mouth(under)),
       ...ground(rnd, high),
       ...(role === 'last' ? rowboat() : []),
@@ -268,74 +268,46 @@ export function createTheme(palette: Palette) {
   }
 
   /**
-   * Water at an islet's rim, in its final size. Where the islet has a shelf (see shelf in
-   * describeWorld) it holds a pond. Where a stream crosses the islet it runs off the rim
-   * into that pond, and the pond spills over in a long fall to a small pond floating below;
-   * with no shelf the stream falls all the way in one. At the top Island tier every pond
-   * has both falls.
+   * Water at an islet's rim, in its final size: the pond shelf, where the islet has one (see
+   * shelf in describeWorld). Where a stream crosses the islet it falls from the rim into
+   * that pond and ends there. At the top Island tier every pond has a fall.
    */
   function terrain(
     tier: number,
     stream: boolean,
-    seed: number,
-    { a, x: sx, z: sz, pond }: Shelf,
+    { x: sx, z: sz, a, pond, drop }: Shelf,
   ): THREE.Object3D[] {
-    const out: THREE.Object3D[] = []
-    // Outward from the rim, and where water leaves the islet
-    const [dx, dz] = [-Math.sin(a), Math.cos(a)]
-    const [mx, mz] = mouth({ x: sx, z: sz })
-    if (pond)
-      out.push(
-        mesh(new THREE.CylinderGeometry(0.7, 0.66, 0.22, 9), mat('grass'), [
-          sx,
-          -0.62,
-          sz,
-        ]),
-        mesh(
-          new THREE.ConeGeometry(0.66, 1.1, 8).rotateX(Math.PI),
-          mat('rock'),
-          [sx, -1.28, sz],
-        ),
-        mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.04, 10), mat('water'), [
-          sx - 0.1,
-          -0.5,
-          sz,
-        ]),
-        ...pad(sx - 0.15, -0.44, sz + 0.05, 0.22, 'lime'),
-      )
-    if (!(pond ? tier >= 4 || stream : stream)) return out
-    const fall = (x: number, top: number, z: number, long: number) => {
-      const m = mesh(new THREE.BoxGeometry(0.25, long, 0.05), mat('water'), [
-        x,
-        top - long / 2,
-        z,
+    if (!pond) return []
+    const out = [
+      mesh(new THREE.CylinderGeometry(0.7, 0.66, 0.22, 9), mat('grass'), [
+        sx,
+        -0.62 - drop,
+        sz,
+      ]),
+      mesh(new THREE.ConeGeometry(0.66, 1.1, 8).rotateX(Math.PI), mat('rock'), [
+        sx,
+        -1.28 - drop,
+        sz,
+      ]),
+      mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.04, 10), mat('water'), [
+        sx - 0.1,
+        -0.5 - drop,
+        sz,
+      ]),
+      ...pad(sx - 0.15, -0.44 - drop, sz + 0.05, 0.22, 'lime'),
+    ]
+    if (tier >= 4 || stream) {
+      const [mx, mz] = mouth({ x: sx, z: sz })
+      const long = 0.5 + drop
+      const fall = mesh(new THREE.BoxGeometry(0.25, long, 0.05), mat('water'), [
+        mx,
+        -long / 2,
+        mz,
       ])
-      m.rotation.y = -a
-      m.castShadow = false
-      out.push(m)
+      fall.rotation.y = -a
+      fall.castShadow = false
+      out.push(fall)
     }
-    // Off the rim into the pond and on down, or straight down where there is no shelf
-    if (pond) {
-      fall(mx, 0, mz, 0.5)
-      fall(sx + dx * 0.47, -0.5, sz + dz * 0.47, LONG_FALL)
-    } else fall(mx, 0, mz, LONG_FALL + 0.5)
-    // No fall ends in thin air: a small pond floats where the long one lands
-    const reach = pond ? 0.6 : -0.02
-    const [ex, ey, ez] = [sx + dx * reach, -0.5 - LONG_FALL, sz + dz * reach]
-    out.push(
-      mesh(new THREE.CylinderGeometry(0.6, 0.52, 0.12, 14), mat('water'), [
-        ex,
-        ey + 0.05,
-        ez,
-      ]),
-      mesh(new THREE.CylinderGeometry(0.64, 0.34, 0.32, 11), mat('rock'), [
-        ex,
-        ey - 0.15,
-        ez,
-      ]),
-      ...pad(ex + 0.2, ey + 0.13, ez + 0.18, 0.16),
-      ...lotus(ex - 0.2, ey + 0.12, ez - 0.12, 0.2, 'flower', 1, seed),
-    )
     return out
   }
 
@@ -400,7 +372,7 @@ export function createTheme(palette: Palette) {
       for (let k = 0; k < 3; k++) {
         const h = top * (1 - (k + 1) / 4)
         const [sx, sz] = along(front, R(front) + 0.1 + k * 0.17)
-        const step = mesh(new THREE.BoxGeometry(0.5, h, 0.2), mat('path'), [
+        const step = mesh(new THREE.BoxGeometry(0.5, h, 0.2), mat('rock'), [
           sx,
           h / 2,
           sz,
@@ -1015,8 +987,8 @@ export function createTheme(palette: Palette) {
   }
 
   /**
-   * The last Zone's marker: a little wooden rowing boat docked at a jetty on the islet's right
-   * rim, where no stepping stones lead on. A red cushion in the bow, its lantern lit, tied
+   * The last Zone's marker: a little rowing boat moored at a plank dock on the islet's right
+   * rim, where no stepping stones lead on. Green hull, wooden inside, a red cushion in the bow, its lantern lit, tied
    * fore and aft: where things end up, ready to set off again.
    */
   function rowboat(): THREE.Object3D[] {
@@ -1050,10 +1022,11 @@ export function createTheme(palette: Palette) {
             Math.PI / 2,
           ).scale(1, 0.7, 1),
         ),
-        mat('wood'),
+        mat('teal'),
         [0, 0, 0],
       ),
-      // The pale gunwale, the green floor inside it, and two sand thwarts
+      // Green outside, wood inside, so it never reads as full of water: the pale gunwale,
+      // the plank floor inside it, two pale thwarts and a red fender on each side
       mesh(
         hull(new THREE.TorusGeometry(0.22, 0.016, 6, 20).rotateX(Math.PI / 2)),
         mat('cream'),
@@ -1061,8 +1034,15 @@ export function createTheme(palette: Palette) {
       ),
       mesh(
         hull(new THREE.CylinderGeometry(0.205, 0.205, 0.02, 14)),
-        mat('teal'),
+        mat('wood'),
         [0, -0.035, 0],
+      ),
+      ...[-1, 1].map((side) =>
+        mesh(
+          new THREE.SphereGeometry(0.035, 8, 6).scale(2.2, 1, 1),
+          mat('roof'),
+          [0.02, -0.02, side * 0.19],
+        ),
       ),
       mesh(
         new THREE.BoxGeometry(0.07, 0.02, 0.32),
@@ -1114,15 +1094,66 @@ export function createTheme(palette: Palette) {
       key: keyof Palette,
       at: [number, number, number],
     ) => mesh(new THREE.BoxGeometry(w, h, d), mat(key), at)
-    return [
-      boat,
-      b(0.42, 0.04, 1.8, 'wood', [2.32, 0.03, 0.55]),
-      ...[-0.3, 1.4].flatMap((z) => [
-        b(0.06, 0.5, 0.06, 'wood', [2.5, 0, z]),
-        b(0.2, 0.015, 0.015, 'cream', [2.59, 0.2, z]),
-      ]),
-      b(0.05, 0.4, 0.05, 'wood', [2.5, -0.12, 0.55]),
-    ]
+    // The dock: a deck of worn planks laid crosswise, none quite the same length or quite
+    // square, with a lower landing at its far end
+    const planks = Array.from({ length: 12 }, (_, k) => {
+      const low = k > 8
+      const plank = b(
+        (low ? 0.5 : 0.62) + 0.08 * Math.sin(k * 2.3),
+        0.035,
+        0.17,
+        k % 3 === 1 ? 'rock' : 'wood',
+        [
+          2.36 + 0.03 * Math.sin(k * 1.7),
+          low ? -0.07 : 0.04 + 0.008 * (k % 2),
+          -0.32 + k * 0.19,
+        ],
+      )
+      plank.rotation.y = 0.05 * Math.sin(k * 3.1)
+      return plank
+    })
+    // Posts at the corners stand proud of the deck; the outer pair are wrapped in rope and
+    // hold the mooring lines, and a red buoy hangs from one
+    const posts = [
+      [2.08, -0.38],
+      [2.66, -0.38],
+      [2.66, 1.28],
+      [2.08, 1.28],
+      [2.62, 1.86],
+    ].flatMap(([x, z], k) => {
+      const tall = 0.62 + 0.1 * Math.sin(k * 2.1)
+      const post = b(0.07, tall, 0.07, 'rockDark', [x, tall / 2 - 0.36, z])
+      post.rotation.y = 0.3 * k
+      const moored = k === 1 || k === 2
+      return [
+        post,
+        ...(moored
+          ? [
+              mesh(
+                new THREE.TorusGeometry(0.05, 0.016, 5, 10).rotateX(
+                  Math.PI / 2,
+                ),
+                mat('cream'),
+                [x, tall - 0.44, z],
+              ),
+              b(0.26, 0.015, 0.015, 'cream', [x + 0.13, 0.16, z]),
+            ]
+          : []),
+      ]
+    })
+    const buoy = mesh(
+      new THREE.SphereGeometry(0.06, 8, 6),
+      mat('roof'),
+      [2.72, 0.02, 1.3],
+    )
+    buoy.scale.y = 1.3
+    const mossy = mesh(
+      new THREE.IcosahedronGeometry(0.06, 0),
+      mat('moss'),
+      [2.08, 0.3, -0.38],
+    )
+    mossy.scale.y = 0.5
+    return [boat, ...planks, ...posts, buoy, mossy]
   }
 
   /** A stepping stone between islets: a flat lily pad, its slit turned its own way. */
@@ -1771,9 +1802,9 @@ export function createTheme(palette: Palette) {
         [0.03, 0.15, 0.18],
       ].entries()) {
         const [x, z] = pre([under.x + fx, under.z + fz])
-        out.push(
-          ...lotus(x, -0.32, z, size, k ? 'cream' : 'flower', 1, seed + k),
-        )
+        // Loose growth is drawn larger, heights too: undo that for the shelf's depth
+        const y = -0.32 - under.drop / DECOR
+        out.push(...lotus(x, y, z, size, k ? 'cream' : 'flower', 1, seed + k))
       }
     if (tier >= 3)
       // A pair of lamps either side of the way up to the door
@@ -1854,13 +1885,17 @@ export function createTheme(palette: Palette) {
     return bake(g)
   }
 
-  /** A koi that flies round an islet, nose towards +x. Each one gets its own colours. */
+  /**
+   * A koi that flies round an islet, nose towards +x. Each takes one of the real patterns:
+   * white with red patches, the same with black spots, or orange all over with a pale back.
+   * Fins are always pale, as on a real koi.
+   */
   function koi(seed: number): THREE.Group {
-    const [body, patch] = (
+    const [body, patch, spot] = (
       [
-        ['cream', 'tech'],
-        ['tech', 'cream'],
-        ['gold', 'flower'],
+        ['cream', 'roof', null],
+        ['cream', 'roof', 'rockDark'],
+        ['tech', 'cream', null],
       ] as const
     )[Math.floor(rand(seed, 70) * 3)]
     const g = new THREE.Group()
@@ -1873,7 +1908,7 @@ export function createTheme(palette: Palette) {
     ) => {
       const f = mesh(
         new THREE.ConeGeometry(0.16, long, 4).scale(1, 1, 0.2),
-        mat(patch),
+        mat('cream'),
         [x, y, z],
       )
       f.rotation.z = turn
@@ -1898,14 +1933,27 @@ export function createTheme(palette: Palette) {
       ),
       mesh(
         new THREE.SphereGeometry(0.04, 6, 5),
-        mat('wood'),
+        mat('rockDark'),
         [0.4, 0.06, 0.11],
       ),
       mesh(
         new THREE.SphereGeometry(0.04, 6, 5),
-        mat('wood'),
+        mat('rockDark'),
         [0.4, 0.06, -0.11],
       ),
+      ...(spot
+        ? [
+            [0.0, 0.2, 0.08, 0.07],
+            [-0.32, 0.14, -0.06, 0.06],
+            [0.3, 0.17, -0.07, 0.05],
+          ].map(([x, y, z, r]) =>
+            mesh(
+              new THREE.SphereGeometry(r, 6, 5).scale(1, 0.5, 1),
+              mat(spot),
+              [x, y, z],
+            ),
+          )
+        : []),
       // A long forked tail, then the back fin
       fin(-0.72, 0.16, 0, 0.7, -2.2),
       fin(-0.72, -0.16, 0, 0.7, -0.95),
@@ -2071,8 +2119,6 @@ const DECOR = 1.5
 type Shelf = ReturnType<typeof shelf>
 /** Where water leaves the islet: on the rim, above the shelf's place. */
 const mouth = ({ x, z }: { x: number; z: number }) => [x * 0.87, z * 0.87]
-/** How far the water falls from the pond on the shelf to the pond floating below it. */
-const LONG_FALL = 2.2
 
 /** A place on the finished islet, as the place to build at before the land shrinks. */
 const pre = ([x, z]: number[]) => [x / LAND, z / LAND] as const

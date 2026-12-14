@@ -346,9 +346,9 @@ export function raisedSpot(stageId: number, things: number) {
 
 /**
  * The small shelf that hangs under an islet's rim, relative to the islet's centre, and whether
- * it is there at all: islets differ, so it is on most, not all, and at its own place on the
- * left or front rim. `a` is its angle round the rim. It holds a pond, and it is the way in:
- * a stream leaves the islet here, and lily pads arrive here. The same Stage always answers
+ * it is there at all: islets differ, so it is on most, not all, at its own place on the left
+ * or front rim and its own depth. `a` is its angle round the rim. It holds a pond, and it is
+ * the way in: a stream falls from the islet to it, and lily pads arrive here. The same Stage always answers
  * the same.
  */
 export function shelf(stageId: number, things: number) {
@@ -364,7 +364,10 @@ export function shelf(stageId: number, things: number) {
     a,
     x: -Math.sin(a) * 2.51,
     z: Math.cos(a) * 2.51,
-    pond: r(3.31) >= 0.35,
+    // A stream always ends in a pond
+    pond: stream || r(3.31) >= 0.35,
+    // How far below the rim it hangs: tucked under it, or lower where a stream falls to it
+    drop: stream ? 0.9 + 1.1 * r(5.53) : 0,
   }
 }
 
