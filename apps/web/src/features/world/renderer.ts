@@ -71,7 +71,8 @@ export function renderWorld(
       g.add(islet)
       const prev = island.zones[k - 1]
       if (prev) {
-        // Lily pads from one islet's way out to the next one's way in.
+        // Lily pads from one islet's way out to the next one's way in, sagging to the front
+        // and growing as they near the pond, so the line bends instead of ruling straight.
         // shortcut: in the tall layout islets stack front to back, so pads run centre to
         // centre and miss the paths; turn the paths with the layout if phones need the walk.
         const across = world.layout === 'across'
@@ -79,10 +80,14 @@ export function renderWorld(
         const [bx, bz] = across ? WAY_IN : [0, 0]
         for (const t of across ? [0.2, 0.4, 0.6, 0.8] : [0.4, 0.5, 0.6]) {
           const s = theme.stone(zone.stageId + t * 10)
+          s.scale.setScalar(0.7 + 0.5 * t)
           s.position.set(
             prev.x + ax + (zone.x + bx - prev.x - ax) * t,
             prev.y + (zone.y - prev.y) * t - 0.25,
-            prev.z + az + (zone.z + bz - prev.z - az) * t,
+            prev.z +
+              az +
+              (zone.z + bz - prev.z - az) * t +
+              (across ? 0.5 * Math.sin(Math.PI * t) : 0),
           )
           g.add(s)
         }
