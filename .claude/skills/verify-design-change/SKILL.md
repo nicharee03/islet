@@ -149,3 +149,5 @@ From past World issues. Each one is a rule a change must not break.
 - Wear on buildings has hard edges, not soft blotches: flaked paint, rust bleeding down from
   each flake, streaks from top edges, cracks (#180)
 - Tall props (door lamps) stand clear of the building's walls (#180)
+- Building wear stays light and warm: a few flakes in rust red, orange and ochre, brown dirt,
+  never one dark rust over everything; the building's own colours lead (#183)
