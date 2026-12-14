@@ -398,7 +398,7 @@ export const WAY_OUT: [number, number] = [1.8, 0.85]
  * there is one, at the front right, clear of the way in.
  */
 export const SPOTS: [number, number][] = [
-  [0.5, -0.55],
+  [0.5, -0.35],
   [1.0, 1.82],
 ]
 

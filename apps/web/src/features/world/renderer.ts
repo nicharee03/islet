@@ -157,10 +157,15 @@ export function renderWorld(
       zones.flatMap((z) => (z.cluster ? [z.cluster] : [])),
     )
     const features = zones.flatMap((z) => z.features)
-    instanced(
-      islands[i],
-      theme.landmark,
-      features.filter((f) => f.kind === 'landmark'),
+    theme.landmarks.forEach((parts, d) =>
+      instanced(
+        islands[i],
+        parts,
+        features.filter(
+          (f) =>
+            f.kind === 'landmark' && f.itemId % theme.landmarks.length === d,
+        ),
+      ),
     )
     instanced(
       islands[i],
