@@ -263,8 +263,14 @@ export function createTheme(palette: Palette) {
     return m
   }
 
+  /** A pointed leaf, flat, from its stalk at the origin to its tip up +Y. */
+  const blade = (w: number, long: number) =>
+    new THREE.OctahedronGeometry(1, 0)
+      .scale(w, long / 2, w * 0.25)
+      .translate(0, long / 2, 0)
+
   /** An islet's land: grass on a band of earth over rock, with moss round its lip and vines
-   * hanging from it. */
+   * and leaves hanging from it. */
   function land(seed: number, r: number, pond = false): THREE.Group {
     const rnd = (slot: number) => rand(seed, slot)
     // The land, stretched, turned and deepened per islet. Never narrower, so Items stay on it.
@@ -305,17 +311,112 @@ export function createTheme(palette: Palette) {
         [0, -2.55 - 0.45 * rnd(6), 0],
       ),
     )
-    // A thick lip of moss all round the edge, but not round a pond
-    for (let i = 0; i < (pond ? 0 : 10); i++) {
-      const a = (i / 10) * Math.PI * 2
-      const k = edge(a, seed)
-      const tuft = mesh(
-        new THREE.IcosahedronGeometry(0.32, 0),
-        mat(GREENS[i % 3]),
-        [Math.sin(a) * r * k, -0.3, Math.cos(a) * r * k],
-      )
-      tuft.scale.y = 1.6
-      base.add(tuft)
+    // What grows over the edge and down the rock, never the same twice: trailing vines in
+    // leaf, curtains of long leaves, fern sprays, cushions of moss, and bare stone between
+    // them. Uneven steps round the rim, so it bunches and thins. Not round a pond
+    if (!pond) {
+      let a = rnd(700) * Math.PI * 2
+      const stop = a + Math.PI * 2 - 0.15
+      for (let i = 0; a < stop; i++) {
+        const kind = Math.floor(rnd(710 + i) * 6)
+        const [sx, sz] = [Math.sin(a), Math.cos(a)]
+        const reach = r * edge(a, seed)
+        const [px, pz] = [sx * reach, sz * reach]
+        const green = (j: number) => mat(GREENS[(i + j) % 3])
+        // A leaf from its stalk at (x, y, z): `tilt` 0 stands up, 3 hangs straight down
+        const leaf = (
+          w: number,
+          long: number,
+          at: [number, number, number],
+          tilt: number,
+          turn: number,
+          j: number,
+        ) => {
+          const m = mesh(blade(w, long), green(j), at)
+          m.rotation.set(tilt, a + turn, 0, 'YXZ')
+          base.add(m)
+        }
+        if (kind < 2) {
+          const long = 0.45 + 1.5 * rnd(730 + i)
+          const sway = 0.2 * (rnd(740 + i) - 0.5)
+          const line = new THREE.CatmullRomCurve3(
+            [0, 0.3, 0.7, 1].map(
+              (t) =>
+                new THREE.Vector3(
+                  px * 1.02 + sz * sway * t,
+                  -0.1 - long * t,
+                  pz * 1.02 - sx * sway * t,
+                ),
+            ),
+          )
+          base.add(
+            mesh(new THREE.TubeGeometry(line, 6, 0.03, 4), green(0), [0, 0, 0]),
+          )
+          const n = 3 + Math.floor(long * 4)
+          for (let j = 0; j < n; j++) {
+            const t = (j + 0.6) / (n + 0.4)
+            const p = line.getPoint(t)
+            leaf(
+              0.095 * (1.15 - 0.5 * t),
+              0.36 * (1.15 - 0.5 * t),
+              [p.x, p.y, p.z],
+              2.1 + 0.3 * rnd(750 + i * 9 + j),
+              j % 2 ? 1.2 : -1.2,
+              j,
+            )
+          }
+          const tip = line.getPoint(1)
+          if (rnd(760 + i) < 0.3)
+            base.add(
+              mesh(
+                new THREE.SphereGeometry(0.085, 6, 5).scale(1, 1.6, 1),
+                mat(i % 2 ? 'cream' : 'flower', true),
+                [tip.x, tip.y - 0.08, tip.z],
+              ),
+            )
+        } else if (kind === 2) {
+          const n = 5 + Math.floor(rnd(770 + i) * 3)
+          for (let j = 0; j < n; j++) {
+            const b = a + (j - (n - 1) / 2) * 0.075
+            const k = r * edge(b, seed) * 1.01
+            leaf(
+              0.13 + 0.06 * rnd(780 + i * 9 + j),
+              0.4 + 0.6 * rnd(790 + i * 9 + j),
+              [Math.sin(b) * k, -0.14 - 0.1 * (j % 2), Math.cos(b) * k],
+              2.85 + 0.2 * rnd(800 + i * 9 + j),
+              (j - (n - 1) / 2) * 0.075,
+              j,
+            )
+          }
+        } else if (kind === 3) {
+          const n = 4 + Math.floor(rnd(810 + i) * 3)
+          for (let j = 0; j < n; j++)
+            leaf(
+              0.07,
+              0.5 + 0.3 * rnd(820 + i * 9 + j),
+              [px, -0.2, pz],
+              1.5 + 0.9 * rnd(830 + i * 9 + j),
+              (j - (n - 1) / 2) * 0.5,
+              j,
+            )
+        } else if (kind === 4) {
+          const n = 2 + Math.floor(rnd(840 + i) * 2)
+          for (let j = 0; j < n; j++) {
+            const b = a + (j - 0.5) * 0.13
+            const k = r * edge(b, seed)
+            const size = 0.16 + 0.16 * rnd(850 + i * 9 + j)
+            const tuft = mesh(
+              new THREE.IcosahedronGeometry(size, 0),
+              green(j),
+              [Math.sin(b) * k, -0.24 - 0.1 * j, Math.cos(b) * k],
+            )
+            tuft.scale.y = 0.75
+            tuft.rotation.y = rnd(860 + i * 9 + j) * 3
+            base.add(tuft)
+          }
+        }
+        a += 0.2 + 0.34 * rnd(720 + i) + (kind === 5 ? 0.3 : 0)
+      }
     }
     if (pond) {
       // Undo the land's deepening for things that must keep their shape
@@ -592,27 +693,6 @@ export function createTheme(palette: Palette) {
         base.add(tip)
       }
     }
-    // Vines hanging thick over the rock, each ending in a leafy tuft
-    for (let i = 0; i < (pond ? 0 : 4); i++) {
-      const a = rnd(10 + i) * Math.PI * 2
-      const k = edge(a, seed) * 0.97 * r + 0.05
-      const long = 0.5 + 1.4 * rnd(20 + i)
-      const [x, z] = [Math.sin(a) * k, Math.cos(a) * k]
-      base.add(
-        mesh(new THREE.BoxGeometry(0.11, long, 0.11), mat('moss'), [
-          x,
-          -0.3 - long / 2,
-          z,
-        ]),
-      )
-      base.add(
-        mesh(new THREE.IcosahedronGeometry(0.2, 0), mat('lime'), [
-          x,
-          -0.3 - long,
-          z,
-        ]),
-      )
-    }
     // Old-world bones in the rock: a drain pipe still trickling, and a slab of concrete with
     // its rebar showing, so the land reads as a piece of a city, broken off and grown over.
     // Home has none: it is a pond, not a piece of the old city.
@@ -782,14 +862,45 @@ export function createTheme(palette: Palette) {
       const d = 2.0 + 0.2 * rnd(70 + k)
       const [bx, bz] = pre([Math.sin(a) * d, Math.cos(a) * d])
       const size = (0.13 + 0.14 * rnd(80 + k)) * (1.6 - 0.15 * Math.abs(k - 4))
-      const bush = mesh(
-        new THREE.IcosahedronGeometry(size, 0),
-        mat(GREENS[(k + Math.floor(rnd(90) * 3)) % 3]),
-        [bx, size * 0.55, bz],
-      )
-      bush.scale.y = 0.8
-      bush.rotation.y = rnd(100 + k) * 3
-      back.push(bush)
+      const hue = (j: number) =>
+        mat(GREENS[(k + j + Math.floor(rnd(90) * 3)) % 3])
+      const kind = Math.floor(rnd(110 + k) * 3)
+      if (kind === 0)
+        // A clump of three, each its own size and green
+        for (const [j, [dx, dy, dz, f]] of [
+          [0, 0.55, 0, 1],
+          [-0.75, 0.4, 0.2, 0.62],
+          [0.6, 0.3, 0.35, 0.48],
+        ].entries()) {
+          const ball = mesh(
+            new THREE.IcosahedronGeometry(size * f, 0),
+            hue(j),
+            [bx + dx * size, dy * size, bz + dz * size],
+          )
+          ball.scale.y = 0.85
+          ball.rotation.y = rnd(100 + k + j) * 3
+          back.push(ball)
+        }
+      else
+        // Spears standing in a fan, or broad leaves spread low
+        for (let j = 0; j < (kind === 1 ? 7 : 6); j++) {
+          const m = mesh(
+            kind === 1
+              ? blade(size * 0.26, size * (1.7 + 0.8 * rnd(120 + k * 9 + j)))
+              : blade(size * 0.55, size * (1.5 + 0.5 * rnd(120 + k * 9 + j))),
+            hue(j),
+            [bx, 0, bz],
+          )
+          m.rotation.set(
+            kind === 1
+              ? 0.2 + 0.55 * rnd(130 + k * 9 + j)
+              : 0.95 + 0.35 * rnd(130 + k * 9 + j),
+            j * (kind === 1 ? 0.9 : 1.05) + rnd(100 + k) * 3,
+            0,
+            'YXZ',
+          )
+          back.push(m)
+        }
       if (k % 3 === 1)
         for (let f = 0; f < 4; f++) {
           const fa = (f / 4) * Math.PI * 2 + k
@@ -3739,10 +3850,27 @@ export function createTheme(palette: Palette) {
       // The clump, and a tuft of the same green on the rubble, as one piece
       part(
         mergeGeometries([
-          new THREE.IcosahedronGeometry(w * 0.2, 0).translate(
+          // Three mounds of different size, and spears of leaf standing out of them
+          new THREE.IcosahedronGeometry(w * 0.15, 0).translate(
             -w * 0.5,
-            w * 0.14,
+            w * 0.1,
             w * 0.25,
+          ),
+          new THREE.IcosahedronGeometry(w * 0.1, 0).translate(
+            -w * 0.64,
+            w * 0.06,
+            w * 0.36,
+          ),
+          new THREE.IcosahedronGeometry(w * 0.075, 0).translate(
+            -w * 0.4,
+            w * 0.2,
+            w * 0.18,
+          ),
+          ...[0, 1, 2, 3, 4].map((j) =>
+            blade(w * 0.035, w * (0.24 + 0.05 * (j % 3)))
+              .rotateX(0.35 + 0.18 * (j % 2))
+              .rotateY(j * 1.26)
+              .translate(-w * 0.5, w * 0.16, w * 0.25),
           ),
           new THREE.IcosahedronGeometry(w * 0.07, 0)
             .scale(1, 0.5, 1)
