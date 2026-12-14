@@ -126,18 +126,22 @@ export function createTheme(palette: Palette) {
 
   /** An islet's land: grass on a band of earth over rock, with moss round its lip and vines
    * hanging from it. */
-  function land(seed: number, r: number, bones = true): THREE.Group {
+  function land(seed: number, r: number, pond = false): THREE.Group {
     const rnd = (slot: number) => rand(seed, slot)
     // The land, stretched, turned and deepened per islet. Never narrower, so Items stay on it.
     const base = new THREE.Group()
     base.scale.set(1 + 0.06 * rnd(2), 0.8 + 0.7 * rnd(3), 1)
     base.rotation.y = rnd(5) * Math.PI * 2
+    // A pond (Home) has no grass top: its water fills that layer instead
+    if (!pond)
+      base.add(
+        mesh(
+          wobbly(new THREE.CylinderGeometry(r, r * 0.97, 0.35, 28), seed),
+          mat('grass'),
+          [0, -0.175, 0],
+        ),
+      )
     base.add(
-      mesh(
-        wobbly(new THREE.CylinderGeometry(r, r * 0.97, 0.35, 28), seed),
-        mat('grass'),
-        [0, -0.175, 0],
-      ),
       mesh(
         wobbly(new THREE.CylinderGeometry(r * 0.985, r * 0.96, 0.3, 28), seed),
         mat('wood'),
@@ -162,8 +166,8 @@ export function createTheme(palette: Palette) {
         [0, -2.55 - 0.45 * rnd(6), 0],
       ),
     )
-    // A thick lip of moss all round the edge
-    for (let i = 0; i < 10; i++) {
+    // A thick lip of moss all round the edge, but not round a pond
+    for (let i = 0; i < (pond ? 0 : 10); i++) {
       const a = (i / 10) * Math.PI * 2
       const k = edge(a, seed)
       const tuft = mesh(
@@ -198,7 +202,7 @@ export function createTheme(palette: Palette) {
     // Old-world bones in the rock: a drain pipe still trickling, and a slab of concrete with
     // its rebar showing, so the land reads as a piece of a city, broken off and grown over.
     // Home has none: it is a pond, not a piece of the old city.
-    if (bones) {
+    if (!pond) {
       const a = rnd(50) * Math.PI * 2
       const [sx, sz] = [Math.sin(a), Math.cos(a)]
       const pipe = mesh(
@@ -3032,48 +3036,55 @@ export function createTheme(palette: Palette) {
     const g = new THREE.Group()
     const r = 2.8
     const seed = 5
-    const base = land(seed, r, false)
+    const base = land(seed, r, true)
     base.scale.x *= LAND
     base.scale.z *= LAND
     g.add(base)
-    // The whole top is water, out to the moss at the rim, following the land's own wobble
+    // The whole top layer is water, out to the edge, following the land's own wobble
     const water = mesh(
-      wobbly(new THREE.CylinderGeometry(r * 0.99, r * 0.97, 0.12, 28), seed),
+      wobbly(new THREE.CylinderGeometry(r, r * 0.97, 0.41, 28), seed),
       mat('water'),
-      [0, 0.0, 0],
+      [0, -0.145, 0],
     )
-    water.scale.copy(base.scale)
+    // Stretch it as wide as the land but not as deep, so its top stays level with the lip
+    water.scale.set(base.scale.x, 1, base.scale.z)
     water.rotation.copy(base.rotation)
     g.add(water)
-    // Lily pads all over the pond, thick round the back and sides and thinning toward the
-    // open front, a few carrying small lotuses
-    for (let i = 0; i < 26; i++) {
+    // A few lily pads, spread out, and lotuses in every stage: buds, half open and full
+    const stages = [1, 0.15, 0.6, 0.85, 0.35]
+    for (let i = 0; i < 11; i++) {
       const a = i * 2.4 + 0.3
-      const k = 1.45 + 0.75 * rand(seed, 60 + i)
+      const k = 1.5 + 0.7 * rand(seed, 60 + i)
       const [x, z] = [Math.sin(a) * k, Math.cos(a) * k]
       // Keep the way in at the front clear
       if (z > 1.2 && Math.abs(x) < 1.0) continue
       const key = (['leaf', 'lime', 'moss'] as const)[i % 3]
       g.add(...pad(x, 0.08, z, 0.18 + 0.16 * rand(seed, 90 + i), key))
-      if (i % 4 === 0)
-        g.add(...lotus(x, 0.1, z, 0.22, i % 8 ? 'flower' : 'cream', 1, i))
+      if (i % 2 === 0)
+        g.add(
+          ...lotus(
+            x,
+            0.1,
+            z,
+            0.16 + 0.12 * rand(seed, 120 + i),
+            i % 3 ? 'flower' : 'cream',
+            stages[(i / 2) % stages.length],
+            i * 7,
+          ),
+        )
     }
-    // Giant lily pads grown up out of the water on tall stalks, round the back and sides so
-    // the alcove's open front stays clear, with reeds and buds at the sides
+    // Giant lily pads grown up out of the water on tall stalks, at the back and sides so the
+    // alcove's open front stays clear
     for (const [x, z, scale, kind, slot] of [
-      [-1.5, -1.35, 1.25, 3, 200],
-      [1.55, -1.25, 1.15, 0, 210],
-      [0.15, -2.05, 1.05, 3, 220],
-      [-2.05, -0.2, 0.95, 1, 250],
-      [2.1, -0.05, 0.9, 3, 260],
-      [-2.0, 0.85, 0.6, 2, 230],
-      [2.0, 0.95, 0.58, 2, 240],
+      [-1.55, -1.3, 1.25, 3, 200],
+      [1.6, -1.15, 1.1, 0, 210],
+      [2.1, 0.2, 0.85, 1, 260],
     ] as const)
       g.add(...grove(x, z, scale, kind, (n) => rand(seed, n), slot))
     // The lotus alcove: a bud opened at the front into a quiet sanctuary. The front petals
     // lie flat as the way in, rise round the sides, and stand closed behind the daybed.
     const house = new THREE.Group()
-    house.scale.setScalar(1.03)
+    house.scale.setScalar(0.72)
     g.add(house)
     const foot = palette.cream.clone().lerp(WHITE, 0.7)
     const deep = palette.flower.clone().offsetHSL(-0.02, 0.15, -0.12)
@@ -3136,14 +3147,6 @@ export function createTheme(palette: Palette) {
         house.add(p)
       }
     }
-    // A flat leaf under it, so the floor inside stays clear
-    house.add(
-      mesh(
-        new THREE.CylinderGeometry(1.35, 1.3, 0.05, 28),
-        mat('leaf'),
-        [0, 0.06, 0],
-      ),
-    )
     layer(6, 1.0, 0.05, 0.4, 0.5, [1.62, 1.45], 0.3, 'sepal')
     layer(14, 1.02, 0.08, 0.4, 0.6, [1.5, 0.4], 0, 'mixed')
     layer(12, 0.96, 0.1, 0.38, 0.7, [1.3, 0.1], 0.26, 'soft')
