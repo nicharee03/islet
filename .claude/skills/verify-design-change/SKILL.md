@@ -42,7 +42,8 @@ styles, a Dormant Island, a crowded Zone with a Cluster, closed Items of both Ou
 and a long Stage name. If the change needs something the fixture lacks (a new tier, many
 closed Items), add it to the fixture first, in its own commit.
 
-Each run writes `landscape.png`, `portrait.png`, `home.png`, `home-open.png`, `home-detail.png`, `home-new.png`,
+Each run writes `landscape.png`, `portrait.png`, `home.png`, `home-open.png`,
+`home-detail.png`, `home-new.png`,
 `island-sprout.png`, `island-grove.png`, `island-canopy.png` and `report.json`.
 
 ## 4. Look at every pair
