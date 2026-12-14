@@ -132,7 +132,7 @@ export function createTheme(palette: Palette) {
     const base = new THREE.Group()
     base.scale.set(1 + 0.06 * rnd(2), 0.8 + 0.7 * rnd(3), 1)
     base.rotation.y = rnd(5) * Math.PI * 2
-    // A pond (Home) has no grass top: its water fills that layer instead
+    // A pond (Home) has no grass top: a stone basin holds its water instead
     if (!pond)
       base.add(
         mesh(
@@ -178,8 +178,142 @@ export function createTheme(palette: Palette) {
       tuft.scale.y = 1.6
       base.add(tuft)
     }
+    if (pond) {
+      // Undo the land's deepening for things that must keep their shape
+      const flat = 1 / base.scale.y
+      const at = (a: number, reach: number): [number, number] => [
+        Math.sin(a) * r * edge(a, seed) * reach,
+        Math.cos(a) * r * edge(a, seed) * reach,
+      ]
+      // A stone basin holds the water where other islets have grass
+      base.add(
+        mesh(
+          wobbly(new THREE.CylinderGeometry(r, r * 0.97, 0.35, 28), seed),
+          mat('rock'),
+          [0, -0.175, 0],
+        ),
+      )
+      // Worn stones all round the water's edge, each its own size, half sunk
+      for (let i = 0; i < 30; i++) {
+        const a = (i / 30) * Math.PI * 2 + 0.1 * rnd(300 + i)
+        const size = 0.17 + 0.14 * rnd(330 + i)
+        const [x, z] = at(a, 0.965)
+        const stone = mesh(
+          new THREE.DodecahedronGeometry(size, 0),
+          mat(i % 3 ? 'rock' : 'rockDark'),
+          [x, 0.02, z],
+        )
+        stone.scale.set(1.25, 0.6 * flat, 1)
+        stone.rotation.y = a + rnd(360 + i) * 3
+        base.add(stone)
+      }
+      // The rock below in bands, with ledges and boulders standing out of it
+      for (const [y, wide, key] of [
+        [-0.75, 0.975, 'rockDark'],
+        [-1.15, 0.86, 'wood'],
+        [-1.6, 0.72, 'rockDark'],
+      ] as const)
+        base.add(
+          mesh(
+            wobbly(
+              new THREE.CylinderGeometry(r * wide, r * (wide - 0.03), 0.09, 14),
+              seed,
+            ),
+            mat(key),
+            [0, y, 0],
+          ),
+        )
+      for (let i = 0; i < 9; i++) {
+        const a = rnd(400 + i) * Math.PI * 2
+        const deep = 0.25 + 0.7 * rnd(410 + i)
+        const [x, z] = at(a, 0.93 - 0.3 * deep)
+        const rock = mesh(
+          new THREE.DodecahedronGeometry(0.22 + 0.2 * rnd(420 + i), 0),
+          mat(i % 2 ? 'rock' : 'rockDark'),
+          [x, -0.65 - 1.4 * deep, z],
+        )
+        rock.scale.y = flat
+        base.add(rock)
+        // A fern in the crack above every other boulder
+        if (i % 2 === 0)
+          for (let k = 0; k < 3; k++) {
+            const frond = mesh(
+              new THREE.ConeGeometry(0.05, 0.34, 4),
+              mat(GREENS[(i + k) % 3]),
+              [x * 1.03, -0.55 - 1.4 * deep, z * 1.03],
+            )
+            frond.rotation.set(0.9, a + (k - 1) * 0.7, 0, 'YXZ')
+            base.add(frond)
+          }
+      }
+      // What hangs below: trailing lotus stems with leaves down their length, some ending in
+      // a bud, and pale lotus roots, knotted, hanging through the stone
+      for (let i = 0; i < 11; i++) {
+        const a = (i / 11) * Math.PI * 2 + 0.4 * rnd(500 + i)
+        const long = 0.7 + 1.5 * rnd(510 + i)
+        const root = i % 4 === 3
+        const [x, z] = at(a, root ? 0.9 : 1.0)
+        const sway = 0.12 * (rnd(520 + i) - 0.5)
+        const line = new THREE.CatmullRomCurve3(
+          [0, 0.35, 0.7, 1].map(
+            (t) =>
+              new THREE.Vector3(
+                x * (1 + 0.03 * Math.sin(t * 3)) + sway * t,
+                -0.05 - long * t,
+                z * (1 + 0.03 * Math.sin(t * 3)) - sway * t,
+              ),
+          ),
+        )
+        const key = root ? 'cream' : GREENS[i % 3]
+        base.add(
+          mesh(
+            new THREE.TubeGeometry(line, 10, root ? 0.045 : 0.028, 5),
+            mat(key),
+            [0, 0, 0],
+          ),
+        )
+        const beads = root ? 3 : 4 + Math.floor(long * 2)
+        for (let k = 1; k <= beads; k++) {
+          const p = line.getPoint(k / (beads + 0.5))
+          const bead = root
+            ? mesh(new THREE.SphereGeometry(0.075, 6, 5), mat('cream'), [
+                p.x,
+                p.y,
+                p.z,
+              ])
+            : mesh(
+                new THREE.SphereGeometry(0.11, 6, 4).scale(1, 0.25, 0.7),
+                mat(GREENS[(i + k) % 3]),
+                [
+                  p.x + 0.09 * Math.sin(a + k * 2.2),
+                  p.y,
+                  p.z + 0.09 * Math.cos(a + k * 2.2),
+                ],
+              )
+          if (root) bead.scale.y = 1.5 * flat
+          else bead.rotation.set(0.5, a + k * 2.2, 0, 'YXZ')
+          base.add(bead)
+        }
+        if (root) continue
+        const end = line.getPoint(1)
+        const tip =
+          i % 3 === 0
+            ? mesh(
+                new THREE.SphereGeometry(0.09, 6, 5).scale(1, 1.7, 1),
+                mat(i % 2 ? 'cream' : 'flower', true),
+                [end.x, end.y - 0.1, end.z],
+              )
+            : mesh(new THREE.IcosahedronGeometry(0.14, 0), mat('lime'), [
+                end.x,
+                end.y - 0.08,
+                end.z,
+              ])
+        tip.scale.y *= flat
+        base.add(tip)
+      }
+    }
     // Vines hanging thick over the rock, each ending in a leafy tuft
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < (pond ? 0 : 4); i++) {
       const a = rnd(10 + i) * Math.PI * 2
       const k = edge(a, seed) * 0.97 * r + 0.05
       const long = 0.5 + 1.4 * rnd(20 + i)
@@ -3040,16 +3174,52 @@ export function createTheme(palette: Palette) {
     base.scale.x *= LAND
     base.scale.z *= LAND
     g.add(base)
-    // The whole top layer is water, out to the edge, following the land's own wobble
+    // The whole top is water, held in the stone basin, following the land's own wobble
     const water = mesh(
-      wobbly(new THREE.CylinderGeometry(r, r * 0.97, 0.41, 28), seed),
+      wobbly(new THREE.CylinderGeometry(r * 0.95, r * 0.95, 0.12, 28), seed),
       mat('water'),
-      [0, -0.145, 0],
+      [0, 0.0, 0],
     )
     // Stretch it as wide as the land but not as deep, so its top stays level with the lip
     water.scale.set(base.scale.x, 1, base.scale.z)
     water.rotation.copy(base.rotation)
     g.add(water)
+    // Life on the water: ripples round the alcove and where things float, koi under the
+    // surface, and a few petals drifting
+    const ripple = (x: number, z: number, rr: number) => {
+      const ring = mesh(
+        new THREE.TorusGeometry(rr, 0.012, 4, 28).rotateX(Math.PI / 2),
+        mat('cloud'),
+        [x, 0.062, z],
+      )
+      ring.castShadow = false
+      g.add(ring)
+    }
+    ripple(0, 0, 1.12)
+    ripple(0, 0, 1.3)
+    for (const [x, z, turn, size, slot] of [
+      [-0.9, 1.75, 0.6, 0.26, 1],
+      [-1.1, 1.5, 0.9, 0.2, 2],
+      [1.35, 1.2, -2.2, 0.24, 3],
+    ] as const) {
+      const fish = koi(slot)
+      fish.scale.setScalar(size)
+      fish.position.set(x, 0.045, z)
+      fish.rotation.y = turn
+      g.add(fish)
+      ripple(x, z, size * 1.3)
+    }
+    for (let i = 0; i < 7; i++) {
+      const a = i * 1.9 + 1
+      const k = 1.25 + 0.9 * rand(seed, 150 + i)
+      const petal = mesh(
+        new THREE.SphereGeometry(0.06, 6, 4).scale(1, 0.2, 0.6),
+        mat(i % 2 ? 'flower' : 'cream'),
+        [Math.sin(a) * k, 0.07, Math.cos(a) * k],
+      )
+      petal.rotation.y = a * 3
+      g.add(petal)
+    }
     // A few lily pads, spread out, and lotuses in every stage: buds, half open and full
     const stages = [1, 0.15, 0.6, 0.85, 0.35]
     for (let i = 0; i < 11; i++) {
@@ -3060,6 +3230,7 @@ export function createTheme(palette: Palette) {
       if (z > 1.2 && Math.abs(x) < 1.0) continue
       const key = (['leaf', 'lime', 'moss'] as const)[i % 3]
       g.add(...pad(x, 0.08, z, 0.18 + 0.16 * rand(seed, 90 + i), key))
+      if (i % 2 === 0) ripple(x, z, 0.42)
       if (i % 2 === 0)
         g.add(
           ...lotus(
