@@ -1194,19 +1194,16 @@ export function createTheme(palette: Palette) {
   const dome = (r: number) => hemisphere(r)
 
   /**
-   * One Item object. The World is what grew back after the cities: buildings are salvaged and
-   * lived in, never new. The Item tier makes them bigger and adds to them. The style picks the
-   * kind: a nature Island keeps a service depot, a scrap house and an old windmill; a tech
-   * Island keeps two round pods, a bell tower and a hangar.
+   * The kinds of Item object. The World is what grew back after the cities: buildings are
+   * salvaged and lived in, never new, and each is one place with a purpose. The Item tier
+   * makes them bigger and adds to them. The style picks the kinds an Island keeps: a nature
+   * Island a service depot, a scrap house, an old windmill, a conservatory and a library; a
+   * tech Island two round pods, a bell tower, a hangar, an observatory and a noodle kiosk.
    */
-  const house = (style: BuildingStyle, tier: number, variant: number) =>
+  const kinds = (style: BuildingStyle): ((tier: number) => Part[])[] =>
     style === 'nature'
-      ? [depot, stilt, mill][variant](tier)
-      : variant < 2
-        ? pod(tier, variant)
-        : variant === 2
-          ? bell(tier)
-          : hangar(tier)
+      ? [depot, stilt, mill, conservatory, library]
+      : [(t) => pod(t, 0), (t) => pod(t, 1), bell, hangar, observatory, kiosk]
 
   /** Bigger with the Item tier, for the kinds built at one size. */
   const sized = (parts: Part[], tier: number, turn = 0) => {
@@ -1721,22 +1718,411 @@ export function createTheme(palette: Palette) {
     return sized(out, tier, 0.9)
   }
 
+  /** A roof prism: ridge along x, `w` long, `h` high, `d` deep, standing on y = 0. */
+  const gable = (w: number, h: number, d: number) => {
+    const r = d / Math.sqrt(3)
+    return new THREE.CylinderGeometry(r, r, w, 3)
+      .rotateZ(Math.PI / 2)
+      .rotateX(-Math.PI / 2)
+      .scale(1, h / (1.5 * r), 1)
+      .translate(0, h / 3, 0)
+  }
+  /** Book spines in a row, each its own colour and height: what says "library" from afar. */
+  const spines = (x: number, y: number, z: number, n: number): Part[] =>
+    Array.from({ length: n }, (_, k) => {
+      const h = 0.05 + 0.012 * ((k * 7) % 3)
+      return part(
+        box(0.026, h, 0.02),
+        (['roof', 'panel', 'gold', 'teal', 'tank', 'flower'] as const)[k % 6],
+        [x + k * 0.03, y + h / 2, z],
+      )
+    })
+
+  /**
+   * A library: a book tower of two floors, the upper overhanging. Shelves of coloured spines
+   * fill its windows, a round reading window glows upstairs, an open book hangs over the
+   * door, and a little turret with a red cap stands on the slate roof. Books pile up outside.
+   * From the third tier it keeps an outdoor shelf too.
+   */
+  function library(tier: number): Part[] {
+    const out: Part[] = [
+      part(box(0.52, 0.04, 0.42), 'rock', [0, 0.02, 0]),
+      // The ground floor: door, lamp, and the shop window full of shelves
+      part(box(0.4, 0.22, 0.3), 'cream', [0, 0.15, -0.02]),
+      part(box(0.07, 0.14, 0.02), 'wood', [-0.12, 0.11, 0.132]),
+      part(ball(0.018), 'glow', [-0.06, 0.2, 0.14], true),
+      part(box(0.2, 0.17, 0.014), 'wood', [0.07, 0.155, 0.13]),
+      part(box(0.18, 0.012, 0.03), 'path', [0.07, 0.08, 0.14]),
+      part(box(0.18, 0.012, 0.03), 'path', [0.07, 0.155, 0.14]),
+      ...spines(-0.005, 0.086, 0.142, 6),
+      ...spines(-0.005, 0.161, 0.142, 6),
+      // The upper floor on its beam, with the reading window and more shelves
+      part(box(0.48, 0.02, 0.38), 'wood', [0, 0.27, 0]),
+      part(box(0.46, 0.2, 0.36), 'wood', [0, 0.38, 0]),
+      part(ring(0.06, 0.013), 'cream', [-0.11, 0.39, 0.182]),
+      part(disc(0.058), 'glow', [-0.11, 0.39, 0.183], true),
+      part(box(0.012, 0.11, 0.012), 'cream', [-0.11, 0.39, 0.19]),
+      part(box(0.11, 0.012, 0.012), 'cream', [-0.11, 0.39, 0.19]),
+      part(box(0.2, 0.1, 0.014), 'cream', [0.1, 0.39, 0.181]),
+      ...spines(0.025, 0.35, 0.19, 6),
+      // The slate roof, its ridge, and the turret with a vane
+      part(gable(0.52, 0.17, 0.44), 'panel', [0, 0.48, 0]),
+      part(box(0.54, 0.014, 0.02), 'rockDark', [0, 0.648, 0]),
+      part(tube(0.065, 0.16, 8), 'cream', [0.14, 0.64, -0.06]),
+      part(disc(0.025), 'glow', [0.14, 0.65, 0.008], true),
+      part(
+        new THREE.ConeGeometry(0.095, 0.15, 8),
+        'roof',
+        [0.14, 0.795, -0.06],
+      ),
+      part(rod(0.08), 'rockDark', [0.14, 0.9, -0.06]),
+      part(ball(0.018), 'gold', [0.14, 0.945, -0.06]),
+      // The open-book sign on its bracket over the door
+      part(box(0.014, 0.014, 0.12), 'rockDark', [-0.12, 0.262, 0.24]),
+      part(box(0.07, 0.05, 0.01).rotateY(0.45), 'cream', [-0.152, 0.225, 0.29]),
+      part(
+        box(0.07, 0.05, 0.01).rotateY(-0.45),
+        'cream',
+        [-0.088, 0.225, 0.29],
+      ),
+      part(box(0.012, 0.06, 0.02), 'roof', [-0.12, 0.225, 0.275]),
+      // Books piled by the door, a ladder up the side, moss on the wall
+      part(box(0.09, 0.02, 0.07), 'roof', [0.25, 0.05, 0.16]),
+      part(box(0.08, 0.02, 0.065).rotateY(0.3), 'panel', [0.25, 0.07, 0.16]),
+      part(box(0.075, 0.02, 0.06).rotateY(-0.2), 'gold', [0.25, 0.09, 0.16]),
+      part(box(0.05, 0.3, 0.012).rotateZ(0.14), 'rock', [-0.255, 0.19, 0.06]),
+      part(box(0.02, 0.12, 0.012), 'moss', [0.21, 0.3, 0.183]),
+      part(tuft(0.06), 'moss', [-0.16, 0.6, 0.06]),
+    ]
+    if (tier >= 2)
+      out.push(
+        part(box(0.2, 0.18, 0.06), 'wood', [-0.34, 0.13, 0.12]),
+        part(box(0.22, 0.014, 0.1).rotateX(0.3), 'roof', [-0.34, 0.235, 0.14]),
+        ...spines(-0.415, 0.05, 0.152, 6),
+        ...spines(-0.415, 0.13, 0.152, 6),
+      )
+    return sized(out, tier)
+  }
+
+  /**
+   * A conservatory: a glasshouse on a low stone wall, ribbed in cream under a glass gable and
+   * a small dome. What grows inside has outgrown it: leaves push out through an open roof
+   * pane and the door, and pots and hanging baskets line the front. A rain butt stands at
+   * the corner. From the third tier it has a cold frame beside it.
+   */
+  function conservatory(tier: number): Part[] {
+    const slope = Math.atan2(0.16, 0.19)
+    const out: Part[] = [
+      part(box(0.58, 0.07, 0.42), 'rock', [0, 0.035, 0]),
+      part(box(0.52, 0.2, 0.36), 'water', [0, 0.17, 0]),
+      part(box(0.55, 0.022, 0.39), 'cream', [0, 0.275, 0]),
+      part(gable(0.52, 0.16, 0.38), 'water', [0, 0.285, 0]),
+      part(box(0.55, 0.018, 0.018), 'cream', [0, 0.447, 0]),
+      // The dome on the ridge, and its finial
+      part(dome(0.1), 'water', [0.1, 0.4, 0]),
+      part(ring(0.1, 0.01).rotateX(Math.PI / 2), 'cream', [0.1, 0.405, 0]),
+      part(ball(0.02), 'gold', [0.1, 0.515, 0]),
+      // The door stands open on a wall of green
+      part(box(0.11, 0.17, 0.02), 'cream', [0.13, 0.155, 0.184]),
+      part(box(0.085, 0.15, 0.024), 'moss', [0.13, 0.15, 0.184]),
+      part(tuft(0.05, 0.8), 'leaf', [0.14, 0.1, 0.21]),
+      part(ball(0.018), 'flower', [0.11, 0.16, 0.2]),
+      // An open roof pane, and the leaves that pushed it open
+      part(box(0.13, 0.01, 0.13).rotateX(-0.5), 'cream', [-0.13, 0.43, 0.13]),
+      part(
+        ball(0.09).scale(1.5, 0.2, 0.6).rotateZ(0.6),
+        'leaf',
+        [-0.2, 0.47, 0.06],
+      ),
+      part(
+        ball(0.09).scale(1.5, 0.2, 0.6).rotateZ(-0.5),
+        'lime',
+        [-0.06, 0.48, 0.07],
+      ),
+      part(
+        ball(0.08).scale(0.5, 0.2, 1.5).rotateX(-0.7),
+        'moss',
+        [-0.13, 0.5, 0.0],
+      ),
+      part(ball(0.03), 'flower', [-0.13, 0.47, 0.08]),
+      // A rain butt fed from the gutter
+      part(tube(0.05, 0.14, 10), 'tank', [0.33, 0.07, 0.12]),
+      part(
+        ring(0.052, 0.008).rotateX(Math.PI / 2),
+        'rockDark',
+        [0.33, 0.1, 0.12],
+      ),
+      part(box(0.014, 0.16, 0.014), 'rock', [0.3, 0.21, 0.12]),
+    ]
+    // Ribs: up the walls and over the roof, front and back
+    for (let k = 0; k < 5; k++) {
+      const x = -0.26 + k * 0.13
+      out.push(
+        part(box(0.016, 0.2, 0.016), 'cream', [x, 0.17, 0.182]),
+        part(box(0.014, 0.014, 0.25).rotateX(slope), 'cream', [x, 0.37, 0.097]),
+        part(box(0.014, 0.014, 0.25).rotateX(-slope), 'cream', [
+          x,
+          0.37,
+          -0.097,
+        ]),
+      )
+    }
+    for (const z of [-0.09, 0.09])
+      out.push(part(box(0.016, 0.2, 0.016), 'cream', [0.262, 0.17, z]))
+    // Pots along the front, and a basket hung at each corner
+    for (let k = 0; k < 4; k++) {
+      const x = -0.24 + k * 0.085
+      out.push(
+        part(tube(0.026, 0.04, 8), 'roof', [x, 0.02, 0.25]),
+        part(tuft(0.035, 0.9), k % 2 ? 'leaf' : 'lime', [x, 0.07, 0.25]),
+        ...(k % 2 ? [] : [part(ball(0.016), 'flower', [x, 0.105, 0.25])]),
+      )
+    }
+    for (const x of [-0.27, 0.27])
+      out.push(
+        part(rod(0.06), 'rockDark', [x, 0.25, 0.2]),
+        part(ball(0.035, 0.8), 'leaf', [x, 0.21, 0.2]),
+        part(ball(0.014), 'flower', [x + 0.02, 0.23, 0.215]),
+      )
+    if (tier >= 2)
+      out.push(
+        part(box(0.2, 0.06, 0.16), 'wood', [-0.42, 0.03, 0.08]),
+        part(box(0.2, 0.012, 0.17).rotateX(0.3), 'water', [-0.42, 0.09, 0.08]),
+        part(
+          box(0.016, 0.012, 0.17).rotateX(0.3),
+          'cream',
+          [-0.42, 0.097, 0.08],
+        ),
+        part(tuft(0.04, 0.7), 'lime', [-0.38, 0.11, 0.01]),
+        part(tuft(0.035, 0.7), 'leaf', [-0.46, 0.105, 0.0]),
+      )
+    return sized(out, tier)
+  }
+
+  /**
+   * An observatory: a cream workshop with a roller door under a lilac tin roof, a teal room
+   * on top carrying a dome, and a blue telescope banded in gold poking out of it. A wind
+   * turbine turns on a lattice tower beside it, stairs climb the side, and signs, drums and
+   * a tyre crowd the deck. From the third tier it has a dish on the roof.
+   */
+  function observatory(tier: number): Part[] {
+    const aim = -0.85
+    const [ax, ay] = [Math.sin(-aim), Math.cos(aim)]
+    const scope: [number, number, number] = [0.04, 0.6, -0.02]
+    const along = (d: number): [number, number, number] => [
+      scope[0] + ax * d,
+      scope[1] + ay * d,
+      scope[2],
+    ]
+    const hub: [number, number, number] = [0.3, 0.6, -0.06]
+    const out: Part[] = [
+      part(box(0.66, 0.03, 0.48), 'wood', [0.02, 0.015, 0]),
+      // The workshop: roller door, lit slot over it, a window, the tin roof
+      part(box(0.36, 0.22, 0.3), 'cream', [-0.08, 0.14, -0.02]),
+      part(box(0.15, 0.14, 0.02), 'rock', [-0.15, 0.1, 0.132]),
+      ...[0.06, 0.1, 0.14].map((y) =>
+        part(box(0.15, 0.008, 0.024), 'rockDark', [-0.15, y, 0.132]),
+      ),
+      part(box(0.15, 0.025, 0.02), 'tech', [-0.15, 0.2, 0.132], true),
+      part(box(0.08, 0.07, 0.02), 'glow', [0.03, 0.15, 0.132], true),
+      part(box(0.44, 0.016, 0.38).rotateZ(0.1), 'tank', [-0.08, 0.265, -0.02]),
+      // The room on top, the drum and dome, and the slit the telescope looks through
+      part(box(0.24, 0.13, 0.22), 'teal', [-0.06, 0.34, -0.04]),
+      part(disc(0.03), 'glow', [-0.12, 0.35, 0.072], true),
+      part(ring(0.032, 0.008), 'cream', [-0.12, 0.35, 0.071]),
+      part(tube(0.125, 0.04, 12), 'rock', [-0.06, 0.425, -0.04]),
+      part(dome(0.12), 'cream', [-0.06, 0.445, -0.04]),
+      part(box(0.2, 0.12, 0.06).rotateZ(aim), 'rockDark', [-0.01, 0.5, -0.04]),
+      part(tube(0.034, 0.3).rotateZ(aim), 'panel', scope),
+      part(tube(0.042, 0.03).rotateZ(aim), 'gold', along(0.15)),
+      part(tube(0.04, 0.025).rotateZ(aim), 'gold', along(0.02)),
+      part(tube(0.036, 0.012).rotateZ(aim), 'glow', along(0.168), true),
+      // The turbine: lattice tower, nacelle, three blades
+      ...[-1, 1].flatMap((s) => [
+        part(box(0.016, 0.58, 0.016).rotateZ(s * 0.09), 'rock', [
+          0.3 - s * 0.03,
+          0.3,
+          -0.1,
+        ]),
+        part(box(0.016, 0.58, 0.016).rotateX(s * 0.09), 'rock', [
+          0.3,
+          0.3,
+          -0.1 + s * 0.03,
+        ]),
+      ]),
+      ...[0.15, 0.3, 0.45].map((y) =>
+        part(box(0.1 - y * 0.12, 0.01, 0.1 - y * 0.12), 'rockDark', [
+          0.3,
+          y,
+          -0.1,
+        ]),
+      ),
+      part(capsule(0.03, 0.07).rotateY(Math.PI / 2), 'roof', [0.3, 0.6, -0.1]),
+      part(ball(0.022), 'cream', hub),
+      ...[0, 2.09, 4.19].map((a) =>
+        part(
+          box(0.026, 0.17, 0.008)
+            .translate(0, 0.085, 0)
+            .rotateZ(a + 0.4),
+          'cream',
+          hub,
+        ),
+      ),
+      // Signs on a post, drums, a tyre, an aerial
+      part(rod(0.3), 'rockDark', [0.2, 0.18, 0.18]),
+      part(box(0.1, 0.04, 0.012), 'flower', [0.21, 0.3, 0.182]),
+      part(box(0.08, 0.04, 0.012), 'gold', [0.19, 0.24, 0.182]),
+      part(box(0.09, 0.035, 0.012), 'water', [0.215, 0.185, 0.182]),
+      part(tube(0.04, 0.1, 10), 'tank', [0.14, 0.08, 0.14]),
+      part(tube(0.04, 0.1, 10), 'roof', [0.07, 0.08, 0.19]),
+      part(
+        new THREE.TorusGeometry(0.04, 0.02, 6, 12).rotateX(Math.PI / 2),
+        'rockDark',
+        [-0.02, 0.05, 0.2],
+      ),
+      part(rod(0.2), 'rockDark', [-0.2, 0.37, -0.12]),
+      part(ball(0.018), 'tech', [-0.2, 0.48, -0.12], true),
+    ]
+    // Stairs up the left side to the tin roof
+    for (let i = 0; i < 5; i++)
+      out.push(
+        part(box(0.08, 0.014, 0.06), 'rock', [
+          -0.31,
+          0.05 + i * 0.045,
+          0.14 - i * 0.06,
+        ]),
+      )
+    out.push(
+      part(
+        box(0.01, 0.01, 0.34).rotateX(0.64),
+        'rockDark',
+        [-0.35, 0.21, 0.02],
+      ),
+    )
+    if (tier >= 2)
+      out.push(
+        part(rod(0.1), 'rockDark', [-0.22, 0.32, 0.1]),
+        part(tube(0.055, 0.012, 12).rotateX(0.9), 'cream', [-0.22, 0.38, 0.1]),
+        part(ball(0.012), 'tech', [-0.22, 0.4, 0.125], true),
+      )
+    return sized(out, tier)
+  }
+
+  /**
+   * A noodle kiosk: a rounded olive cabinet with a lit fish tank in its front, a pale counter
+   * with stools, and a teal awning on two posts. Over it a signboard in neon carries a great
+   * pink fish. A green-screened machine and a round robot cook work the counter, lanterns
+   * and a string of bulbs hang from the awning, gas bottles stand at the side. From the
+   * third tier a lantern post and a second sign stand out front.
+   */
+  function kiosk(tier: number): Part[] {
+    const out: Part[] = [
+      part(box(0.56, 0.02, 0.44), 'rock', [0, 0.01, 0.02]),
+      // The cabinet and the fish tank in its front, fish and all
+      part(box(0.44, 0.15, 0.28), 'olive', [0, 0.095, -0.02]),
+      part(box(0.3, 0.09, 0.014), 'rockDark', [0.04, 0.095, 0.122]),
+      part(box(0.27, 0.07, 0.014), 'water', [0.04, 0.095, 0.127], true),
+      part(capsule(0.012, 0.03), 'tech', [-0.02, 0.105, 0.137]),
+      part(capsule(0.012, 0.03), 'cream', [0.08, 0.085, 0.137]),
+      part(box(0.07, 0.05, 0.03), 'rockDark', [-0.17, 0.08, 0.125]),
+      // The counter, bowls on it, and three stools
+      part(box(0.52, 0.024, 0.4), 'cream', [0, 0.182, 0.02]),
+      part(tube(0.03, 0.02, 10), 'roof', [0.1, 0.205, 0.14]),
+      part(tube(0.026, 0.02, 10), 'panel', [-0.02, 0.205, 0.16]),
+      ...[-0.16, 0, 0.16].flatMap((x) => [
+        part(rod(0.1), 'rockDark', [x, 0.06, 0.29]),
+        part(tube(0.036, 0.018, 10), 'roof', [x, 0.12, 0.29]),
+      ]),
+      // The machine with its green screens, and the robot cook on its arm
+      part(box(0.12, 0.17, 0.1), 'rock', [-0.17, 0.28, 0.0]),
+      part(box(0.085, 0.045, 0.012), 'lime', [-0.17, 0.32, 0.054], true),
+      part(box(0.085, 0.045, 0.012), 'lime', [-0.17, 0.25, 0.054], true),
+      part(rod(0.14), 'rockDark', [0.04, 0.4, 0.03]),
+      part(ball(0.045), 'cream', [0.04, 0.31, 0.03]),
+      part(ring(0.046, 0.008).rotateX(Math.PI / 2), 'tech', [0.04, 0.31, 0.03]),
+      part(disc(0.014), 'glow', [0.04, 0.315, 0.076], true),
+      // Posts, the awning with its ribs, the signboard and the fish on it
+      part(box(0.03, 0.34, 0.03), 'rockDark', [-0.23, 0.36, -0.14]),
+      part(box(0.03, 0.34, 0.03), 'rockDark', [0.23, 0.36, -0.14]),
+      part(box(0.6, 0.014, 0.28).rotateX(0.32), 'teal', [0, 0.5, -0.06]),
+      ...[-0.2, 0, 0.2].map((x) =>
+        part(box(0.012, 0.01, 0.28).rotateX(0.32), 'cream', [x, 0.51, -0.06]),
+      ),
+      part(box(0.42, 0.13, 0.03), 'olive', [-0.02, 0.63, -0.14]),
+      part(
+        box(0.03, 0.09, 0.012).rotateZ(0.4),
+        'flower',
+        [-0.17, 0.63, -0.12],
+        true,
+      ),
+      part(
+        box(0.03, 0.09, 0.012).rotateZ(-0.3),
+        'flower',
+        [-0.11, 0.63, -0.12],
+        true,
+      ),
+      part(box(0.07, 0.025, 0.012), 'flower', [-0.04, 0.65, -0.12], true),
+      part(box(0.025, 0.07, 0.012), 'flower', [-0.04, 0.62, -0.12], true),
+      part(capsule(0.05, 0.14), 'flower', [0.12, 0.72, -0.14]),
+      part(capsule(0.035, 0.1), 'panel', [0.12, 0.7, -0.13]),
+      part(
+        new THREE.ConeGeometry(0.055, 0.09, 4)
+          .rotateZ(-Math.PI / 2)
+          .scale(1, 1, 0.3),
+        'flower',
+        [0.0, 0.72, -0.14],
+      ),
+      part(ball(0.012), 'rockDark', [0.2, 0.735, -0.1]),
+      // Gas bottles and a crate at the side
+      part(
+        new THREE.CapsuleGeometry(0.03, 0.08, 4, 8),
+        'roof',
+        [0.3, 0.08, -0.06],
+      ),
+      part(
+        new THREE.CapsuleGeometry(0.03, 0.06, 4, 8),
+        'panel',
+        [0.3, 0.07, 0.02],
+      ),
+      part(box(0.08, 0.07, 0.08), 'path', [-0.31, 0.045, -0.04]),
+    ]
+    // Hung from the awning's front edge: two red lanterns and a string of bulbs
+    for (const x of [-0.24, 0.24])
+      out.push(
+        part(rod(0.05), 'rockDark', [x, 0.425, 0.075]),
+        part(ball(0.03, 1.2), 'roof', [x, 0.38, 0.075], true),
+      )
+    for (let k = 0; k < 5; k++)
+      out.push(part(ball(0.012), 'gold', [-0.14 + k * 0.07, 0.44, 0.08], true))
+    if (tier >= 2)
+      out.push(
+        part(rod(0.3), 'rockDark', [0.33, 0.15, 0.24]),
+        part(ball(0.03), 'glow', [0.33, 0.32, 0.24], true),
+        part(box(0.1, 0.14, 0.012).rotateY(-0.4), 'cream', [-0.34, 0.09, 0.26]),
+        part(
+          box(0.07, 0.03, 0.014).rotateY(-0.4),
+          'flower',
+          [-0.337, 0.12, 0.264],
+          true,
+        ),
+      )
+    return sized(out, tier)
+  }
+
   /** Item objects by building style, Item tier and design. */
   const buildings = Object.fromEntries(
     (['nature', 'tech'] as const).map((style) => [
       style,
-      Array.from({ length: ITEM_TIERS }, (_, tier) => [
-        ...(style === 'nature' ? [0, 1, 2] : [0, 1, 2, 3]).map((variant) =>
-          house(style, tier, variant),
-        ),
-      ]),
+      Array.from({ length: ITEM_TIERS }, (_, tier) =>
+        kinds(style).map((kind) => kind(tier)),
+      ),
     ]),
   ) as Record<BuildingStyle, Part[][][]>
   // Buildings are drawn big: one or two per islet, each a landmark
   for (const tiers of Object.values(buildings))
     for (const design of tiers.flat()) {
       design.push(...overgrow(design))
-      for (const { geometry } of design) geometry.scale(2.8, 2.8, 2.8)
+      for (const { geometry } of design) geometry.scale(3.3, 3.3, 3.3)
     }
 
   /** A leafy clump at a building's foot. */
