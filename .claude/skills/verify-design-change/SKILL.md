@@ -129,3 +129,5 @@ From past World issues. Each one is a rule a change must not break.
   lanterns or street lamps, never a bare ball (#164)
 - The palette is worn: what people made is faded (rust, slate, ochre, mauve, verdigris), what
   grows keeps its colour. No candy-bright man-made colour (#166)
+- Big or tall details stand at the back: the front third of an islet stays open and low. Tall
+  salvage goes to the back-left rim, lamps to the building's corners (#168)

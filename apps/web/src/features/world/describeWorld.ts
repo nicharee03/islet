@@ -395,11 +395,11 @@ export const WAY_OUT: [number, number] = [1.8, 0.85]
 /**
  * Where objects stand on an islet, relative to its centre: one big building set back and to
  * the right, so the front left is open ground for the eye to cross, and the Cluster, when
- * there is one, at the front right, clear of the way in.
+ * there is one, at the right, back from the front edge and clear of the way in and out.
  */
 export const SPOTS: [number, number][] = [
   [0.5, -0.35],
-  [1.0, 1.82],
+  [1.0, 1.62],
 ]
 
 /**
