@@ -395,22 +395,25 @@ export const WAY_OUT: [number, number] = [1.8, 0.85]
 /**
  * Where objects stand on an islet, relative to its centre: one big building set back and to
  * the right, so the front left is open ground for the eye to cross, and the Cluster, when
- * there is one, at the front right, clear of the way in.
+ * there is one, at the right, back from the front edge and clear of the way in and out.
  */
 export const SPOTS: [number, number][] = [
   [0.5, -0.35],
-  [1.0, 1.82],
+  [1.0, 1.62],
 ]
 
 /**
- * Where Outcome features stand. The first three stand in a row along the front edge,
- * facing the door. The rest go round the back of the rim, inside the edge.
+ * Where Outcome features stand. The first five stand together at the front right of the rim,
+ * clear of the open ground, the stream and the way in, which are all to the front left. The
+ * rest go round the back of the rim, inside the edge.
  * shortcut: past these spots features share places; fine until an Island has years of history.
  */
 export const RIM: [number, number][] = [
-  [0, 1.98],
-  [-0.48, 1.93],
-  [0.48, 1.93],
+  [0.5, 1.94],
+  [0.16, 2.0],
+  [0.8, 1.84],
+  [0.26, 1.62],
+  [0.6, 1.54],
   ...Array.from({ length: 12 }, (_, k): [number, number] => {
     const a = Math.PI + (k % 2 ? 1 : -1) * Math.ceil((k + 1) / 2) * 0.24
     return [1.95 * Math.sin(a), 1.95 * Math.cos(a)]

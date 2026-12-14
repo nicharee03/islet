@@ -120,3 +120,14 @@ From past World issues. Each one is a rule a change must not break.
 - One salvaged-world look on every islet: a ruin at the back rim, a piece of salvage at the left
   rim, old concrete and a drain pipe in the rock, rubble at each building's foot. Man-made things
   are concrete or rust and carry moss. Detail must show from above, not hide under the rim (#158)
+- Outcome features stand at the front right of the rim, never on the stream, the glade or the
+  way in. A waterfall starts at the rim and falls outside the land, never through it. Lamps are
+  old street lamps, rusted and leaning, not a clean pole with a ball. The golden lotus has a
+  gradient along its petals (#161)
+- Audit every building and prop in the gallery, not only the islets: nothing looks brand new.
+  Each building carries rust or moss; rubble is broken pieces, not one clean slab; lights are box
+  lanterns or street lamps, never a bare ball (#164)
+- The palette is worn: what people made is faded (rust, slate, ochre, mauve, verdigris), what
+  grows keeps its colour. No candy-bright man-made colour (#166)
+- Big or tall details stand at the back: the front third of an islet stays open and low. Tall
+  salvage goes to the back-left rim, lamps to the building's corners (#168)
