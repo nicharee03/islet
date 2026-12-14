@@ -108,3 +108,8 @@ From past World issues. Each one is a rule a change must not break.
 - Only water is a water colour: nothing that holds things (a boat, a trough) is teal inside,
   or it reads as flooded (#151)
 - Animals take colours a real one has: koi are white, red-orange and black, with pale fins (#151)
+- A building is one place with a purpose, and shows it from above: a library by its shelves
+  of coloured spines, a conservatory by its ribs and the plants bursting out. What tells the
+  theme must not hide under a roof or awning from the World's camera (#153)
+- Buildings are big: the landmark of their islet. A building's extras stay within reach of
+  its own footprint, clear of the dock on the right (#153)
