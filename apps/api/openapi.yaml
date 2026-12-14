@@ -1233,6 +1233,21 @@ paths:
                 items:
                   $ref: '#/components/schemas/Stage'
           description: ''
+  /api/world/home/:
+    get:
+      operationId: world_home_retrieve
+      description: 'What the Home Island grows from: all of the user''s Progression.'
+      tags:
+      - world
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Home'
+          description: ''
   /api/world/islands/:
     get:
       operationId: world_islands_list
@@ -1397,6 +1412,14 @@ components:
       required:
       - database
       - status
+    Home:
+      type: object
+      properties:
+        milestones:
+          type: integer
+          description: Every Milestone the user has earned, deleted Trackers' included.
+      required:
+      - milestones
     ImportResult:
       type: object
       properties:
