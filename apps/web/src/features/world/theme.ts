@@ -411,8 +411,8 @@ export function createTheme(palette: Palette) {
       // A leaf never reaches back over the middle, where the stalks come up
       const r = size * (0.18 + 0.08 * rn(2))
       const reach = bud
-        ? 0.32 * size
-        : Math.max(size * (0.34 - 0.16 * up), r + 0.07 * size)
+        ? 0.4 * size
+        : Math.max(size * (0.52 - 0.2 * up), r + 0.07 * size)
       const [sx, sz] = [Math.sin(t), Math.cos(t)]
       const tip: Spot = [
         at[0] + sx * reach,
@@ -507,13 +507,13 @@ export function createTheme(palette: Palette) {
     for (let i = 0; i < 6; i++) {
       const rn = (k: number) => rand(seed, 400 + i * 5 + k)
       const foot: Spot = [
-        (rn(0) - 0.5) * 0.3 * size,
+        (rn(0) - 0.5) * 0.62 * size,
         0,
-        (rn(1) - 0.5) * 0.24 * size,
+        (rn(1) - 0.5) * 0.46 * size,
       ]
       const [h, lean, turn] = [
         size * (0.85 + 0.55 * rn(2)),
-        0.05 + 0.16 * rn(3),
+        0.08 + 0.2 * rn(3),
         rn(4) * 6.3,
       ]
       const tip = mesh(
@@ -1312,9 +1312,9 @@ export function createTheme(palette: Palette) {
             // A cluster is a small composition: the tall plant behind, and a smaller plant
             // of another kind at its front foot, a different one from clump to clump
             const front: Spot = [
-              cx + (i === 1 ? -0.3 : 0.28) * tall,
+              cx + (i === 1 ? -0.5 : 0.46) * tall,
               0,
-              cz + (0.36 + 0.08 * i) * tall,
+              cz + (0.5 + 0.1 * i) * tall,
             ]
             const mate = seed + k * 10 + i
             back.push(
@@ -1330,7 +1330,7 @@ export function createTheme(palette: Palette) {
         // One in the middle, the biggest, and the rest round it
         const t = (i / n) * Math.PI * 2 + k
         const out = i
-          ? [0.4, 0.26, 0.2][tier] * (0.6 + 0.5 * rnd(160 + k * 9 + i))
+          ? [0.4, 0.4, 0.32][tier] * (0.6 + 0.5 * rnd(160 + k * 9 + i))
           : 0
         const foot: Spot = [
           cx + Math.sin(t) * out,

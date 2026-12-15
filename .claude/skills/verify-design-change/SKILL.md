@@ -201,3 +201,5 @@ From past World issues. Each one is a rule a change must not break.
   it and ripples are part of it (#215)
 - A cluster mixes plants: the tall one behind, a smaller plant of another kind at its front
   foot. Never the small one behind the tall one (#219)
+- Plants in a cluster have air between them: leaves fan wide enough that each one shows,
+  stems stand apart, and the small plant in front stands clear of the tall one (#221)
