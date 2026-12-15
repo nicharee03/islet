@@ -396,7 +396,7 @@ export function createTheme(palette: Palette) {
     out.add(...grass(at, 0.45 * size, seed))
     // Leaves first. One flower over them as the accent, in a form of its own: full open,
     // closed bud or seed pod. A small stand carries none
-    const forms = n > 5 ? [[3, 1, 4][Math.abs(Math.floor(seed)) % 3]] : []
+    const forms = n > 7 ? [[3, 1, 4][Math.abs(Math.floor(seed)) % 3]] : []
     for (let i = 0; i < n + forms.length; i++) {
       const rn = (k: number) => {
         const v =
@@ -407,9 +407,9 @@ export function createTheme(palette: Palette) {
       const t = i * 2.4 + seed
       const up = i / n
       const h =
-        size * (bud ? 1.36 + 0.06 * rn(1) : 0.5 + 0.72 * up + 0.1 * rn(1))
+        size * (bud ? 1.5 + 0.06 * rn(1) : 0.68 + 0.62 * up + 0.1 * rn(1))
       // A leaf never reaches back over the middle, where the stalks come up
-      const r = size * (0.17 + 0.07 * rn(2))
+      const r = size * (0.18 + 0.08 * rn(2))
       const reach = bud
         ? 0.32 * size
         : Math.max(size * (0.34 - 0.16 * up), r + 0.07 * size)
@@ -1306,7 +1306,7 @@ export function createTheme(palette: Palette) {
             back.push(
               ...(sort
                 ? rushes([cx, 0, cz], tall, seed + k, sort === 2)
-                : stand([cx, 0, cz], tall, seed + k, pink, tall < 1 ? 5 : 8)),
+                : stand([cx, 0, cz], tall, seed + k, pink, tall > 1.2 ? 9 : 6)),
             )
           continue
         }
@@ -1371,13 +1371,13 @@ export function createTheme(palette: Palette) {
     }
     // Tall growth lines a half circle round the building, open only at the front: tallest
     // at the back, a step lower beside the building, where it frames it and hides nothing
-    // No two tall spots on an islet are the same kind of plant, and the deal differs by islet
-    const sorts = [
-      [1, 0, 2],
-      [2, 0, 1],
-      [1, 2, 0],
-    ][Math.floor(rnd(190) * 3)]
-    ;[-0.36, 0.9].forEach((turn, k) => cluster(0, turn, 1.65, k, 1.2, sorts[k]))
+    // Tall lotus leaves lead the back: two stands, one big and one smaller so they differ,
+    // and which side the big one takes changes by islet. The side spot is reeds or plumes
+    const big = rnd(190) < 0.5 ? 0 : 1
+    const sorts = [0, 0, rnd(191) < 0.5 ? 1 : 2]
+    ;[-0.36, 0.9].forEach((turn, k) =>
+      cluster(0, turn, 1.65, k, k === big ? 1.35 : 1.05, sorts[k]),
+    )
     // On the right the grove beside the building is that step; on the left a tall piece of
     // salvage may already stand there
     if (!tallSalvage) cluster(0, 1.2, 1.95, 7, 0.9, sorts[2])
