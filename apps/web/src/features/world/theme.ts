@@ -495,6 +495,44 @@ export function createTheme(palette: Palette) {
     }
     return [out]
   }
+  /**
+   * A clump of tall thin stems out of one foot, each leaning its own way: reeds with a brown
+   * cattail at the top, or grass in pale plume. Grass at the foot.
+   */
+  const rushes = (where: Spot, size: number, seed: number, plume: boolean) => {
+    // One group at its own spot: an islet sizes each thing about where it stands
+    const out = new THREE.Group()
+    out.position.set(...where)
+    out.add(...grass([0, 0, 0], (plume ? 1.0 : 0.6) * size, seed))
+    for (let i = 0; i < 6; i++) {
+      const rn = (k: number) => rand(seed, 400 + i * 5 + k)
+      const foot: Spot = [
+        (rn(0) - 0.5) * 0.3 * size,
+        0,
+        (rn(1) - 0.5) * 0.24 * size,
+      ]
+      const [h, lean, turn] = [
+        size * (0.85 + 0.55 * rn(2)),
+        0.05 + 0.16 * rn(3),
+        rn(4) * 6.3,
+      ]
+      const tip = mesh(
+        plume
+          ? new THREE.SphereGeometry(0.06 * size, 5, 4).scale(1, 3.4, 1)
+          : new THREE.CylinderGeometry(
+              0.035 * size,
+              0.035 * size,
+              0.2 * size,
+              6,
+            ),
+        mat(plume ? 'cream' : 'wood'),
+        top(foot, h, lean, turn),
+      )
+      tip.rotation.set(lean, turn, 0, 'YXZ')
+      out.add(stalk(foot, h, lean, turn, 0.014 * size), tip)
+    }
+    return [out]
+  }
   /** A young lotus leaf: small and round with its one slit, tipped to face `turn`. */
   const leaflet = (
     at: Spot,
@@ -865,7 +903,7 @@ export function createTheme(palette: Palette) {
         ),
       )
       // The water's edge is a slim lip of stone, and what stands on it changes as it goes
-      // round: a cluster of worn stones, a clump of reeds, water falling or dripping over the
+      // round: a cluster of worn stones, water falling or dripping over the
       // side, then a stretch left bare so the water shows clean to the edge
       const kerb = mesh(
         wobbly(
@@ -878,7 +916,7 @@ export function createTheme(palette: Palette) {
       kerb.scale.y = 0.8 * flat
       base.add(kerb)
       const slots = 24
-      const round = 'sSs.fd..r.dsS.f.r.d.f.sr.'
+      const round = 'sSs.fd....dsS.f...d.f.s..'
       for (let i = 0; i < slots; i++) {
         const a = (i / slots) * Math.PI * 2 + 0.06 * rnd(300 + i)
         const kind = round[i]
@@ -911,29 +949,6 @@ export function createTheme(palette: Palette) {
           )
           pebble.scale.y = 0.5 * flat
           base.add(pebble)
-        } else if (kind === 'r') {
-          // Reeds in a clump at the water's edge, the tallest with cattails
-          for (let k = 0; k < 6; k++) {
-            const [x, z] = at(a + (k - 2.5) * 0.035, 0.94 + 0.02 * (k % 3))
-            const tall = 0.45 + 0.55 * rnd(600 + i * 7 + k)
-            const reed = mesh(
-              new THREE.CylinderGeometry(0.012, 0.018, tall, 4),
-              mat(GREENS[k % 3]),
-              [x, (0.05 + tall / 2) * flat, z],
-            )
-            reed.scale.y = flat
-            reed.rotation.z = 0.12 * (rnd(650 + i * 7 + k) - 0.5)
-            base.add(reed)
-            if (k % 2 === 0) {
-              const head = mesh(
-                new THREE.CylinderGeometry(0.035, 0.035, 0.16, 5),
-                mat('wood'),
-                [x, (0.05 + tall) * flat, z],
-              )
-              head.scale.y = flat
-              base.add(head)
-            }
-          }
         } else if (kind === 'f' || kind === 'd') {
           // Water runs out over the edge: a fall that breaks into mist, or a thin drip.
           // It hangs clear of the rock, which narrows below.
@@ -1273,6 +1288,8 @@ export function createTheme(palette: Palette) {
       d: number,
       k: number,
       tall = 1.2,
+      // 0 a stand of lotus, 1 reeds with cattails, 2 grass in plume
+      sort = 0,
     ) => {
       const a = Math.PI + turn + 0.14 * (rnd(60 + k) - 0.5)
       const [cx, cz] = pre([Math.sin(a) * d, Math.cos(a) * d])
@@ -1287,7 +1304,9 @@ export function createTheme(palette: Palette) {
           // The tall ones are one stand of lotus, out of one clump
           if (!i)
             back.push(
-              ...stand([cx, 0, cz], tall, seed + k, pink, tall < 1 ? 5 : 8),
+              ...(sort
+                ? rushes([cx, 0, cz], tall, seed + k, sort === 2)
+                : stand([cx, 0, cz], tall, seed + k, pink, tall < 1 ? 5 : 8)),
             )
           continue
         }
@@ -1352,10 +1371,16 @@ export function createTheme(palette: Palette) {
     }
     // Tall growth lines a half circle round the building, open only at the front: tallest
     // at the back, a step lower beside the building, where it frames it and hides nothing
-    ;[-0.36, 0.9].forEach((turn, k) => cluster(0, turn, 1.65, k))
+    // No two tall spots on an islet are the same kind of plant, and the deal differs by islet
+    const sorts = [
+      [1, 0, 2],
+      [2, 0, 1],
+      [1, 2, 0],
+    ][Math.floor(rnd(190) * 3)]
+    ;[-0.36, 0.9].forEach((turn, k) => cluster(0, turn, 1.65, k, 1.2, sorts[k]))
     // On the right the grove beside the building is that step; on the left a tall piece of
     // salvage may already stand there
-    if (!tallSalvage) cluster(0, 1.2, 1.95, 7, 0.9)
+    if (!tallSalvage) cluster(0, 1.2, 1.95, 7, 0.9, sorts[2])
     // Mid-height drifts forward of the building line at the sides; short patches forward of
     // those. Nothing small behind the building, and the way in at the front left stays open
     for (const [k, [tier, turn, d]] of [
@@ -2660,24 +2685,13 @@ export function createTheme(palette: Palette) {
       ),
       buoy,
     )
-    // Lily pads on the open water, one with a small lotus, and reeds at the far bank
+    // Lily pads on the open water, one with a small lotus. Nothing else grows on water
     out.push(
       ...pad(px + 0.75, 0.07, pz + 1.0, 0.17, 'leaf'),
       ...pad(px + 0.25, 0.07, pz + 1.1, 0.13, 'lime'),
       ...pad(px + 1.0, 0.07, pz - 0.2, 0.15, 'moss'),
       ...lotus(px + 0.75, 0.09, pz + 1.0, 0.2, 'flower', 1, 5),
     )
-    for (let i = 0; i < 6; i++) {
-      const tall = 0.5 + 0.5 * Math.abs(Math.sin(i * 1.9))
-      const a = 2.3 + i * 0.13
-      out.push(
-        mesh(new THREE.CylinderGeometry(0.012, 0.018, tall, 5), mat('moss'), [
-          px + Math.sin(a) * (R - 0.12),
-          tall / 2,
-          pz + Math.cos(a) * (R - 0.12),
-        ]),
-      )
-    }
     return { land: out, adrift }
   }
 
@@ -4563,8 +4577,8 @@ export function createTheme(palette: Palette) {
       step.rotation.y = x * 5
       g.add(step)
     }
-    // Life on the water: ripples round the alcove and where things float, koi under the
-    // surface, and a few petals drifting
+    // Life on the water: ripples round the alcove and where things float, and koi under the
+    // surface. On the water itself, only lily pads and lotuses
     const ripple = (x: number, z: number, rr: number) => {
       const ring = mesh(
         new THREE.TorusGeometry(rr, 0.012, 4, 28).rotateX(Math.PI / 2),
@@ -4587,17 +4601,6 @@ export function createTheme(palette: Palette) {
       fish.rotation.y = turn
       g.add(fish)
       ripple(x, z, size * 1.3)
-    }
-    for (let i = 0; i < 7; i++) {
-      const a = i * 1.9 + 1
-      const k = 1.25 + 0.9 * rand(seed, 150 + i)
-      const petal = mesh(
-        new THREE.SphereGeometry(0.06, 6, 4).scale(1, 0.2, 0.6),
-        mat(i % 2 ? 'flower' : 'cream'),
-        [Math.sin(a) * k, 0.07, Math.cos(a) * k],
-      )
-      petal.rotation.y = a * 3
-      g.add(petal)
     }
     // A few lily pads, spread out, and lotuses in every stage: buds, half open and full
     const stages = [1, 0.15, 0.6, 0.85, 0.35]
