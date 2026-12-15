@@ -177,3 +177,7 @@ From past World issues. Each one is a rule a change must not break.
   shows; its petals are pale at the foot and coloured at the tip, never a solid pink ball
   (#201)
 - Mid-height clusters stand forward of the building line (#201)
+- Tall plants at the back are stands of lotus: big round leaves on thin bowed stalks out of
+  one clump, low in front and tall behind, buds standing over them (#203)
+- A plant made of many pieces is one group at its own spot: an islet sizes each thing about
+  where it stands, so loose pieces at the origin fly apart and stretch the camera's frame (#203)
