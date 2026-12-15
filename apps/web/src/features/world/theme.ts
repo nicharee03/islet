@@ -495,6 +495,44 @@ export function createTheme(palette: Palette) {
     }
     return [out]
   }
+  /**
+   * A clump of tall thin stems out of one foot, each leaning its own way: reeds with a brown
+   * cattail at the top, or grass in pale plume. Grass at the foot.
+   */
+  const rushes = (where: Spot, size: number, seed: number, plume: boolean) => {
+    // One group at its own spot: an islet sizes each thing about where it stands
+    const out = new THREE.Group()
+    out.position.set(...where)
+    out.add(...grass([0, 0, 0], (plume ? 1.0 : 0.6) * size, seed))
+    for (let i = 0; i < 6; i++) {
+      const rn = (k: number) => rand(seed, 400 + i * 5 + k)
+      const foot: Spot = [
+        (rn(0) - 0.5) * 0.3 * size,
+        0,
+        (rn(1) - 0.5) * 0.24 * size,
+      ]
+      const [h, lean, turn] = [
+        size * (0.85 + 0.55 * rn(2)),
+        0.05 + 0.16 * rn(3),
+        rn(4) * 6.3,
+      ]
+      const tip = mesh(
+        plume
+          ? new THREE.SphereGeometry(0.06 * size, 5, 4).scale(1, 3.4, 1)
+          : new THREE.CylinderGeometry(
+              0.035 * size,
+              0.035 * size,
+              0.2 * size,
+              6,
+            ),
+        mat(plume ? 'cream' : 'wood'),
+        top(foot, h, lean, turn),
+      )
+      tip.rotation.set(lean, turn, 0, 'YXZ')
+      out.add(stalk(foot, h, lean, turn, 0.014 * size), tip)
+    }
+    return [out]
+  }
   /** A young lotus leaf: small and round with its one slit, tipped to face `turn`. */
   const leaflet = (
     at: Spot,
@@ -1273,6 +1311,8 @@ export function createTheme(palette: Palette) {
       d: number,
       k: number,
       tall = 1.2,
+      // 0 a stand of lotus, 1 reeds with cattails, 2 grass in plume
+      sort = 0,
     ) => {
       const a = Math.PI + turn + 0.14 * (rnd(60 + k) - 0.5)
       const [cx, cz] = pre([Math.sin(a) * d, Math.cos(a) * d])
@@ -1287,7 +1327,9 @@ export function createTheme(palette: Palette) {
           // The tall ones are one stand of lotus, out of one clump
           if (!i)
             back.push(
-              ...stand([cx, 0, cz], tall, seed + k, pink, tall < 1 ? 5 : 8),
+              ...(sort
+                ? rushes([cx, 0, cz], tall, seed + k, sort === 2)
+                : stand([cx, 0, cz], tall, seed + k, pink, tall < 1 ? 5 : 8)),
             )
           continue
         }
@@ -1352,10 +1394,16 @@ export function createTheme(palette: Palette) {
     }
     // Tall growth lines a half circle round the building, open only at the front: tallest
     // at the back, a step lower beside the building, where it frames it and hides nothing
-    ;[-0.36, 0.9].forEach((turn, k) => cluster(0, turn, 1.65, k))
+    // No two tall spots on an islet are the same kind of plant, and the deal differs by islet
+    const sorts = [
+      [1, 0, 2],
+      [2, 0, 1],
+      [1, 2, 0],
+    ][Math.floor(rnd(190) * 3)]
+    ;[-0.36, 0.9].forEach((turn, k) => cluster(0, turn, 1.65, k, 1.2, sorts[k]))
     // On the right the grove beside the building is that step; on the left a tall piece of
     // salvage may already stand there
-    if (!tallSalvage) cluster(0, 1.2, 1.95, 7, 0.9)
+    if (!tallSalvage) cluster(0, 1.2, 1.95, 7, 0.9, sorts[2])
     // Mid-height drifts forward of the building line at the sides; short patches forward of
     // those. Nothing small behind the building, and the way in at the front left stays open
     for (const [k, [tier, turn, d]] of [
