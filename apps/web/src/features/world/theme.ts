@@ -903,7 +903,7 @@ export function createTheme(palette: Palette) {
         ),
       )
       // The water's edge is a slim lip of stone, and what stands on it changes as it goes
-      // round: a cluster of worn stones, a clump of reeds, water falling or dripping over the
+      // round: a cluster of worn stones, water falling or dripping over the
       // side, then a stretch left bare so the water shows clean to the edge
       const kerb = mesh(
         wobbly(
@@ -916,7 +916,7 @@ export function createTheme(palette: Palette) {
       kerb.scale.y = 0.8 * flat
       base.add(kerb)
       const slots = 24
-      const round = 'sSs.fd..r.dsS.f.r.d.f.sr.'
+      const round = 'sSs.fd....dsS.f...d.f.s..'
       for (let i = 0; i < slots; i++) {
         const a = (i / slots) * Math.PI * 2 + 0.06 * rnd(300 + i)
         const kind = round[i]
@@ -949,29 +949,6 @@ export function createTheme(palette: Palette) {
           )
           pebble.scale.y = 0.5 * flat
           base.add(pebble)
-        } else if (kind === 'r') {
-          // Reeds in a clump at the water's edge, the tallest with cattails
-          for (let k = 0; k < 6; k++) {
-            const [x, z] = at(a + (k - 2.5) * 0.035, 0.94 + 0.02 * (k % 3))
-            const tall = 0.45 + 0.55 * rnd(600 + i * 7 + k)
-            const reed = mesh(
-              new THREE.CylinderGeometry(0.012, 0.018, tall, 4),
-              mat(GREENS[k % 3]),
-              [x, (0.05 + tall / 2) * flat, z],
-            )
-            reed.scale.y = flat
-            reed.rotation.z = 0.12 * (rnd(650 + i * 7 + k) - 0.5)
-            base.add(reed)
-            if (k % 2 === 0) {
-              const head = mesh(
-                new THREE.CylinderGeometry(0.035, 0.035, 0.16, 5),
-                mat('wood'),
-                [x, (0.05 + tall) * flat, z],
-              )
-              head.scale.y = flat
-              base.add(head)
-            }
-          }
         } else if (kind === 'f' || kind === 'd') {
           // Water runs out over the edge: a fall that breaks into mist, or a thin drip.
           // It hangs clear of the rock, which narrows below.
@@ -2708,24 +2685,13 @@ export function createTheme(palette: Palette) {
       ),
       buoy,
     )
-    // Lily pads on the open water, one with a small lotus, and reeds at the far bank
+    // Lily pads on the open water, one with a small lotus. Nothing else grows on water
     out.push(
       ...pad(px + 0.75, 0.07, pz + 1.0, 0.17, 'leaf'),
       ...pad(px + 0.25, 0.07, pz + 1.1, 0.13, 'lime'),
       ...pad(px + 1.0, 0.07, pz - 0.2, 0.15, 'moss'),
       ...lotus(px + 0.75, 0.09, pz + 1.0, 0.2, 'flower', 1, 5),
     )
-    for (let i = 0; i < 6; i++) {
-      const tall = 0.5 + 0.5 * Math.abs(Math.sin(i * 1.9))
-      const a = 2.3 + i * 0.13
-      out.push(
-        mesh(new THREE.CylinderGeometry(0.012, 0.018, tall, 5), mat('moss'), [
-          px + Math.sin(a) * (R - 0.12),
-          tall / 2,
-          pz + Math.cos(a) * (R - 0.12),
-        ]),
-      )
-    }
     return { land: out, adrift }
   }
 
@@ -4611,8 +4577,8 @@ export function createTheme(palette: Palette) {
       step.rotation.y = x * 5
       g.add(step)
     }
-    // Life on the water: ripples round the alcove and where things float, koi under the
-    // surface, and a few petals drifting
+    // Life on the water: ripples round the alcove and where things float, and koi under the
+    // surface. On the water itself, only lily pads and lotuses
     const ripple = (x: number, z: number, rr: number) => {
       const ring = mesh(
         new THREE.TorusGeometry(rr, 0.012, 4, 28).rotateX(Math.PI / 2),
@@ -4635,17 +4601,6 @@ export function createTheme(palette: Palette) {
       fish.rotation.y = turn
       g.add(fish)
       ripple(x, z, size * 1.3)
-    }
-    for (let i = 0; i < 7; i++) {
-      const a = i * 1.9 + 1
-      const k = 1.25 + 0.9 * rand(seed, 150 + i)
-      const petal = mesh(
-        new THREE.SphereGeometry(0.06, 6, 4).scale(1, 0.2, 0.6),
-        mat(i % 2 ? 'flower' : 'cream'),
-        [Math.sin(a) * k, 0.07, Math.cos(a) * k],
-      )
-      petal.rotation.y = a * 3
-      g.add(petal)
     }
     // A few lily pads, spread out, and lotuses in every stage: buds, half open and full
     const stages = [1, 0.15, 0.6, 0.85, 0.35]
