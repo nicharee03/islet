@@ -394,7 +394,9 @@ export function createTheme(palette: Palette) {
     const out = new THREE.Group()
     out.position.set(...where)
     out.add(...grass(at, 0.45 * size, seed))
-    for (let i = 0; i < n + 2; i++) {
+    // Over the leaves, the flower in its forms: full open, closed bud, half open, seed pod
+    const forms = [3, 1, 2, 4].slice(0, n > 5 ? 4 : 2)
+    for (let i = 0; i < n + forms.length; i++) {
       const rn = (k: number) => {
         const v =
           Math.sin(seed * 12.9898 + i * 78.233 + k * 37.719) * 43758.5453
@@ -404,8 +406,11 @@ export function createTheme(palette: Palette) {
       const t = i * 2.4 + seed
       const up = i / n
       const h =
-        size * (bud ? 1.2 + 0.25 * rn(1) : 0.38 + 0.62 * up + 0.1 * rn(1))
-      const reach = size * (bud ? 0.1 : 0.34 - 0.16 * up)
+        size *
+        (bud
+          ? 1.0 + 0.17 * (i - n) + 0.06 * rn(1)
+          : 0.38 + 0.62 * up + 0.1 * rn(1))
+      const reach = size * (bud ? 0.32 : 0.34 - 0.16 * up)
       const [sx, sz] = [Math.sin(t), Math.cos(t)]
       const tip: Spot = [
         at[0] + sx * reach,
@@ -433,7 +438,16 @@ export function createTheme(palette: Palette) {
         ),
       )
       if (bud) {
-        out.add(...head(tip, i % 2, colour, 0.5 * size, seed + i))
+        const form = forms[i - n]
+        out.add(
+          ...head(
+            tip,
+            form,
+            colour,
+            [0.5, 0.5, 0.4, 0.46, 0.5][form] * size,
+            seed + i,
+          ),
+        )
         continue
       }
       const r = size * (0.19 + 0.08 * rn(2))
@@ -624,7 +638,7 @@ export function createTheme(palette: Palette) {
               .scale(0.62, 1.9, 0.5)
               .rotateX(0.13)
               .rotateY(turn(k, 4)),
-            mat(colour, true),
+            mat('cream', true),
             [
               x + Math.sin(turn(k, 4)) * 0.04 * size,
               y + 0.3 * size,
@@ -632,6 +646,15 @@ export function createTheme(palette: Palette) {
             ],
           ),
         )
+    // A closed bud is pale, and blushes at its point
+    if (stage)
+      bud.push(
+        mesh(
+          new THREE.ConeGeometry(0.075 * size, 0.2 * size, 5),
+          mat(colour === 'cream' ? 'flower' : colour, true),
+          [x, y + 0.5 * size, z],
+        ),
+      )
     return bud
   }
   /** Young lotus coming up from one foot: small round leaves on short stalks, and one head. */
