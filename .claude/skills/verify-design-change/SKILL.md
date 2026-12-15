@@ -188,8 +188,8 @@ From past World issues. Each one is a rule a change must not break.
 - "Bigger toward the back" is a half circle round the building, open only at the front: tall
   growth lines it behind and beside the building, tallest at the back, a step lower at the
   sides. Nothing tall stands in front of the building (#207)
-- Growth frames the building and never buries it: a stand has about six leaves and at most
-  three flowers, a side stand fewer, and the back rim carries one bunch, not two (#209)
+- Growth frames the building and never buries it. A stand is tall leaves first: about eight
+  leaves and one flower as the accent; a small side stand has leaves only (#209, #213)
 - A lotus bloom is a cup of broad petals drawn to a point, pale with pink only at the tips;
   never a star of thin petals (#211)
 - Nothing comes up through a lotus leaf: no stalk, reed or frame. A leaf keeps clear of its

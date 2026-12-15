@@ -387,20 +387,16 @@ export function createTheme(palette: Palette) {
     size: number,
     seed: number,
     colour: 'flower' | 'cream',
-    n = 6,
+    n = 8,
   ) => {
     // One group at its own spot: an islet sizes each thing about where it stands
     const at: Spot = [0, 0, 0]
     const out = new THREE.Group()
     out.position.set(...where)
     out.add(...grass(at, 0.45 * size, seed))
-    // Over the leaves, the flower in its forms: full open, closed bud, seed pod. A few, so
-    // the stand stays light and the building beside it still reads
-    const forms = [
-      [3, 1, 4],
-      [1, 2, 4],
-      [3, 4, 1],
-    ][Math.abs(Math.floor(seed)) % 3].slice(0, n > 4 ? 3 : 1)
+    // Leaves first. One flower over them as the accent, in a form of its own: full open,
+    // closed bud or seed pod. A small stand carries none
+    const forms = n > 5 ? [[3, 1, 4][Math.abs(Math.floor(seed)) % 3]] : []
     for (let i = 0; i < n + forms.length; i++) {
       const rn = (k: number) => {
         const v =
@@ -411,10 +407,7 @@ export function createTheme(palette: Palette) {
       const t = i * 2.4 + seed
       const up = i / n
       const h =
-        size *
-        (bud
-          ? 1.18 + 0.15 * (i - n) + 0.06 * rn(1)
-          : 0.38 + 0.62 * up + 0.1 * rn(1))
+        size * (bud ? 1.36 + 0.06 * rn(1) : 0.5 + 0.72 * up + 0.1 * rn(1))
       // A leaf never reaches back over the middle, where the stalks come up
       const r = size * (0.17 + 0.07 * rn(2))
       const reach = bud
@@ -1294,7 +1287,7 @@ export function createTheme(palette: Palette) {
           // The tall ones are one stand of lotus, out of one clump
           if (!i)
             back.push(
-              ...stand([cx, 0, cz], tall, seed + k, pink, tall < 1 ? 4 : 6),
+              ...stand([cx, 0, cz], tall, seed + k, pink, tall < 1 ? 5 : 8),
             )
           continue
         }
@@ -2216,14 +2209,14 @@ export function createTheme(palette: Palette) {
       leaf(-0.45, 0.95 + j(2), 0.1, 0.5, 'lime')
       leaf(0.5, 0.75, 0.2 + j(3), 0.55, 'leaf')
       bloom(0.05, 2.3, 0.05, 0.85, 'cream')
-      bud(-0.6, 1.9 + j(4), -0.15, 'cream')
+      leaf(-0.6, 1.85 + j(4), -0.15, 0.5, 'leaf')
       bud(0.55, 1.3, -0.35, 'cream', 5)
     } else if (kind === 1) {
       leaf(0, 0.85, 0, 0.6, 'leaf')
       leaf(-0.55, 0.65 + j(1), 0.25, 0.45, 'leaf')
       leaf(0.5, 1.1, -0.15 + j(2), 0.5, 'moss')
       bloom(-0.15, 1.55, 0.1, 0.8, 'flower')
-      bloom(0.1, 1.95, -0.25, 0.45, 'flower', 0)
+      leaf(0.1, 1.8, -0.25, 0.5, 'lime')
       bud(0.6, 1.4 + j(3), 0.3, 'flower', 4)
     } else if (kind === 3) {
       // Leaves only, for the back rim: cheap to draw, and no flower to pull the eye there
