@@ -597,8 +597,8 @@ export function createTheme(palette: Palette) {
           left = 2 + Math.floor(rnd(715 + i) * 2)
         }
         left--
-        // Along the back only what hangs down: nothing small stands up behind the tall plants
-        const kind = Math.cos(a + base.rotation.y) < -0.1 ? 0 : bunch
+        // Along the back and sides only what hangs down: nothing small stands up there
+        const kind = Math.cos(a + base.rotation.y) < 0.15 ? 0 : bunch
         const [sx, sz] = [Math.sin(a), Math.cos(a)]
         const reach = r * edge(a, seed)
         const [px, pz] = [sx * reach, sz * reach]
@@ -1174,12 +1174,12 @@ export function createTheme(palette: Palette) {
           // A stand of lotus, each stalk at its own moment, young leaves among them
           const h = big * (1.0 + 0.5 * rnd(180 + k * 9 + i))
           back.push(
-            stalk(foot, h, 0.07, s, 0.02),
+            stalk(foot, h, 0.07, s, 0.028),
             ...head(
               top(foot, h, 0.07, s),
               [3, 1, 0, 4, 1, 5][i % 6],
               pink,
-              0.55 * big,
+              0.85 * big,
               s,
             ),
           )
@@ -1194,13 +1194,21 @@ export function createTheme(palette: Palette) {
                 s + 2,
               ),
             )
-        } else if (tier === 0)
-          // Tall grass, with flowers standing through it
-          back.push(
-            ...grass(foot, big, s),
-            ...(i % 2 ? [] : spray(foot, 0.95 * big, colour, s)),
+        } else if (tier === 0) {
+          // Tall grass in plume: bold enough to stand at the back
+          const h = 1.5 * big
+          const plume = mesh(
+            new THREE.SphereGeometry(0.075 * big, 5, 4).scale(1, 3.4, 1),
+            mat('cream'),
+            top(foot, h, 0.1, s),
           )
-        else if (tier === 1 && kind === 0)
+          plume.rotation.set(0.1, s, 0, 'YXZ')
+          back.push(
+            ...grass(foot, 1.3 * big, s),
+            stalk(foot, h, 0.1, s, 0.016),
+            plume,
+          )
+        } else if (tier === 1 && kind === 0)
           // A drift of one flower
           back.push(
             ...spray(foot, 0.6 * big, colour, s),
@@ -1244,16 +1252,16 @@ export function createTheme(palette: Palette) {
           }
       }
     }
-    ;[-0.45, 0.95].forEach((turn, k) => cluster(0, turn, 2.15, k))
-    // Mid-height drifts at the sides; short patches further forward still, on the right and
-    // at the left side: nothing small at the back, and the front left stays open
-    ;[-1.05, -1.5, 1.15].forEach((turn, k) => cluster(1, turn, 1.9, 2 + k))
-    for (const [k, [turn, d]] of [
-      [1.45, 1.55],
-      [-1.95, 1.95],
-      [-2.3, 2.05],
+    ;[-0.45, 0.25, 0.95].forEach((turn, k) => cluster(0, turn, 2.15, k))
+    // Mid-height drifts level with the building at the sides; short patches forward of those,
+    // on the right: nothing small behind the building line, and the front left stays open
+    for (const [k, [tier, turn, d]] of [
+      [1, 1.38, 1.85],
+      [1, -1.5, 1.9],
+      [2, -1.95, 1.95],
+      [2, -2.3, 2.05],
     ].entries())
-      cluster(2, turn, d, 6 + k)
+      cluster(tier, turn, d, 3 + k)
     // Reeds stand tallest of the low growth, in three clumps along the back
     for (const [k, turn] of [-0.75, 0.1, 0.8].entries()) {
       const a = Math.PI + turn
@@ -1623,12 +1631,14 @@ export function createTheme(palette: Palette) {
     // Grass in patches of three tufts, kept off the middle where the buildings stand and off
     // the open ground at the front left, which stays empty so it reads as the way in. Tufts
     // are smaller toward the front
-    for (let k = 0; k < 7; k++) {
+    for (let k = 0; k < 12; k++) {
       const a = rnd(190 + k) * Math.PI * 2
       const d = 1.2 + 0.85 * rnd(200 + k)
       const [x, z] = [Math.sin(a) * d, Math.cos(a) * d * 0.95]
       if (Math.abs(x - 0.5) < 1.2 && Math.abs(z + 0.55) < 0.7) continue
       if (x < 1.2 && z > -0.1) continue
+      // And none behind the building line: only tall plants grow there
+      if (z < -0.4) continue
       for (let b = 0; b < 3; b++)
         out.push(
           ...grass(
