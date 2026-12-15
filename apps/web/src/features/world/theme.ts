@@ -1308,6 +1308,23 @@ export function createTheme(palette: Palette) {
                 ? rushes([cx, 0, cz], tall, seed + k, sort === 2)
                 : stand([cx, 0, cz], tall, seed + k, pink, tall > 1.2 ? 9 : 6)),
             )
+          else if (i < 3) {
+            // A cluster is a small composition: the tall plant behind, and a smaller plant
+            // of another kind at its front foot, a different one from clump to clump
+            const front: Spot = [
+              cx + (i === 1 ? -0.3 : 0.28) * tall,
+              0,
+              cz + (0.36 + 0.08 * i) * tall,
+            ]
+            const mate = seed + k * 10 + i
+            back.push(
+              ...(rnd(195 + k) < 0.5
+                ? spray(front, 0.5 * tall, colour, mate)
+                : sort
+                  ? sprout(front, 0.5 * tall, mate)
+                  : grass(front, 0.55 * tall, mate)),
+            )
+          }
           continue
         }
         // One in the middle, the biggest, and the rest round it
