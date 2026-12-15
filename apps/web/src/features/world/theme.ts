@@ -360,11 +360,13 @@ export function createTheme(palette: Palette) {
             ? top(at, h * (0.55 + 0.2 * f), tilt, way)
             : top(at, h, tilt, way)
         const ring = key === 'panel' ? 0 : 0.035 + 0.01 * tall
+        const r =
+          (key === 'panel' ? 0.034 - 0.005 * f : 0.03) * (0.8 + tall * 0.6)
         const bloom = mesh(
-          new THREE.OctahedronGeometry(
-            (key === 'panel' ? 0.034 - 0.005 * f : 0.03) * (0.8 + tall * 0.6),
-            0,
-          ),
+          // Bells hang up a spike; a head is small flat flowers, face up
+          key === 'panel'
+            ? new THREE.ConeGeometry(r, 2 * r, 5, 1, true)
+            : new THREE.CircleGeometry(1.3 * r, 5).rotateX(-Math.PI / 2),
           mat(key),
           [
             x + Math.sin(f * 2.09 + k) * ring,
@@ -711,7 +713,7 @@ export function createTheme(palette: Palette) {
         stalk(at, h, lean, way),
         leaflet(
           top(at, h, lean, way),
-          size * (0.3 + 0.16 * rand(seed, 88 + k)),
+          size * (0.2 + 0.1 * rand(seed, 88 + k)),
           GREENS[(k + Math.floor(rand(seed, 4) * 3)) % 3],
           0.3 + lean,
           way,
@@ -1371,7 +1373,8 @@ export function createTheme(palette: Palette) {
             // A patch of short grass, a small flower in each tuft
             const h = 0.24 * big
             const bloom = mesh(
-              new THREE.OctahedronGeometry(0.04 * big, 0),
+              // A small flat flower, face up
+              new THREE.CircleGeometry(0.05 * big, 5).rotateX(-Math.PI / 2),
               mat(colour),
               top(foot, h, 0.1, s),
             )
@@ -1385,7 +1388,7 @@ export function createTheme(palette: Palette) {
             // Small round leaves, low to the ground
             for (const side of [0, 1]) {
               const [h, lean, way] = [
-                0.12 * big + 0.05 * side,
+                0.16 * big + 0.07 * side,
                 0.5,
                 s + side * 2.6,
               ]
@@ -1393,7 +1396,7 @@ export function createTheme(palette: Palette) {
                 stalk(foot, h, lean, way, 0.01),
                 leaflet(
                   top(foot, h, lean, way),
-                  0.11 * big,
+                  0.08 * big,
                   GREENS[(i + side) % 3],
                   0.3,
                   way,
@@ -4420,17 +4423,8 @@ export function createTheme(palette: Palette) {
   ): THREE.Object3D[] {
     const out: THREE.Object3D[] = []
     if (tier >= 1)
-      // A big fern unfurling at the foot of the tall plant
-      for (let k = 0; k < 5; k++) {
-        const a = (k / 5) * Math.PI * 2
-        const leaf = mesh(
-          new THREE.SphereGeometry(0.3, 6, 4).scale(1.4, 0.12, 0.45),
-          mat(k % 2 ? 'leaf' : 'lime'),
-          [tree[0] + Math.cos(a) * 0.3, 0.25, tree[1] + Math.sin(a) * 0.3],
-        )
-        leaf.rotation.set(0, -a, 0.5)
-        out.push(leaf)
-      }
+      // Long grass at the foot of the tall plant
+      out.push(...grass([tree[0], 0, tree[1]], 0.6, seed))
     if (tier >= 2 && under.pond)
       // Lotuses afloat on the pond on the shelf
       for (const [k, [fx, fz, size]] of [
