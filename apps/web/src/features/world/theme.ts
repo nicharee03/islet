@@ -1245,9 +1245,10 @@ export function createTheme(palette: Palette) {
     const high = raisedSpot(seed, things) === 0
     const groveSide = 1
     const groveAt = pre([1.85, -0.5])
+    const tallSalvage = [1, 4, 5].includes(Math.floor(rnd(200) * 6))
     const treeAt = pre([1.45, -1.5])
     decor.push(
-      ...grove(groveAt[0], groveAt[1], 0.36, Math.floor(rnd(40) * 3), rnd, 41),
+      ...grove(groveAt[0], groveAt[1], 0.46, Math.floor(rnd(40) * 3), rnd, 41),
     )
     // Growth thickens toward the back: two more bunches along the back rim, behind the
     // building and clear of both upper levels, so the front stays open and the back is full
@@ -1278,14 +1279,7 @@ export function createTheme(palette: Palette) {
       [...decor],
       // A piece of salvage on every islet, off the open ground: low pieces at the left rim, and
       // the tall ones (pillar, utility pole, road sign) further back, where the islet is fullest
-      moved(
-        salvage(rnd),
-        pre(
-          [1, 4, 5].includes(Math.floor(rnd(200) * 6))
-            ? [-2.0, -0.95]
-            : [-1.85, -0.1],
-        ),
-      ),
+      moved(salvage(rnd), pre(tallSalvage ? [-2.0, -0.95] : [-1.85, -0.1])),
       // What is left of the old world stands at the back rim, behind everything lived in
       ruin(rnd, pre([-1.15, -1.9])),
       // And a second piece, of another kind, further along the back among the leaves
@@ -1298,7 +1292,13 @@ export function createTheme(palette: Palette) {
     // tiers step down from the back rim: tall stands at the rim, mid-height drifts at the
     // sides, short patches forward of those. Each tier is smaller than the one behind it
     const back: THREE.Object3D[] = []
-    const cluster = (tier: number, turn: number, d: number, k: number) => {
+    const cluster = (
+      tier: number,
+      turn: number,
+      d: number,
+      k: number,
+      tall = 1.3,
+    ) => {
       const a = Math.PI + turn + 0.14 * (rnd(60 + k) - 0.5)
       const [cx, cz] = pre([Math.sin(a) * d, Math.cos(a) * d])
       const kind = Math.floor(rnd(110 + k) * 2)
@@ -1310,7 +1310,7 @@ export function createTheme(palette: Palette) {
       for (let i = 0; i < n; i++) {
         if (tier === 0) {
           // The tall ones are one stand of lotus, out of one clump
-          if (!i) back.push(...stand([cx, 0, cz], 1.15, seed + k, pink))
+          if (!i) back.push(...stand([cx, 0, cz], tall, seed + k, pink))
           continue
         }
         // One in the middle, the biggest, and the rest round it
@@ -1372,14 +1372,19 @@ export function createTheme(palette: Palette) {
           }
       }
     }
+    // Tall growth lines a half circle round the building, open only at the front: tallest
+    // at the back, a step lower beside the building, where it frames it and hides nothing
     ;[-0.43, 0.84].forEach((turn, k) => cluster(0, turn, 1.65, k))
+    // On the right the grove beside the building is that step; on the left a tall piece of
+    // salvage may already stand there
+    if (!tallSalvage) cluster(0, 1.2, 1.95, 7, 0.9)
     // Mid-height drifts forward of the building line at the sides; short patches forward of
     // those. Nothing small behind the building, and the way in at the front left stays open
     for (const [k, [tier, turn, d]] of [
-      [1, 1.62, 2.05],
-      [1, -1.73, 1.93],
-      [2, 1.94, 2.09],
-      [2, -2.25, 2.05],
+      [1, 1.68, 2.05],
+      [1, -1.95, 1.95],
+      [2, 1.98, 2.09],
+      [2, -2.35, 2.05],
     ].entries())
       cluster(tier, turn, d, 2 + k)
     // Reeds stand tallest of the low growth, in two clumps along the back
