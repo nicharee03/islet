@@ -413,9 +413,13 @@ export function createTheme(palette: Palette) {
       const h =
         size *
         (bud
-          ? 1.0 + 0.17 * (i - n) + 0.06 * rn(1)
+          ? 1.18 + 0.15 * (i - n) + 0.06 * rn(1)
           : 0.38 + 0.62 * up + 0.1 * rn(1))
-      const reach = size * (bud ? 0.32 : 0.34 - 0.16 * up)
+      // A leaf never reaches back over the middle, where the stalks come up
+      const r = size * (0.17 + 0.07 * rn(2))
+      const reach = bud
+        ? 0.32 * size
+        : Math.max(size * (0.34 - 0.16 * up), r + 0.07 * size)
       const [sx, sz] = [Math.sin(t), Math.cos(t)]
       const tip: Spot = [
         at[0] + sx * reach,
@@ -455,7 +459,6 @@ export function createTheme(palette: Palette) {
         )
         continue
       }
-      const r = size * (0.19 + 0.08 * rn(2))
       const key = GREENS[i % 3]
       // Drawn flat, facing the eye, then laid down. `rise` is how high the leaf sits at a
       // point: it dips to its middle, and its rim rides up and down in slow waves
@@ -1255,38 +1258,14 @@ export function createTheme(palette: Palette) {
     decor.push(
       ...grove(groveAt[0], groveAt[1], 0.46, Math.floor(rnd(40) * 3), rnd, 41),
     )
-    // Growth thickens toward the back: one more bunch on the back rim, behind the building
-    // and clear of both upper levels. One, not two: more hides the building in leaves
-    for (const [k, [bx, bz, size]] of [
-      // Each tall thing along the back has its own place; none stands in another
-      [0.35, -2.0, 0.26],
-    ].entries()) {
-      const at = pre([bx, bz])
-      decor.push(
-        ...stand(
-          [at[0], 0, at[1]],
-          size * 2.2,
-          seed + 46 + 8 * k,
-          rnd(47 + 8 * k) < 0.5 ? 'flower' : 'cream',
-          4,
-        ),
-      )
-    }
     // The tree keeps its own size; only its place moves in with the land
     g.add(...tree(treeAt[0], treeAt[1], rnd))
-    // A second tall plant at the back, its own shape, so the islet rises toward its back rim
-    const tree2 = pre([-0.5, -2.0])
-    g.add(...tree(tree2[0], tree2[1], (slot) => rnd(slot + 300)))
     // Things made of several pieces go up a level together; loose growth goes piece by piece
     const bunches = [
       [...decor],
       // A piece of salvage on every islet, off the open ground: low pieces at the left rim, and
       // the tall ones (pillar, utility pole, road sign) further back, where the islet is fullest
       moved(salvage(rnd), pre(tallSalvage ? [-2.0, -0.95] : [-1.85, -0.1])),
-      // What is left of the old world stands at the back rim, behind everything lived in
-      ruin(rnd, pre([-1.15, -1.9])),
-      // And a second piece, of another kind, further along the back among the leaves
-      ruin(rnd, pre([0.1, -2.2]), 1),
       // The role's marker stands on the upper level, behind and left of the building
       moved(props(role), pre(high ? [-0.55, -1.15] : [-1.0, -1.0])),
     ]
@@ -1380,7 +1359,7 @@ export function createTheme(palette: Palette) {
     }
     // Tall growth lines a half circle round the building, open only at the front: tallest
     // at the back, a step lower beside the building, where it frames it and hides nothing
-    ;[-0.43, 0.84].forEach((turn, k) => cluster(0, turn, 1.65, k))
+    ;[-0.36, 0.9].forEach((turn, k) => cluster(0, turn, 1.65, k))
     // On the right the grove beside the building is that step; on the left a tall piece of
     // salvage may already stand there
     if (!tallSalvage) cluster(0, 1.2, 1.95, 7, 0.9)
@@ -1393,36 +1372,6 @@ export function createTheme(palette: Palette) {
       [2, -2.35, 2.05],
     ].entries())
       cluster(tier, turn, d, 2 + k)
-    // Reeds stand tallest of the low growth, in two clumps along the back
-    for (const [k, turn] of [-1.02, 0.05].entries()) {
-      const a = Math.PI + turn
-      const [rx, rz] = pre([Math.sin(a) * 2.12, Math.cos(a) * 2.12])
-      const clump = new THREE.Group()
-      for (let i = 0; i < 5; i++) {
-        const tall = 0.9 + 0.9 * rnd(110 + k * 5 + i)
-        const [dx, dz] = [
-          (rnd(130 + k * 5 + i) - 0.5) * 0.4,
-          (rnd(150 + k * 5 + i) - 0.5) * 0.3,
-        ]
-        const reed = mesh(
-          new THREE.CylinderGeometry(0.012, 0.018, tall, 5),
-          mat('moss'),
-          [dx, tall / 2, dz],
-        )
-        reed.rotation.z = (rnd(170 + k * 5 + i) - 0.5) * 0.25
-        clump.add(reed)
-        if (i % 2 === 0)
-          clump.add(
-            mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.2, 6), mat('wood'), [
-              dx,
-              tall,
-              dz,
-            ]),
-          )
-      }
-      clump.position.set(rx, 0, rz)
-      back.push(clump)
-    }
     const loose = [
       ...growth(tier, treeAt, seed, under, role !== 'last'),
       ...back,
@@ -1790,114 +1739,6 @@ export function createTheme(palette: Palette) {
     new THREE.SphereGeometry(r, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2)
 
   /**
-   * What is left of an old building, one per islet, picked and turned by seed: a wall corner
-   * with an empty window, a rusted steel frame, or a row of broken columns. Concrete and rust
-   * under moss and vines, lower than the building that is lived in now.
-   */
-  function ruin(
-    rnd: (slot: number) => number,
-    [x, z]: readonly number[],
-    other = 0,
-  ): THREE.Object3D[] {
-    const b = (
-      w: number,
-      h: number,
-      d: number,
-      key: keyof Palette,
-      at: [number, number, number],
-      rz = 0,
-    ) => {
-      const o = mesh(new THREE.BoxGeometry(w, h, d), mat(key), at)
-      o.rotation.z = rz
-      return o
-    }
-    const moss = (
-      r: number,
-      at: [number, number, number],
-      key: keyof Palette = 'moss',
-    ) =>
-      mesh(new THREE.IcosahedronGeometry(r, 0).scale(1, 0.5, 1), mat(key), at)
-    const bar = (at: [number, number, number], rz: number) => {
-      const o = mesh(
-        new THREE.CylinderGeometry(0.012, 0.012, 0.24, 5),
-        mat('roof'),
-        at,
-      )
-      o.rotation.z = rz
-      return o
-    }
-    const pick = (Math.floor(rnd(210) * 3) + other) % 3
-    const out: THREE.Object3D[] =
-      pick === 0
-        ? [
-            // Two piers, the sill between them and half a lintel: a window with no glass
-            b(0.22, 0.75, 0.12, 'rock', [-0.3, 0.375, 0]),
-            b(0.22, 0.45, 0.12, 'rock', [0.3, 0.225, 0]),
-            b(0.4, 0.2, 0.12, 'rock', [0, 0.1, 0]),
-            b(0.3, 0.12, 0.12, 'rock', [-0.08, 0.66, 0], -0.12),
-            // The side wall, stepping down to nothing
-            b(0.12, 0.42, 0.45, 'path', [-0.35, 0.21, 0.28]),
-            b(0.12, 0.2, 0.3, 'path', [-0.35, 0.1, 0.62]),
-            bar([0.26, 0.55, 0], 0.3),
-            bar([0.36, 0.53, 0.02], -0.25),
-            moss(0.14, [-0.3, 0.77, 0]),
-            moss(0.1, [0.02, 0.22, 0.03], 'lime'),
-            b(0.05, 0.4, 0.03, 'moss', [-0.22, 0.5, 0.07]),
-            moss(0.07, [-0.22, 0.3, 0.08], 'lime'),
-          ]
-        : pick === 1
-          ? [
-              // Steel posts on concrete footings, one leaning, a beam and a brace still up
-              b(0.16, 0.1, 0.16, 'rock', [-0.3, 0.05, 0]),
-              b(0.16, 0.1, 0.16, 'rock', [0.3, 0.05, 0]),
-              b(0.06, 0.9, 0.06, 'roof', [-0.3, 0.5, 0]),
-              b(0.06, 0.7, 0.06, 'roof', [0.33, 0.4, 0], -0.12),
-              b(0.72, 0.06, 0.06, 'roof', [0.02, 0.86, 0], -0.2),
-              b(0.05, 0.6, 0.05, 'rockDark', [-0.05, 0.42, 0], 0.85),
-              // A scrap of cladding hangs on, and the vines have the rest
-              b(0.26, 0.3, 0.02, 'cloud', [-0.14, 0.72, 0.04], -0.2),
-              b(0.04, 0.45, 0.04, 'moss', [0.2, 0.6, 0.02]),
-              moss(0.08, [0.2, 0.36, 0.02], 'lime'),
-              moss(0.12, [-0.3, 0.97, 0]),
-              moss(0.13, [0.34, 0.04, 0.1]),
-            ]
-          : [
-              // Three columns of different heights, and the fourth fallen in front of them
-              ...[0.7, 0.42, 0.24].map((h, k) =>
-                mesh(new THREE.CylinderGeometry(0.09, 0.1, h, 8), mat('path'), [
-                  -0.34 + 0.34 * k,
-                  h / 2,
-                  0,
-                ]),
-              ),
-              b(0.26, 0.06, 0.26, 'rock', [-0.34, 0.73, 0]),
-              (() => {
-                const o = mesh(
-                  new THREE.CylinderGeometry(0.09, 0.09, 0.5, 8).rotateZ(
-                    Math.PI / 2,
-                  ),
-                  mat('path'),
-                  [0.12, 0.09, 0.34],
-                )
-                o.rotation.y = 0.4
-                return o
-              })(),
-              bar([0.34, 0.3, 0], 0.2),
-              moss(0.13, [-0.34, 0.79, 0]),
-              moss(0.1, [0, 0.45, 0], 'lime'),
-              moss(0.12, [0.14, 0.2, 0.34]),
-              b(0.04, 0.35, 0.03, 'moss', [-0.26, 0.5, 0.06]),
-            ]
-    const g = new THREE.Group()
-    g.add(...out)
-    g.position.set(x, 0, z)
-    g.rotation.y = (other ? -0.3 : 0.35) + (rnd(211 + other) - 0.5) * 0.7
-    // The one furthest back stands tallest
-    g.scale.setScalar(other ? 1.6 : 1.25)
-    return [g]
-  }
-
-  /**
    * One piece of salvage per islet, picked by seed, so islets differ: rusty barrels, a broken
    * pillar with its rebar showing, old tyres gone to moss, a car husk with a flower growing
    * through it, a leaning utility pole trailing its wire, or a bent road sign. Each carries
@@ -2157,9 +1998,8 @@ export function createTheme(palette: Palette) {
         ? palette.flower.clone().offsetHSL(-0.02, 0.15, -0.12)
         : palette.flower.clone().lerp(WHITE, 0.35)
     const shade = new THREE.Color()
-    // No two alike: each flower takes its own size and one of three shapes from where it
-    // stands and whose islet it is: the plain lotus, a star of many slender petals, or a
-    // full cup of broad ones
+    // No two alike: each flower takes its own size and one of three fullnesses from where it
+    // stands and whose islet it is. All are cups of broad petals
     const pick = (n: number) => {
       const v =
         Math.sin(x * 12.9898 + z * 78.233 + y * 3.7 + seed * 5.17 + n) *
@@ -2169,14 +2009,14 @@ export function createTheme(palette: Palette) {
     size *= 0.85 + 0.4 * pick(1)
     const [more, wide, spread] = [
       [0, 1, 1],
-      [3, 0.62, 1.2],
-      [-1, 1.22, 0.92],
+      [1, 0.9, 1.06],
+      [-1, 1.18, 0.94],
     ][Math.floor(pick(2) * 3)]
     let ring = 0
     for (const [n, tilt, long] of [
-      [8, 1.15, 1],
-      [7, 0.75, 0.95],
-      [5, 0.35, 0.85],
+      [8, 1.25, 1],
+      [7, 0.72, 0.95],
+      [5, 0.24, 0.85],
     ].filter((_, k) => fine || k !== 1)) {
       const count = n + more
       const lean = tilt * spread * (0.15 + 0.85 * open)
@@ -2191,10 +2031,16 @@ export function createTheme(palette: Palette) {
       for (let i = 0; i < at.count; i++) {
         // 0 at the petal's foot, 1 at its tip
         const t = (at.getY(i) / (0.34 * size * long) + 1) / 2
+        // Broad below, drawn to a point; its edges and its tip curl in toward the heart
+        const narrow = t > 0.5 ? 1 - 0.8 * ((t - 0.5) * 2) ** 2 : 1
+        const u = (at.getX(i) / (0.17 * size * wide)) * narrow
+        at.setX(i, at.getX(i) * narrow)
+        at.setZ(i, at.getZ(i) - size * (0.07 * u * u + 0.07 * t ** 3))
         shade.copy(base).lerp(tip, Math.min(1, t ** 2.6 * blush * 1.2))
         shade.toArray(colours, i * 3)
       }
       geo.setAttribute('color', new THREE.BufferAttribute(colours, 3))
+      geo.computeVertexNormals()
       for (let k = 0; k < count; k++) {
         const a = (k / count) * Math.PI * 2 + tilt
         const reach = Math.sin(lean) * 0.28 * size

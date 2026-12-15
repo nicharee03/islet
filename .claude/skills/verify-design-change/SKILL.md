@@ -190,3 +190,8 @@ From past World issues. Each one is a rule a change must not break.
   sides. Nothing tall stands in front of the building (#207)
 - Growth frames the building and never buries it: a stand has about six leaves and at most
   three flowers, a side stand fewer, and the back rim carries one bunch, not two (#209)
+- A lotus bloom is a cup of broad petals drawn to a point, pale with pink only at the tips;
+  never a star of thin petals (#211)
+- Nothing comes up through a lotus leaf: no stalk, reed or frame. A leaf keeps clear of its
+  own stand's stalks, and tall things at the back each have a gap of their own (#211)
+- No ruins on islets: no wall corner, steel frame or broken columns at the back rim (#211)
