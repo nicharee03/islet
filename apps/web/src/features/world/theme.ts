@@ -378,6 +378,91 @@ export function createTheme(palette: Palette) {
     }
     return out
   }
+  /**
+   * A stand of lotus: big round leaves on thin bowed stalks fanning out of one clump, the low
+   * ones out front and the tall ones behind, buds standing over them all, grass at the foot.
+   */
+  const stand = (
+    where: Spot,
+    size: number,
+    seed: number,
+    colour: 'flower' | 'cream',
+    n = 9,
+  ) => {
+    // One group at its own spot: an islet sizes each thing about where it stands
+    const at: Spot = [0, 0, 0]
+    const out = new THREE.Group()
+    out.position.set(...where)
+    out.add(...grass(at, 0.45 * size, seed))
+    for (let i = 0; i < n + 2; i++) {
+      const rn = (k: number) => {
+        const v =
+          Math.sin(seed * 12.9898 + i * 78.233 + k * 37.719) * 43758.5453
+        return v - Math.floor(v)
+      }
+      const bud = i >= n
+      const t = i * 2.4 + seed
+      const up = i / n
+      const h =
+        size * (bud ? 1.2 + 0.25 * rn(1) : 0.38 + 0.62 * up + 0.1 * rn(1))
+      const reach = size * (bud ? 0.1 : 0.34 - 0.16 * up)
+      const [sx, sz] = [Math.sin(t), Math.cos(t)]
+      const tip: Spot = [
+        at[0] + sx * reach,
+        at[1] + h,
+        at[2] + sz * reach * 0.7 - (bud ? 0.06 : 0.1 * up) * size,
+      ]
+      const curve = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(
+          at[0] + sx * 0.05 * size,
+          at[1],
+          at[2] + sz * 0.05 * size,
+        ),
+        new THREE.Vector3(
+          at[0] + sx * reach * 0.15,
+          at[1] + h * 0.8,
+          at[2] + sz * reach * 0.1,
+        ),
+        new THREE.Vector3(...tip),
+      )
+      out.add(
+        mesh(
+          new THREE.TubeGeometry(curve, 6, 0.013 * size, 3),
+          mat('leaf'),
+          [0, 0, 0],
+        ),
+      )
+      if (bud) {
+        out.add(...head(tip, i % 2, colour, 0.5 * size, seed + i))
+        continue
+      }
+      const r = size * (0.19 + 0.08 * rn(2))
+      const key = GREENS[i % 3]
+      const geo = new THREE.CircleGeometry(r, 12).rotateX(-Math.PI / 2)
+      const p = geo.attributes.position
+      // The leaf dips to its middle, and its rim rides up and down
+      for (let v = 1; v < p.count; v++)
+        p.setY(v, r * (0.14 + 0.07 * Math.sin(v * 1.57 + seed + i)))
+      geo.computeVertexNormals()
+      // Tipped outward, but never so far back that it turns its underside to the eye
+      const tilt = sz < 0 ? 0.12 : 0.28 + 0.3 * rn(3)
+      for (const m of [
+        mesh(geo, mat(key), tip),
+        // The pale mark at the middle of a lotus leaf
+        mesh(
+          new THREE.CircleGeometry(r * 0.22, 8)
+            .rotateX(-Math.PI / 2)
+            .translate(0, r * 0.08, 0),
+          mat(key === 'lime' ? 'moss' : 'lime'),
+          tip,
+        ),
+      ]) {
+        m.rotation.set(tilt, t, 0, 'YXZ')
+        out.add(m)
+      }
+    }
+    return [out]
+  }
   /** A young lotus leaf: small and round with its one slit, tipped to face `turn`. */
   const leaflet = (
     at: Spot,
@@ -1129,11 +1214,19 @@ export function createTheme(palette: Palette) {
     for (const [k, [bx, bz, size]] of [
       // Each tall thing along the back has its own place, left to right: tall cluster, bunch,
       // tall plant, reeds, bunch, tall cluster, tall plant, reeds. None stands in another
-      [-1.0, -2.0, 0.3],
-      [0.35, -2.2, 0.26],
+      [-1.0, -1.8, 0.3],
+      [0.35, -2.0, 0.26],
     ].entries()) {
       const at = pre([bx, bz])
-      decor.push(...grove(at[0], at[1], size, 3, rnd, 46 + 8 * k))
+      decor.push(
+        ...stand(
+          [at[0], 0, at[1]],
+          size * 2.2,
+          seed + 46 + 8 * k,
+          rnd(47 + 8 * k) < 0.5 ? 'flower' : 'cream',
+          5,
+        ),
+      )
     }
     // The tree keeps its own size; only its place moves in with the land
     g.add(...tree(treeAt[0], treeAt[1], rnd))
@@ -1175,6 +1268,11 @@ export function createTheme(palette: Palette) {
       const pink = rnd(140 + k) < 0.5 ? 'flower' : 'cream'
       const n = 3 + Math.floor(rnd(150 + k) * 2)
       for (let i = 0; i < n; i++) {
+        if (tier === 0) {
+          // The tall ones are one stand of lotus, out of one clump
+          if (!i) back.push(...stand([cx, 0, cz], 1.15, seed + k, pink))
+          continue
+        }
         // One in the middle, the biggest, and the rest round it
         const t = (i / n) * Math.PI * 2 + k
         const out = i
@@ -1190,45 +1288,7 @@ export function createTheme(palette: Palette) {
           ? 0.92 - 0.14 * (Math.cos(t) + 1) + 0.1 * rnd(170 + k * 9 + i)
           : 1.1
         const s = seed + k * 10 + i
-        if (tier === 0 && kind === 0) {
-          // A stand of lotus, each stalk at its own moment, young leaves among them
-          const h = big * (1.0 + 0.5 * rnd(180 + k * 9 + i))
-          back.push(
-            stalk(foot, h, 0.07, s, 0.028),
-            ...head(
-              top(foot, h, 0.07, s),
-              [3, 1, 0, 4, 1, 5][i % 6],
-              pink,
-              0.72 * big,
-              s,
-            ),
-          )
-          if (i % 2)
-            back.push(
-              stalk(foot, h * 0.55, 0.3, s + 2, 0.016),
-              leaflet(
-                top(foot, h * 0.55, 0.3, s + 2),
-                0.2 * big,
-                GREENS[i % 3],
-                0.35,
-                s + 2,
-              ),
-            )
-        } else if (tier === 0) {
-          // Tall grass in plume: bold enough to stand at the back
-          const h = 1.5 * big
-          const plume = mesh(
-            new THREE.SphereGeometry(0.075 * big, 5, 4).scale(1, 3.4, 1),
-            mat('cream'),
-            top(foot, h, 0.1, s),
-          )
-          plume.rotation.set(0.1, s, 0, 'YXZ')
-          back.push(
-            ...grass(foot, 1.3 * big, s),
-            stalk(foot, h, 0.1, s, 0.016),
-            plume,
-          )
-        } else if (tier === 1 && kind === 0)
+        if (tier === 1 && kind === 0)
           // A drift of one flower
           back.push(
             ...spray(foot, 0.6 * big, colour, s),
@@ -1272,7 +1332,7 @@ export function createTheme(palette: Palette) {
           }
       }
     }
-    ;[-0.43, 0.84].forEach((turn, k) => cluster(0, turn, 2.15, k))
+    ;[-0.43, 0.84].forEach((turn, k) => cluster(0, turn, 1.65, k))
     // Mid-height drifts forward of the building line at the sides; short patches forward of
     // those. Nothing small behind the building, and the way in at the front left stays open
     for (const [k, [tier, turn, d]] of [
