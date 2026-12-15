@@ -379,8 +379,8 @@ export function createTheme(palette: Palette) {
     return out
   }
   /**
-   * A stand of lotus: big round leaves on thin bowed stalks fanning out of one clump, the low
-   * ones out front and the tall ones behind, buds standing over them all, grass at the foot.
+   * A stand of lotus: big round leaves, each on a thin stalk with a foot of its own, spaced
+   * apart. The low ones stand in front and the tall ones behind; grass at the foot.
    */
   const stand = (
     where: Spot,
@@ -405,31 +405,25 @@ export function createTheme(palette: Palette) {
       }
       const bud = i >= n
       const t = i * 2.4 + seed
-      const up = i / n
-      const h =
-        size * (bud ? 1.5 + 0.06 * rn(1) : 0.68 + 0.62 * up + 0.1 * rn(1))
-      // A leaf never reaches back over the middle, where the stalks come up
-      const r = size * (0.18 + 0.08 * rn(2))
-      const reach = bud
-        ? 0.4 * size
-        : Math.max(size * (0.52 - 0.2 * up), r + 0.07 * size)
       const [sx, sz] = [Math.sin(t), Math.cos(t)]
+      // Each plant has a foot of its own, spaced over the clump's ground like seeds in a
+      // flower head, so no two stand in each other
+      const out1 = 0.55 * size * Math.sqrt((i + 0.5) / (n + forms.length))
+      const foot = [at[0] + sx * out1, at[2] + sz * out1 * 0.85]
+      // Taller toward the back of the clump, shorter toward the front
+      const behind = (1 - (sz * out1) / (0.55 * size)) / 2
+      const h = size * ((bud ? 0.85 : 0.5) + 0.6 * behind + 0.12 * rn(1))
+      const r = size * (0.16 + 0.07 * rn(2))
+      // The stalk rises nearly straight, with a slight bow; the leaf sits over its own foot
       const tip: Spot = [
-        at[0] + sx * reach,
+        foot[0] + sx * 0.06 * size,
         at[1] + h,
-        at[2] + sz * reach * 0.7 - (bud ? 0.06 : 0.1 * up) * size,
+        foot[1] + sz * 0.05 * size,
       ]
+      const bow = (rn(4) - 0.5) * 0.12 * size
       const curve = new THREE.QuadraticBezierCurve3(
-        new THREE.Vector3(
-          at[0] + sx * 0.05 * size,
-          at[1],
-          at[2] + sz * 0.05 * size,
-        ),
-        new THREE.Vector3(
-          at[0] + sx * reach * 0.15,
-          at[1] + h * 0.8,
-          at[2] + sz * reach * 0.1,
-        ),
+        new THREE.Vector3(foot[0], at[1], foot[1]),
+        new THREE.Vector3(foot[0] + bow, at[1] + h * 0.6, foot[1] + bow * 0.5),
         new THREE.Vector3(...tip),
       )
       out.add(
@@ -1263,9 +1257,11 @@ export function createTheme(palette: Palette) {
     const groveAt = pre([1.85, -0.5])
     const tallSalvage = [1, 4, 5].includes(Math.floor(rnd(200) * 6))
     const treeAt = pre([1.45, -1.5])
-    decor.push(
-      ...grove(groveAt[0], groveAt[1], 0.4, Math.floor(rnd(40) * 3), rnd, 41),
-    )
+    // Not on the harbour: there the pond lies where the grove would stand
+    if (role !== 'last')
+      decor.push(
+        ...grove(groveAt[0], groveAt[1], 0.4, Math.floor(rnd(40) * 3), rnd, 41),
+      )
     // The tree keeps its own size; only its place moves in with the land
     g.add(...tree(treeAt[0], treeAt[1], rnd))
     // Things made of several pieces go up a level together; loose growth goes piece by piece
@@ -1301,90 +1297,102 @@ export function createTheme(palette: Palette) {
       const pink = rnd(140) < 0.5 ? 'flower' : 'cream'
       const n = 3 + Math.floor(rnd(150 + k) * 2)
       for (let i = 0; i < n; i++) {
-        if (tier === 0) {
-          // The tall ones are one stand of lotus, out of one clump
-          if (!i)
-            back.push(
-              ...(sort
-                ? rushes([cx, 0, cz], tall, seed + k, sort === 2)
-                : stand([cx, 0, cz], tall, seed + k, pink, tall > 1 ? 9 : 6)),
-            )
-          else if (i < 3) {
-            // A cluster is a small composition: the tall plant behind, and a smaller plant
-            // of another kind at its front foot, a different one from clump to clump
-            const front: Spot = [
-              cx + (i === 1 ? -0.5 : 0.46) * tall,
-              0,
-              cz + (0.5 + 0.1 * i) * tall,
-            ]
-            const mate = seed + k * 10 + i
-            back.push(
-              ...(rnd(195 + k) < 0.5
-                ? spray(front, 0.5 * tall, colour, mate)
-                : sort
-                  ? sprout(front, 0.5 * tall, mate)
-                  : grass(front, 0.55 * tall, mate)),
-            )
+        // Every piece of one plant remembers where the plant stands, so the water check
+        // below judges the whole plant by its foot and never leaves half of one behind
+        const from = back.length
+        const anchor = new THREE.Object3D()
+        anchor.position.set(cx, 0, cz)
+        try {
+          if (tier === 0) {
+            // The tall ones are one stand of lotus, out of one clump
+            if (!i)
+              back.push(
+                ...(sort
+                  ? rushes([cx, 0, cz], tall, seed + k, sort === 2)
+                  : stand([cx, 0, cz], tall, seed + k, pink, tall > 1 ? 9 : 6)),
+              )
+            else if (i < 3) {
+              // A cluster is a small composition: the tall plant behind, and a smaller plant
+              // of another kind at its front foot, a different one from clump to clump
+              const front: Spot = [
+                cx + (i === 1 ? -0.5 : 0.46) * tall,
+                0,
+                cz + (0.5 + 0.1 * i) * tall,
+              ]
+              anchor.position.set(...front)
+              const mate = seed + k * 10 + i
+              back.push(
+                ...(rnd(195 + k) < 0.5
+                  ? spray(front, 0.5 * tall, colour, mate)
+                  : sort
+                    ? sprout(front, 0.5 * tall, mate)
+                    : grass(front, 0.55 * tall, mate)),
+              )
+            }
+            continue
           }
-          continue
+          // One in the middle, the biggest, and the rest round it
+          const t = (i / n) * Math.PI * 2 + k
+          const out = i
+            ? [0.4, 0.4, 0.32][tier] * (0.6 + 0.5 * rnd(160 + k * 9 + i))
+            : 0
+          const foot: Spot = [
+            cx + Math.sin(t) * out,
+            0,
+            cz + Math.cos(t) * out * 0.7,
+          ]
+          anchor.position.set(...foot)
+          // The smaller ones stand in front, the bigger behind
+          const big = i
+            ? 0.92 - 0.14 * (Math.cos(t) + 1) + 0.1 * rnd(170 + k * 9 + i)
+            : 1.1
+          const s = seed + k * 10 + i
+          if (tier === 1 && kind === 0)
+            // A drift of one flower
+            back.push(
+              ...spray(foot, 0.6 * big, colour, s),
+              ...grass(foot, 0.32 * big, s + 0.5),
+            )
+          else if (tier === 1)
+            // Young lotus coming up together
+            back.push(...sprout(foot, 0.6 * big, s))
+          else if (kind === 0) {
+            // A patch of short grass, a small flower in each tuft
+            const h = 0.24 * big
+            const bloom = mesh(
+              new THREE.OctahedronGeometry(0.04 * big, 0),
+              mat(colour),
+              top(foot, h, 0.1, s),
+            )
+            bloom.castShadow = false
+            back.push(
+              ...grass(foot, 0.3 * big, s),
+              stalk(foot, h, 0.1, s, 0.008),
+              bloom,
+            )
+          } else
+            // Small round leaves, low to the ground
+            for (const side of [0, 1]) {
+              const [h, lean, way] = [
+                0.12 * big + 0.05 * side,
+                0.5,
+                s + side * 2.6,
+              ]
+              back.push(
+                stalk(foot, h, lean, way, 0.01),
+                leaflet(
+                  top(foot, h, lean, way),
+                  0.11 * big,
+                  GREENS[(i + side) % 3],
+                  0.3,
+                  way,
+                ),
+              )
+            }
+        } finally {
+          for (const o of back.slice(from)) o.userData.anchor = anchor
+          back.push(anchor)
         }
-        // One in the middle, the biggest, and the rest round it
-        const t = (i / n) * Math.PI * 2 + k
-        const out = i
-          ? [0.4, 0.4, 0.32][tier] * (0.6 + 0.5 * rnd(160 + k * 9 + i))
-          : 0
-        const foot: Spot = [
-          cx + Math.sin(t) * out,
-          0,
-          cz + Math.cos(t) * out * 0.7,
-        ]
-        // The smaller ones stand in front, the bigger behind
-        const big = i
-          ? 0.92 - 0.14 * (Math.cos(t) + 1) + 0.1 * rnd(170 + k * 9 + i)
-          : 1.1
-        const s = seed + k * 10 + i
-        if (tier === 1 && kind === 0)
-          // A drift of one flower
-          back.push(
-            ...spray(foot, 0.6 * big, colour, s),
-            ...grass(foot, 0.32 * big, s + 0.5),
-          )
-        else if (tier === 1)
-          // Young lotus coming up together
-          back.push(...sprout(foot, 0.6 * big, s))
-        else if (kind === 0) {
-          // A patch of short grass, a small flower in each tuft
-          const h = 0.24 * big
-          const bloom = mesh(
-            new THREE.OctahedronGeometry(0.04 * big, 0),
-            mat(colour),
-            top(foot, h, 0.1, s),
-          )
-          bloom.castShadow = false
-          back.push(
-            ...grass(foot, 0.3 * big, s),
-            stalk(foot, h, 0.1, s, 0.008),
-            bloom,
-          )
-        } else
-          // Small round leaves, low to the ground
-          for (const side of [0, 1]) {
-            const [h, lean, way] = [
-              0.12 * big + 0.05 * side,
-              0.5,
-              s + side * 2.6,
-            ]
-            back.push(
-              stalk(foot, h, lean, way, 0.01),
-              leaflet(
-                top(foot, h, lean, way),
-                0.11 * big,
-                GREENS[(i + side) % 3],
-                0.3,
-                way,
-              ),
-            )
-          }
       }
     }
     // Tall growth lines a half circle round the building, open only at the front: tallest
@@ -1475,7 +1483,9 @@ export function createTheme(palette: Palette) {
     })
     const foot = new THREE.Vector3()
     for (const o of [...back, ...field]) {
-      o.getWorldPosition(foot)
+      ;(
+        (o.userData.anchor as THREE.Object3D | undefined) ?? o
+      ).getWorldPosition(foot)
       if (
         wet.some(
           (b) =>

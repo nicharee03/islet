@@ -201,8 +201,10 @@ From past World issues. Each one is a rule a change must not break.
   it and ripples are part of it (#215)
 - A cluster mixes plants: the tall one behind, a smaller plant of another kind at its front
   foot. Never the small one behind the tall one (#219)
-- Plants in a cluster have air between them: leaves fan wide enough that each one shows,
-  stems stand apart, and the small plant in front stands clear of the tall one (#221)
+- Each plant in a cluster stands apart from the next, on a foot of its own: stalks never all
+  rise out of one point. "Too tightly packed" means the plants, not their leaves (#221, #225)
 - One flower colour and one drift colour to an islet, so its clumps belong together (#223)
 - No land plant stands in water: a clump or tuft whose foot is over a pond, pool or stream
   is taken out when the islet is built. Pads and lotuses are the only plants on water (#223)
+- A plant is in or out of water as a whole, judged by its foot; never a stalk gone and its
+  flower left behind. No grove on the harbour islet: its pond lies there (#225)
