@@ -171,3 +171,9 @@ From past World issues. Each one is a rule a change must not break.
   it (#197, #199)
 - Heads carry their parts: a bud has sepals and folded petals, a pod has a rim, seeds and a
   withered petal (#197)
+- Each tall thing along the back has its own place: no tall plant stands inside another
+  (#201)
+- A lotus big enough to read is the full flower, tipped toward the front so its open face
+  shows; its petals are pale at the foot and coloured at the tip, never a solid pink ball
+  (#201)
+- Mid-height clusters stand forward of the building line (#201)

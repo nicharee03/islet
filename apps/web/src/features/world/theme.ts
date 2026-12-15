@@ -410,8 +410,26 @@ export function createTheme(palette: Palette) {
     seed: number,
   ): THREE.Object3D[] => {
     const [x, y, z] = at
-    if (stage === 2 || stage === 3)
-      return lotus(x, y, z, size, colour, stage === 2 ? 0.3 : 1, seed, false)
+    if (stage === 2 || stage === 3) {
+      // A head big enough to read gets the full flower. It is tipped toward the front, so
+      // its open face shows and not the backs of its petals
+      const bloom = new THREE.Group()
+      bloom.add(
+        ...lotus(
+          0,
+          0,
+          0,
+          size,
+          colour,
+          stage === 2 ? 0.3 : 1,
+          seed,
+          size > 0.6,
+        ),
+      )
+      bloom.position.set(x, y, z)
+      bloom.rotation.x = 0.55
+      return [bloom]
+    }
     if (stage === 4)
       // The pod: a cup with a pale rim, seeds set in its flat top, one withered petal left
       return [
@@ -1109,8 +1127,10 @@ export function createTheme(palette: Palette) {
     // Growth thickens toward the back: two more bunches along the back rim, behind the
     // building and clear of both upper levels, so the front stays open and the back is full
     for (const [k, [bx, bz, size]] of [
-      [-0.45, -2.15, 0.3],
-      [0.6, -2.2, 0.26],
+      // Each tall thing along the back has its own place, left to right: tall cluster, bunch,
+      // tall plant, reeds, bunch, tall cluster, tall plant, reeds. None stands in another
+      [-1.0, -2.0, 0.3],
+      [0.35, -2.2, 0.26],
     ].entries()) {
       const at = pre([bx, bz])
       decor.push(...grove(at[0], at[1], size, 3, rnd, 46 + 8 * k))
@@ -1158,7 +1178,7 @@ export function createTheme(palette: Palette) {
         // One in the middle, the biggest, and the rest round it
         const t = (i / n) * Math.PI * 2 + k
         const out = i
-          ? [0.3, 0.26, 0.2][tier] * (0.6 + 0.5 * rnd(160 + k * 9 + i))
+          ? [0.4, 0.26, 0.2][tier] * (0.6 + 0.5 * rnd(160 + k * 9 + i))
           : 0
         const foot: Spot = [
           cx + Math.sin(t) * out,
@@ -1179,7 +1199,7 @@ export function createTheme(palette: Palette) {
               top(foot, h, 0.07, s),
               [3, 1, 0, 4, 1, 5][i % 6],
               pink,
-              0.85 * big,
+              0.72 * big,
               s,
             ),
           )
@@ -1252,18 +1272,18 @@ export function createTheme(palette: Palette) {
           }
       }
     }
-    ;[-0.45, 0.25, 0.95].forEach((turn, k) => cluster(0, turn, 2.15, k))
-    // Mid-height drifts level with the building at the sides; short patches forward of those,
-    // on the right: nothing small behind the building line, and the front left stays open
+    ;[-0.43, 0.84].forEach((turn, k) => cluster(0, turn, 2.15, k))
+    // Mid-height drifts forward of the building line at the sides; short patches forward of
+    // those. Nothing small behind the building, and the way in at the front left stays open
     for (const [k, [tier, turn, d]] of [
-      [1, 1.38, 1.85],
-      [1, -1.5, 1.9],
-      [2, -1.95, 1.95],
-      [2, -2.3, 2.05],
+      [1, 1.62, 2.05],
+      [1, -1.73, 1.93],
+      [2, 1.94, 2.09],
+      [2, -2.25, 2.05],
     ].entries())
-      cluster(tier, turn, d, 3 + k)
-    // Reeds stand tallest of the low growth, in three clumps along the back
-    for (const [k, turn] of [-0.75, 0.1, 0.8].entries()) {
+      cluster(tier, turn, d, 2 + k)
+    // Reeds stand tallest of the low growth, in two clumps along the back
+    for (const [k, turn] of [-1.02, 0.05].entries()) {
       const a = Math.PI + turn
       const [rx, rz] = pre([Math.sin(a) * 2.12, Math.cos(a) * 2.12])
       const clump = new THREE.Group()
@@ -2039,7 +2059,7 @@ export function createTheme(palette: Palette) {
     const [more, wide, spread] = [
       [0, 1, 1],
       [3, 0.62, 1.2],
-      [-2, 1.4, 0.7],
+      [-1, 1.22, 0.92],
     ][Math.floor(pick(2) * 3)]
     let ring = 0
     for (const [n, tilt, long] of [
@@ -2060,7 +2080,7 @@ export function createTheme(palette: Palette) {
       for (let i = 0; i < at.count; i++) {
         // 0 at the petal's foot, 1 at its tip
         const t = (at.getY(i) / (0.34 * size * long) + 1) / 2
-        shade.copy(base).lerp(tip, Math.min(1, t ** 1.8 * blush * 1.3))
+        shade.copy(base).lerp(tip, Math.min(1, t ** 2.6 * blush * 1.2))
         shade.toArray(colours, i * 3)
       }
       geo.setAttribute('color', new THREE.BufferAttribute(colours, 3))
