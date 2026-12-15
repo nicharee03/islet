@@ -438,24 +438,41 @@ export function createTheme(palette: Palette) {
       }
       const r = size * (0.19 + 0.08 * rn(2))
       const key = GREENS[i % 3]
-      const geo = new THREE.CircleGeometry(r, 12).rotateX(-Math.PI / 2)
+      // Drawn flat, facing the eye, then laid down. `rise` is how high the leaf sits at a
+      // point: it dips to its middle, and its rim rides up and down in slow waves
+      const [from, round] = [seed + i * 1.9, Math.PI * 2 - 0.4]
+      const rise = (a: number, d: number) =>
+        r * (0.16 * d ** 1.5 + 0.07 * Math.sin(4 * a + from) * d * d)
+      // The slit is the wedge left out of the round
+      const geo = new THREE.RingGeometry(0, r, 14, 2, from, round)
       const p = geo.attributes.position
-      // The leaf dips to its middle, and its rim rides up and down
-      for (let v = 1; v < p.count; v++)
-        p.setY(v, r * (0.14 + 0.07 * Math.sin(v * 1.57 + seed + i)))
-      geo.computeVertexNormals()
+      for (let v = 0; v < p.count; v++) {
+        const [px, py] = [p.getX(v), p.getY(v)]
+        const [a, d] = [Math.atan2(py, px), Math.hypot(px, py) / r]
+        // An uneven outline, not a perfect round
+        const wide = 1 + 0.06 * Math.sin(5 * a + from * 2) * d
+        p.setXYZ(v, px * wide, py * wide, rise(a, d))
+      }
+      geo.rotateX(-Math.PI / 2).computeVertexNormals()
+      // Pale veins out from the middle, each a sliver lying just over the leaf
+      const veins: number[] = []
+      for (let k = 0; k < 7; k++) {
+        const a = from + (round * (k + 0.5)) / 7
+        const [dx, dy, w, far] = [Math.cos(a), Math.sin(a), r * 0.028, 0.62]
+        veins.push(
+          ...[dy * w, -dx * w, r * 0.02],
+          ...[dx * r * far, dy * r * far, rise(a, far) + r * 0.025],
+          ...[-dy * w, dx * w, r * 0.02],
+        )
+      }
+      const lines = new THREE.BufferGeometry()
+      lines.setAttribute('position', new THREE.Float32BufferAttribute(veins, 3))
+      lines.rotateX(-Math.PI / 2).computeVertexNormals()
       // Tipped outward, but never so far back that it turns its underside to the eye
       const tilt = sz < 0 ? 0.12 : 0.28 + 0.3 * rn(3)
       for (const m of [
         mesh(geo, mat(key), tip),
-        // The pale mark at the middle of a lotus leaf
-        mesh(
-          new THREE.CircleGeometry(r * 0.22, 8)
-            .rotateX(-Math.PI / 2)
-            .translate(0, r * 0.08, 0),
-          mat(key === 'lime' ? 'moss' : 'lime'),
-          tip,
-        ),
+        mesh(lines, mat(key === 'lime' ? 'moss' : 'lime'), tip),
       ]) {
         m.rotation.set(tilt, t, 0, 'YXZ')
         out.add(m)
