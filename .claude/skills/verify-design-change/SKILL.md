@@ -195,7 +195,7 @@ From past World issues. Each one is a rule a change must not break.
 - Nothing comes up through a lotus leaf: no stalk, reed or frame. A leaf keeps clear of its
   own stand's stalks, and tall things at the back each have a gap of their own (#211)
 - No ruins on islets: no wall corner, steel frame or broken columns at the back rim (#211)
-- No two tall clumps on one islet are the same kind of plant: a lotus stand, cattail reeds
-  and plumed grass are dealt to the tall spots, differently on each islet (#215)
+- Tall lotus leaves lead the back of an islet: two stands, one big and one smaller so they
+  differ. Reeds or plumed grass take the side spot, so the clumps are not all alike (#215, #217)
 - On water there are only lily pads and lotuses: no reeds, no drifting petals. Koi swim under
   it and ripples are part of it (#215)
