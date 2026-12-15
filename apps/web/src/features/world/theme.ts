@@ -396,7 +396,7 @@ export function createTheme(palette: Palette) {
     out.add(...grass(at, 0.45 * size, seed))
     // Leaves first. One flower over them as the accent, in a form of its own: full open,
     // closed bud or seed pod. A small stand carries none
-    const forms = n > 7 ? [[3, 1, 4][Math.abs(Math.floor(seed)) % 3]] : []
+    const forms = n > 6 ? [[3, 1, 4][Math.abs(Math.floor(seed)) % 3]] : []
     for (let i = 0; i < n + forms.length; i++) {
       const rn = (k: number) => {
         const v =
@@ -408,12 +408,12 @@ export function createTheme(palette: Palette) {
       const [sx, sz] = [Math.sin(t), Math.cos(t)]
       // Each plant has a foot of its own, spaced over the clump's ground like seeds in a
       // flower head, so no two stand in each other
-      const out1 = 0.55 * size * Math.sqrt((i + 0.5) / (n + forms.length))
+      const out1 = 0.62 * size * Math.sqrt((i + 0.5) / (n + forms.length))
       const foot = [at[0] + sx * out1, at[2] + sz * out1 * 0.85]
       // Taller toward the back of the clump, shorter toward the front
-      const behind = (1 - (sz * out1) / (0.55 * size)) / 2
+      const behind = (1 - (sz * out1) / (0.62 * size)) / 2
       const h = size * ((bud ? 0.85 : 0.5) + 0.6 * behind + 0.12 * rn(1))
-      const r = size * (0.16 + 0.07 * rn(2))
+      const r = size * (0.15 + 0.05 * rn(2))
       // The stalk rises nearly straight, with a slight bow; the leaf sits over its own foot
       const tip: Spot = [
         foot[0] + sx * 0.06 * size,
@@ -487,6 +487,17 @@ export function createTheme(palette: Palette) {
         out.add(m)
       }
     }
+    // And one of the big tall leaves at the back, over the rest: the biggest leaf there is
+    const [bx, bz, bh] = [
+      (rand(seed, 310) - 0.5) * 0.4 * size,
+      -0.6 * size,
+      (1.25 + 0.2 * rand(seed, 311)) * size,
+    ]
+    const green = GREENS[Math.floor(rand(seed, 312) * 3)]
+    out.add(
+      bent(bx, bh, bz, 0.02 * size, green),
+      ...pad(bx, bh, bz, 0.42 * size, green),
+    )
     return [out]
   }
   /**
@@ -1309,7 +1320,7 @@ export function createTheme(palette: Palette) {
               back.push(
                 ...(sort
                   ? rushes([cx, 0, cz], tall, seed + k, sort === 2)
-                  : stand([cx, 0, cz], tall, seed + k, pink, tall > 1 ? 9 : 6)),
+                  : stand([cx, 0, cz], tall, seed + k, pink, tall > 1 ? 7 : 5)),
               )
             else if (i < 3) {
               // A cluster is a small composition: the tall plant behind, and a smaller plant
@@ -1401,7 +1412,7 @@ export function createTheme(palette: Palette) {
     // and which side the big one takes changes by islet. The side spot is reeds or plumes
     const big = rnd(190) < 0.5 ? 0 : 1
     const sorts = [0, 0, rnd(191) < 0.5 ? 1 : 2]
-    ;[-0.36, 0.9].forEach((turn, k) =>
+    ;[-0.1, 0.95].forEach((turn, k) =>
       cluster(0, turn, 1.65, k, k === big ? 1.12 : 0.9, sorts[k]),
     )
     // On the right the grove beside the building is that step; on the left a tall piece of
@@ -2090,8 +2101,11 @@ export function createTheme(palette: Palette) {
       [5, 0.24, 0.85],
     ].filter((_, k) => fine || k !== 1)) {
       const count = n + more
-      const lean = tilt * spread * (0.15 + 0.85 * open)
-      const blush = 0.75 + 0.25 * ring++
+      // With only two rings, both lean: a flat ring round an upright one reads as a bud
+      // stuck in a star, not as one cup
+      const lean =
+        (fine ? tilt : ring ? 0.55 : 0.95) * spread * (0.15 + 0.85 * open)
+      const blush = 0.75 + (fine ? 0.25 : 0.1) * ring++
       const geo = new THREE.SphereGeometry(1, fine ? 6 : 5, fine ? 4 : 3).scale(
         0.17 * size * wide,
         0.34 * size * long,
@@ -2359,9 +2373,9 @@ export function createTheme(palette: Palette) {
         0.65 + 0.15 * rnd(91),
         rnd(92) < 0.5 ? 'leaf' : 'moss',
       ),
-      ...leaf(0.45, 0.95 + 0.3 * rnd(93), 0.3, 0.45 + 0.1 * rnd(94), 'lime'),
+      ...leaf(0.75, 0.95 + 0.3 * rnd(93), 0.35, 0.45 + 0.1 * rnd(94), 'lime'),
       ...(rnd(96) < 0.5
-        ? leaf(-0.4, 0.6 + 0.3 * rnd(97), 0.3, 0.38, 'leaf')
+        ? leaf(-0.7, 0.6 + 0.3 * rnd(97), 0.4, 0.38, 'leaf')
         : []),
       // A flower on its own thin stem, held above the leaves
       ...(rnd(95) < 0.5
