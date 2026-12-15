@@ -208,3 +208,7 @@ From past World issues. Each one is a rule a change must not break.
   is taken out when the islet is built. Pads and lotuses are the only plants on water (#223)
 - A plant is in or out of water as a whole, judged by its foot; never a stalk gone and its
   flower left behind. No grove on the harbour islet: its pond lies there (#225)
+- Wide lotus leaves in one stand overlap little: each is small enough to show whole, and the
+  one big tall leaf at the back stands over the rest (#227)
+- A small lotus bloom is a cup too: with two rings of petals both lean, never a flat star
+  with a bud stuck in it (#227)
