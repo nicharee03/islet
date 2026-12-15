@@ -181,3 +181,7 @@ From past World issues. Each one is a rule a change must not break.
   one clump, low in front and tall behind, buds standing over them (#203)
 - A plant made of many pieces is one group at its own spot: an islet sizes each thing about
   where it stands, so loose pieces at the origin fly apart and stretch the camera's frame (#203)
+- A lotus leaf is never a flat disc: it dips to its middle, its rim waves, it has one slit and
+  pale veins (#205)
+- A stand shows the lotus in its forms, each on its own tall stalk over the leaves: closed bud
+  (pale, pink at the point), half open, full open, seed pod. No bloom bigger than a leaf (#205)
