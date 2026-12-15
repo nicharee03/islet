@@ -188,3 +188,5 @@ From past World issues. Each one is a rule a change must not break.
 - "Bigger toward the back" is a half circle round the building, open only at the front: tall
   growth lines it behind and beside the building, tallest at the back, a step lower at the
   sides. Nothing tall stands in front of the building (#207)
+- Growth frames the building and never buries it: a stand has about six leaves and at most
+  three flowers, a side stand fewer, and the back rim carries one bunch, not two (#209)

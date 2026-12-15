@@ -387,15 +387,20 @@ export function createTheme(palette: Palette) {
     size: number,
     seed: number,
     colour: 'flower' | 'cream',
-    n = 9,
+    n = 6,
   ) => {
     // One group at its own spot: an islet sizes each thing about where it stands
     const at: Spot = [0, 0, 0]
     const out = new THREE.Group()
     out.position.set(...where)
     out.add(...grass(at, 0.45 * size, seed))
-    // Over the leaves, the flower in its forms: full open, closed bud, half open, seed pod
-    const forms = [3, 1, 2, 4].slice(0, n > 5 ? 4 : 2)
+    // Over the leaves, the flower in its forms: full open, closed bud, seed pod. A few, so
+    // the stand stays light and the building beside it still reads
+    const forms = [
+      [3, 1, 4],
+      [1, 2, 4],
+      [3, 4, 1],
+    ][Math.abs(Math.floor(seed)) % 3].slice(0, n > 4 ? 3 : 1)
     for (let i = 0; i < n + forms.length; i++) {
       const rn = (k: number) => {
         const v =
@@ -1250,12 +1255,10 @@ export function createTheme(palette: Palette) {
     decor.push(
       ...grove(groveAt[0], groveAt[1], 0.46, Math.floor(rnd(40) * 3), rnd, 41),
     )
-    // Growth thickens toward the back: two more bunches along the back rim, behind the
-    // building and clear of both upper levels, so the front stays open and the back is full
+    // Growth thickens toward the back: one more bunch on the back rim, behind the building
+    // and clear of both upper levels. One, not two: more hides the building in leaves
     for (const [k, [bx, bz, size]] of [
-      // Each tall thing along the back has its own place, left to right: tall cluster, bunch,
-      // tall plant, reeds, bunch, tall cluster, tall plant, reeds. None stands in another
-      [-1.0, -1.8, 0.3],
+      // Each tall thing along the back has its own place; none stands in another
       [0.35, -2.0, 0.26],
     ].entries()) {
       const at = pre([bx, bz])
@@ -1265,7 +1268,7 @@ export function createTheme(palette: Palette) {
           size * 2.2,
           seed + 46 + 8 * k,
           rnd(47 + 8 * k) < 0.5 ? 'flower' : 'cream',
-          5,
+          4,
         ),
       )
     }
@@ -1297,7 +1300,7 @@ export function createTheme(palette: Palette) {
       turn: number,
       d: number,
       k: number,
-      tall = 1.3,
+      tall = 1.2,
     ) => {
       const a = Math.PI + turn + 0.14 * (rnd(60 + k) - 0.5)
       const [cx, cz] = pre([Math.sin(a) * d, Math.cos(a) * d])
@@ -1310,7 +1313,10 @@ export function createTheme(palette: Palette) {
       for (let i = 0; i < n; i++) {
         if (tier === 0) {
           // The tall ones are one stand of lotus, out of one clump
-          if (!i) back.push(...stand([cx, 0, cz], tall, seed + k, pink))
+          if (!i)
+            back.push(
+              ...stand([cx, 0, cz], tall, seed + k, pink, tall < 1 ? 4 : 6),
+            )
           continue
         }
         // One in the middle, the biggest, and the rest round it
