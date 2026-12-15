@@ -185,3 +185,6 @@ From past World issues. Each one is a rule a change must not break.
   pale veins (#205)
 - A stand shows the lotus in its forms, each on its own tall stalk over the leaves: closed bud
   (pale, pink at the point), half open, full open, seed pod. No bloom bigger than a leaf (#205)
+- "Bigger toward the back" is a half circle round the building, open only at the front: tall
+  growth lines it behind and beside the building, tallest at the back, a step lower at the
+  sides. Nothing tall stands in front of the building (#207)
