@@ -203,3 +203,6 @@ From past World issues. Each one is a rule a change must not break.
   foot. Never the small one behind the tall one (#219)
 - Plants in a cluster have air between them: leaves fan wide enough that each one shows,
   stems stand apart, and the small plant in front stands clear of the tall one (#221)
+- One flower colour and one drift colour to an islet, so its clumps belong together (#223)
+- No land plant stands in water: a clump or tuft whose foot is over a pond, pool or stream
+  is taken out when the islet is built. Pads and lotuses are the only plants on water (#223)

@@ -1264,7 +1264,7 @@ export function createTheme(palette: Palette) {
     const tallSalvage = [1, 4, 5].includes(Math.floor(rnd(200) * 6))
     const treeAt = pre([1.45, -1.5])
     decor.push(
-      ...grove(groveAt[0], groveAt[1], 0.46, Math.floor(rnd(40) * 3), rnd, 41),
+      ...grove(groveAt[0], groveAt[1], 0.4, Math.floor(rnd(40) * 3), rnd, 41),
     )
     // The tree keeps its own size; only its place moves in with the land
     g.add(...tree(treeAt[0], treeAt[1], rnd))
@@ -1287,17 +1287,18 @@ export function createTheme(palette: Palette) {
       turn: number,
       d: number,
       k: number,
-      tall = 1.2,
+      tall = 1,
       // 0 a stand of lotus, 1 reeds with cattails, 2 grass in plume
       sort = 0,
     ) => {
       const a = Math.PI + turn + 0.14 * (rnd(60 + k) - 0.5)
       const [cx, cz] = pre([Math.sin(a) * d, Math.cos(a) * d])
       const kind = Math.floor(rnd(110 + k) * 2)
+      // One drift colour and one lotus colour to an islet, so its clumps belong together
       const colour = (['cream', 'panel', 'tank'] as const)[
-        Math.floor(rnd(120 + k) * 3)
+        Math.floor(rnd(120) * 3)
       ]
-      const pink = rnd(140 + k) < 0.5 ? 'flower' : 'cream'
+      const pink = rnd(140) < 0.5 ? 'flower' : 'cream'
       const n = 3 + Math.floor(rnd(150 + k) * 2)
       for (let i = 0; i < n; i++) {
         if (tier === 0) {
@@ -1306,7 +1307,7 @@ export function createTheme(palette: Palette) {
             back.push(
               ...(sort
                 ? rushes([cx, 0, cz], tall, seed + k, sort === 2)
-                : stand([cx, 0, cz], tall, seed + k, pink, tall > 1.2 ? 9 : 6)),
+                : stand([cx, 0, cz], tall, seed + k, pink, tall > 1 ? 9 : 6)),
             )
           else if (i < 3) {
             // A cluster is a small composition: the tall plant behind, and a smaller plant
@@ -1393,11 +1394,11 @@ export function createTheme(palette: Palette) {
     const big = rnd(190) < 0.5 ? 0 : 1
     const sorts = [0, 0, rnd(191) < 0.5 ? 1 : 2]
     ;[-0.36, 0.9].forEach((turn, k) =>
-      cluster(0, turn, 1.65, k, k === big ? 1.35 : 1.05, sorts[k]),
+      cluster(0, turn, 1.65, k, k === big ? 1.12 : 0.9, sorts[k]),
     )
     // On the right the grove beside the building is that step; on the left a tall piece of
     // salvage may already stand there
-    if (!tallSalvage) cluster(0, 1.2, 1.95, 7, 0.9, sorts[2])
+    if (!tallSalvage) cluster(0, 1.2, 1.95, 7, 0.75, sorts[2])
     // Mid-height drifts forward of the building line at the sides; short patches forward of
     // those. Nothing small behind the building, and the way in at the front left stays open
     for (const [k, [tier, turn, d]] of [
@@ -1455,14 +1456,39 @@ export function createTheme(palette: Palette) {
     bunches.forEach(raise)
     loose.forEach((o) => raise([o]))
     g.add(...decor)
+    const field = ground(rnd, high)
     g.add(
       ...terrain(tier, high, under, rimAt(Math.atan2(under.x, under.z))),
       ...upper(seed, things, rnd, groveSide, mouth(under)),
-      ...ground(rnd, high),
+      ...field,
     )
-    if (role !== 'last') return bake(g)
-    const { land: dock, adrift } = harbour(rimAt)
-    g.add(...dock)
+    const { land: dock, adrift } =
+      role === 'last' ? harbour(rimAt) : { land: [], adrift: null }
+    if (dock.length) g.add(...dock)
+    // Nothing that grows on land stands in water: a clump or tuft whose foot is over a pond,
+    // pool or stream is taken out. Pads and lotuses are not land plants, and stay
+    g.updateMatrixWorld(true)
+    const wet: THREE.Box3[] = []
+    g.traverse((o) => {
+      if (o instanceof THREE.Mesh && o.material === mat('water'))
+        wet.push(new THREE.Box3().setFromObject(o))
+    })
+    const foot = new THREE.Vector3()
+    for (const o of [...back, ...field]) {
+      o.getWorldPosition(foot)
+      if (
+        wet.some(
+          (b) =>
+            Math.abs(foot.y - b.max.y) < 0.3 &&
+            foot.x > b.min.x - 0.05 &&
+            foot.x < b.max.x + 0.05 &&
+            foot.z > b.min.z - 0.05 &&
+            foot.z < b.max.z + 0.05,
+        )
+      )
+        o.removeFromParent()
+    }
+    if (!adrift) return bake(g)
     const done = bake(g)
     // The boat and the steps down to it hang off the rim; marked so the camera frames the
     // World without them
@@ -2314,7 +2340,7 @@ export function createTheme(palette: Palette) {
       bent(x + dx, tall, z + dz, 0.026, key),
       ...pad(x + dx, tall, z + dz, r, key),
     ]
-    const tall = 1.9 + 0.5 * rnd(90)
+    const tall = 1.55 + 0.35 * rnd(90)
     return [
       ...leaf(
         0,
@@ -2323,7 +2349,7 @@ export function createTheme(palette: Palette) {
         0.65 + 0.15 * rnd(91),
         rnd(92) < 0.5 ? 'leaf' : 'moss',
       ),
-      ...leaf(0.45, 1.1 + 0.4 * rnd(93), 0.3, 0.45 + 0.1 * rnd(94), 'lime'),
+      ...leaf(0.45, 0.95 + 0.3 * rnd(93), 0.3, 0.45 + 0.1 * rnd(94), 'lime'),
       ...(rnd(96) < 0.5
         ? leaf(-0.4, 0.6 + 0.3 * rnd(97), 0.3, 0.38, 'leaf')
         : []),
