@@ -214,3 +214,5 @@ From past World issues. Each one is a rule a change must not break.
   with a bud stuck in it (#227)
 - No plant part is a squashed sphere or a plain diamond: a flower is a flat face, a bell or a
   cup, and the foot of a tall plant is grass. Check each cluster alone, not only on an islet (#229)
+- Leafy plants in a patch stand wider apart than flowers on thin stalks: a patch of young
+  lotus is never a pile of leaves (#231)
