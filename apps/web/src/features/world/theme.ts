@@ -1345,9 +1345,12 @@ export function createTheme(palette: Palette) {
             continue
           }
           // One in the middle, the biggest, and the rest round it
+          // Young lotus are leafy, so they stand wider apart than a drift of flowers
           const t = (i / n) * Math.PI * 2 + k
           const out = i
-            ? [0.4, 0.4, 0.32][tier] * (0.6 + 0.5 * rnd(160 + k * 9 + i))
+            ? [0.4, 0.4, 0.32][tier] *
+              (tier === 1 && kind ? 1.5 : 1) *
+              (0.6 + 0.5 * rnd(160 + k * 9 + i))
             : 0
           const foot: Spot = [
             cx + Math.sin(t) * out,
