@@ -301,15 +301,32 @@ export function renderWorld(
       })
     })
   })
+  // Not a steady circle: a koi speeds up and eases off, and drifts nearer and farther
+  const course = (ms: number, k: (typeof koi)[number]) => {
+    const a = ms / 5200 + k.phase + 0.3 * Math.sin(ms / 2600 + k.phase)
+    const r = 2.9 + 0.3 * Math.sin(a * 3 + k.phase)
+    return [
+      k.x + Math.sin(a) * r,
+      k.y + Math.sin(a * 2.3) * 0.35,
+      k.z + Math.cos(a) * r,
+    ]
+  }
   const swim = (ms: number) =>
-    koi.forEach(({ fish, x, y, z, phase }) => {
-      const a = ms / 5200 + phase
-      fish.position.set(
-        x + Math.sin(a) * 2.9,
-        y + Math.sin(a * 2.3) * 0.35,
-        z + Math.cos(a) * 2.9,
+    koi.forEach((k) => {
+      const [x, y, z] = course(ms, k)
+      const [nx, ny, nz] = course(ms + 60, k)
+      k.fish.position.set(x, y, z)
+      // Its nose follows its course, up and down too; the tail beats, and the fin trails
+      // the rear, so a wave runs down the body
+      const beat = ms / 170 + k.phase
+      k.fish.rotation.set(
+        0,
+        Math.atan2(z - nz, nx - x) - Math.sin(beat) * 0.07,
+        Math.atan2(ny - y, Math.hypot(nx - x, nz - z)),
       )
-      fish.rotation.set(0, a, Math.sin(ms / 300 + phase) * 0.12)
+      const [rear, tail] = k.fish.userData.sway as THREE.Object3D[]
+      rear.rotation.y = Math.sin(beat) * 0.32
+      tail.rotation.y = Math.sin(beat - 0.9) * 0.45
     })
   swim(0)
   const centre = box.getCenter(new THREE.Vector3())

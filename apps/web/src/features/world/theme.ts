@@ -4753,7 +4753,8 @@ export function createTheme(palette: Palette) {
   /**
    * A koi that flies round an islet, nose towards +x. Each takes one of the real patterns:
    * white with red patches, the same with black spots, or orange all over with a pale back.
-   * Fins are always pale, as on a real koi.
+   * Fins are always pale, as on a real koi. It is built in three pieces, front, rear and tail
+   * fin, so the rear can swing: `userData.sway` holds the two that turn.
    */
   function koi(seed: number): THREE.Group {
     const [body, patch, spot] = (
@@ -4763,76 +4764,126 @@ export function createTheme(palette: Palette) {
         ['tech', 'cream', null],
       ] as const
     )[Math.floor(rand(seed, 70) * 3)]
-    const g = new THREE.Group()
+    // A length of body: round in section, a little deeper than wide, `pts` its radius from
+    // tail end to nose end
+    const length = (pts: number[][], key: keyof Palette) =>
+      mesh(
+        new THREE.LatheGeometry(
+          pts.map(([x, r]) => new THREE.Vector2(r, x)),
+          10,
+        )
+          .rotateZ(-Math.PI / 2)
+          .scale(1, 0.85, 0.72),
+        mat(key),
+        [0, 0, 0],
+      )
+    // A solid fin, pressed thin, growing from its root towards -x
     const fin = (
+      at: Spot,
+      long: number,
+      wide: number,
+      // Tilted up or down from straight back
+      tilt: number,
+      // 0 stands upright; 1 and -1 lie flat and reach out to that side
+      side = 0,
+    ) => {
+      const geo = new THREE.ConeGeometry(wide, long, 5)
+        .translate(0, -long / 2, 0)
+        .scale(1, 1, 0.16)
+        .rotateZ(-Math.PI / 2 - tilt)
+      if (side) geo.rotateX(-side * 1.35).rotateY(side * 0.75)
+      return mesh(geo, mat('cream'), at)
+    }
+    const blot = (
       x: number,
       y: number,
       z: number,
-      long: number,
-      turn: number,
-    ) => {
-      const f = mesh(
-        new THREE.ConeGeometry(0.16, long, 4).scale(1, 1, 0.2),
-        mat('cream'),
-        [x, y, z],
-      )
-      f.rotation.z = turn
-      return f
+      r: number,
+      key: keyof Palette,
+    ) =>
+      mesh(new THREE.SphereGeometry(r, 8, 6).scale(1.3, 0.55, 0.85), mat(key), [
+        x,
+        y,
+        z,
+      ])
+    const part = (objs: THREE.Object3D[], x: number) => {
+      const g = new THREE.Group()
+      g.add(...objs)
+      g.traverse((o) => (o.castShadow = false))
+      const baked = bake(g)
+      baked.position.x = x
+      return baked
     }
-    g.add(
-      mesh(
-        new THREE.SphereGeometry(0.5, 10, 8).scale(1, 0.5, 0.42),
-        mat(body),
-        [0, 0, 0],
-      ),
-      // Patches on the back
-      mesh(
-        new THREE.SphereGeometry(0.2, 8, 6).scale(1, 0.5, 0.9),
-        mat(patch),
-        [0.15, 0.17, 0],
-      ),
-      mesh(
-        new THREE.SphereGeometry(0.14, 8, 6).scale(1, 0.5, 0.9),
-        mat(patch),
-        [-0.2, 0.15, 0.03],
-      ),
-      mesh(
-        new THREE.SphereGeometry(0.04, 6, 5),
-        mat('rockDark'),
-        [0.4, 0.06, 0.11],
-      ),
-      mesh(
-        new THREE.SphereGeometry(0.04, 6, 5),
-        mat('rockDark'),
-        [0.4, 0.06, -0.11],
-      ),
-      ...(spot
-        ? [
-            [0.0, 0.2, 0.08, 0.07],
-            [-0.32, 0.14, -0.06, 0.06],
-            [0.3, 0.17, -0.07, 0.05],
-          ].map(([x, y, z, r]) =>
-            mesh(
-              new THREE.SphereGeometry(r, 6, 5).scale(1, 0.5, 1),
-              mat(spot),
-              [x, y, z],
-            ),
-          )
-        : []),
-      // A long forked tail, then the back fin
-      fin(-0.72, 0.16, 0, 0.7, -2.2),
-      fin(-0.72, -0.16, 0, 0.7, -0.95),
-      fin(0, 0.3, 0, 0.3, 0.3),
+    const front = part(
+      [
+        // Blunt head, full shoulders, narrowing behind
+        length(
+          [
+            [-0.22, 0],
+            [-0.2, 0.2],
+            [0, 0.24],
+            [0.2, 0.23],
+            [0.38, 0.18],
+            [0.5, 0.11],
+            [0.56, 0],
+          ],
+          body,
+        ),
+        // Patches on the back and one on the head
+        blot(0.12, 0.13, 0.02, 0.17, patch),
+        blot(0.43, 0.09, 0, 0.08, patch),
+        ...[-1, 1].map((side) =>
+          mesh(new THREE.SphereGeometry(0.035, 6, 5), mat('rockDark'), [
+            0.42,
+            0.04,
+            side * 0.1,
+          ]),
+        ),
+        ...(spot
+          ? [
+              blot(0.3, 0.15, -0.06, 0.05, spot),
+              blot(-0.05, 0.17, 0.07, 0.06, spot),
+            ]
+          : []),
+        // The back fin, low and long, and a flat fin out to each side
+        fin([0.12, 0.17, 0], 0.34, 0.07, 0.16),
+        fin([0.24, -0.06, 0.13], 0.3, 0.12, 0, 1),
+        fin([0.24, -0.06, -0.13], 0.3, 0.12, 0, -1),
+      ],
+      0,
     )
-    for (const side of [-1, 1]) {
-      const f = fin(0.15, -0.1, side * 0.24, 0.4, -2.4)
-      f.rotation.x = side * 0.9
-      g.add(f)
-    }
-    g.traverse((o) => (o.castShadow = false))
-    const baked = bake(g)
-    baked.scale.setScalar(0.8)
-    return baked
+    const rear = part(
+      [
+        length(
+          [
+            [-0.48, 0],
+            [-0.46, 0.05],
+            [-0.36, 0.09],
+            [-0.18, 0.15],
+            [0, 0.2],
+            [0.06, 0],
+          ],
+          body,
+        ),
+        blot(-0.16, 0.09, -0.01, 0.1, patch),
+        ...(spot ? [blot(-0.3, 0.07, 0.02, 0.045, spot)] : []),
+        // Two small fins under the belly
+        fin([-0.05, -0.1, 0.08], 0.2, 0.09, 0, 1),
+        fin([-0.05, -0.1, -0.08], 0.2, 0.09, 0, -1),
+      ],
+      -0.18,
+    )
+    // A long forked tail, its lobes spread up and down
+    const tail = part(
+      [fin([0, 0, 0], 0.6, 0.2, 0.42), fin([0, 0, 0], 0.6, 0.2, -0.42)],
+      -0.42,
+    )
+    rear.add(tail)
+    const g = new THREE.Group()
+    g.add(front, rear)
+    g.scale.setScalar(0.8)
+    g.userData.sway = [rear, tail]
+    return g
   }
 
   /**
