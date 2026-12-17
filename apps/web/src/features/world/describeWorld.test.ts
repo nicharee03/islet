@@ -106,7 +106,7 @@ describe('describeWorld', () => {
 
   describe.each([1, 2])('on the terrain of Tracker %i', (id) => {
     it.each([1, 2, 3, 4, 5, 6, 7, 8])(
-      'stands %i Stage buildings each on a plot of its own, on dry ground, sized to the plot',
+      'stands %i Stage buildings each on a plot of its own, on dry ground, as big as its ground allows',
       (n) => {
         const [island] = world([tracker(id, stages(n))]).islands
         const design = designs[island.design]
@@ -120,8 +120,14 @@ describe('describeWorld', () => {
           expect(zone.z - island.z).toBeCloseTo(z)
           expect(zone.y - island.y).toBeCloseTo(ground(design, x, z))
           expect(wet(design, x, z)).toBe(0)
-          // The building fills its plot and no more
-          expect(buildingReach(zone.tier) * zone.scale).toBeCloseTo(SIZES[size])
+          // The building fills its plot at least, and grows past it only on dry ground
+          const far = buildingReach(zone.tier) * zone.scale
+          expect(far).toBeGreaterThanOrEqual(SIZES[size] - 1e-9)
+          expect(far).toBeLessThanOrEqual(1.6 * SIZES[size] + 1e-9)
+          for (let a = 0; a < 6.28; a += 0.4)
+            expect(
+              wet(design, x + Math.cos(a) * far, z + Math.sin(a) * far),
+            ).toBe(0)
         })
         island.zones.forEach((a, i) =>
           island.zones

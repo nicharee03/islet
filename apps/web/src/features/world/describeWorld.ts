@@ -1,5 +1,5 @@
 import type { Schemas } from '../../shared/api/client'
-import { designs, ground, R, rim, SIZES, stretch, wet } from './terrain'
+import { designs, ground, R, reach, rim, SIZES, stretch, wet } from './terrain'
 import {
   ISLAND_TIER_THRESHOLDS,
   islandDetails,
@@ -23,7 +23,7 @@ export type WorldZone = {
   tier: number
   /** How many open Items the Stage holds. */
   open: number
-  /** How much smaller than full size the building is drawn, so it fits its plot. */
+  /** How much smaller than full size the building is drawn, so it fits the ground it has. */
   scale: number
   /** Where the building stands, in world units: x is screen right, z is screen down. */
   x: number
@@ -136,7 +136,7 @@ export function describeWorld(
         z: anchor.z + spot.z,
       })),
       zones: stages.map((stage, i) => {
-        const [x, z, size] = plots[i]
+        const [x, z] = plots[i]
         const tier = itemTier(i, n)
         return {
           stageId: stage.id,
@@ -144,7 +144,7 @@ export function describeWorld(
           last: i === n - 1,
           tier,
           open: open.get(stage.id) ?? 0,
-          scale: SIZES[size] / buildingReach(tier),
+          scale: buildingRoom(design, plots, i) / buildingReach(tier),
           x: anchor.x + x,
           // On its plot, which is level ground at whatever height the terrain has there
           y: anchor.y + ground(ground_, x, z),
@@ -315,6 +315,54 @@ export function stagePlots(design: number, stages: number) {
     ),
     ...(n > 0 ? [plots[land]] : []),
   ]
+}
+
+/** A building grows to at most this many times its plot, so none dwarfs its neighbours. */
+const MAX_GROW = 1.6
+
+/**
+ * How far a Stage building may reach from the middle of its plot: at least the plot, and
+ * past it for as long as the ground stays dry and inside the rim, its middle stays level,
+ * and it keeps clear of the other buildings on the Islet. Fewer Stages leave more room.
+ */
+export function buildingRoom(
+  design: number,
+  plots: number[][],
+  i: number,
+): number {
+  const d = designs[design]
+  const [x, z, size] = plots[i]
+  const level = ground(d, x, z)
+  // Its share of the way to each neighbour, by plot size, less a gap
+  const most = Math.min(
+    MAX_GROW * SIZES[size],
+    ...plots
+      .filter((_, j) => j !== i)
+      .map(
+        ([ox, oz, os]) =>
+          (Math.hypot(ox - x, oz - z) * SIZES[size]) /
+            (SIZES[size] + SIZES[os]) -
+          0.03,
+      ),
+  )
+  let room = SIZES[size]
+  for (let r = room + 0.02; r <= most; r += 0.02) {
+    const fits = Array.from({ length: 32 }, (_, k) => (k * Math.PI) / 16).every(
+      (a) => {
+        const [dx, dz] = [Math.cos(a), Math.sin(a)]
+        return (
+          // A little bank is left between a wall and the water
+          wet(d, x + dx * (r + 0.05), z + dz * (r + 0.05)) === 0 &&
+          reach(d, x + dx * r, z + dz * r) <= 0.97 &&
+          // The walls stand on level ground; only the eaves and extras may hang past a step
+          Math.abs(ground(d, x + 0.7 * r * dx, z + 0.7 * r * dz) - level) < 0.05
+        )
+      },
+    )
+    if (!fits) break
+    room = r
+  }
+  return room
 }
 
 /** How far an Islet's rim is from its centre, in the direction at angle `a` (0 is the front). */
