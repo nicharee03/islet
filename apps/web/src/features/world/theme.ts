@@ -415,7 +415,8 @@ export function createTheme(palette: Palette) {
       // Taller toward the back of the clump, shorter toward the front
       const behind = (1 - (sz * out1) / (0.62 * size)) / 2
       const h = size * ((bud ? 0.85 : 0.5) + 0.6 * behind + 0.12 * rn(1))
-      const r = size * (0.15 + 0.05 * rn(2))
+      // Small leaves low in front, big ones high behind, so they layer and do not crowd
+      const r = size * (0.1 + 0.1 * behind + 0.08 * rn(2))
       // The stalk rises nearly straight, with a slight bow; the leaf sits over its own foot
       const tip: Spot = [
         foot[0] + sx * 0.06 * size,
@@ -451,9 +452,20 @@ export function createTheme(palette: Palette) {
       const key = GREENS[i % 3]
       // Drawn flat, facing the eye, then laid down. `rise` is how high the leaf sits at a
       // point: it dips to its middle, and its rim rides up and down in slow waves
-      const [from, round] = [seed + i * 1.9, Math.PI * 2 - 0.4]
+      // The slit is narrow on one leaf and wide on the next
+      const [from, round] = [seed + i * 1.9, Math.PI * 2 - 0.25 - 0.5 * rn(6)]
+      // No two leaves alike: flat, cupped, ruffled, or folded up along its middle
+      const [dip, wave, lobes, fold, edge] = [
+        [0.08, 0.04, 4, 0, 0.04],
+        [0.4, 0.05, 4, 0, 0.05],
+        [0.16, 0.16, 6, 0, 0.1],
+        [0.12, 0.05, 3, 0.4, 0.06],
+      ][(i + Math.floor(rn(5) * 2)) % 4]
       const rise = (a: number, d: number) =>
-        r * (0.16 * d ** 1.5 + 0.07 * Math.sin(4 * a + from) * d * d)
+        r *
+        (dip * d ** 1.5 +
+          wave * Math.sin(lobes * a + from) * d * d +
+          fold * Math.cos(a - from) ** 2 * d * d)
       // The slit is the wedge left out of the round
       const geo = new THREE.RingGeometry(0, r, 14, 2, from, round)
       const p = geo.attributes.position
@@ -461,7 +473,7 @@ export function createTheme(palette: Palette) {
         const [px, py] = [p.getX(v), p.getY(v)]
         const [a, d] = [Math.atan2(py, px), Math.hypot(px, py) / r]
         // An uneven outline, not a perfect round
-        const wide = 1 + 0.06 * Math.sin(5 * a + from * 2) * d
+        const wide = 1 + edge * Math.sin((lobes + 1) * a + from * 2) * d
         p.setXYZ(v, px * wide, py * wide, rise(a, d))
       }
       geo.rotateX(-Math.PI / 2).computeVertexNormals()
@@ -480,7 +492,7 @@ export function createTheme(palette: Palette) {
       lines.setAttribute('position', new THREE.Float32BufferAttribute(veins, 3))
       lines.rotateX(-Math.PI / 2).computeVertexNormals()
       // Tipped outward, but never so far back that it turns its underside to the eye
-      const tilt = sz < 0 ? 0.12 : 0.28 + 0.3 * rn(3)
+      const tilt = sz < 0 ? 0.08 + 0.1 * rn(3) : 0.2 + 0.45 * rn(3)
       for (const m of [
         mesh(geo, mat(key), tip),
         mesh(lines, mat(key === 'lime' ? 'moss' : 'lime'), tip),

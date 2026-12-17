@@ -218,3 +218,5 @@ From past World issues. Each one is a rule a change must not break.
   lotus is never a pile of leaves (#231)
 - Lotus leaves belong to the tall plants only: the stands and the tall plant. A grove is a
   plant of its own: ferns, irises or flower spires (#233)
+- Lotus leaves in one stand differ in size and shape: small low in front, big high behind;
+  flat, cupped, ruffled or folded; slits narrow and wide. Never a set of copies (#235)
