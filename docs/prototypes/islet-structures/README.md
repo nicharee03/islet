@@ -20,6 +20,9 @@ What the reference images have in common, and what the structures are being rewo
 - Detail is gathered where people are (door, awning, sign, steps, pots) and the big surfaces are left quiet.
 - Round shapes sit against square ones.
 - Plants come in a few big clumps, not sprinkled everywhere.
+- Nothing stands straight or sits in the middle: towers lean, tanks slump, a room hangs off one side.
+
+The surfaces are shaded and worn the way the World's own buildings are in `apps/web/src/features/world/theme.ts`: four flat tones of light, rust flakes and streaks in three warm colours on metal and paint, cracks and dirt on the rest, moss on the broadest tops and vines down the walls. Each structure stands on a patch of worn earth.
 
 They are blockouts: shape, size, colour and the telling details, not finished models.
 
