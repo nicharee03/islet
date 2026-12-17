@@ -222,3 +222,7 @@ From past World issues. Each one is a rule a change must not break.
   flat, cupped, ruffled or folded; slits narrow and wide. Never a set of copies (#235)
 - Small plants carry no lotus leaf either: mid patches are broad-leaf clumps, the low front
   patch is small ferns. The tall plant's leaves each cup and ruffle differently (#237)
+- A stand is one clump with a real mix of leaves: very big to small at a glance, and plainly
+  different shapes. Subtle differences do not count: they vanish at World size (#239)
+- Cohesive beats spread: feet in a stand sit close and leaves layer by height; companions
+  sit close to their tall plant. "Apart" meant no two stalks from one point, not a scatter (#239)

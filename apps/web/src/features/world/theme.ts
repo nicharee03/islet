@@ -410,13 +410,23 @@ export function createTheme(palette: Palette) {
       const [sx, sz] = [Math.sin(t), Math.cos(t)]
       // Each plant has a foot of its own, spaced over the clump's ground like seeds in a
       // flower head, so no two stand in each other
-      const out1 = 0.62 * size * Math.sqrt((i + 0.5) / (n + forms.length))
+      const out1 = 0.46 * size * Math.sqrt((i + 0.5) / (n + forms.length))
       const foot = [at[0] + sx * out1, at[2] + sz * out1 * 0.85]
       // Taller toward the back of the clump, shorter toward the front
-      const behind = (1 - (sz * out1) / (0.62 * size)) / 2
-      const h = size * ((bud ? 0.85 : 0.5) + 0.6 * behind + 0.12 * rn(1))
-      // Small leaves low in front, big ones high behind, so they layer and do not crowd
-      const r = size * (0.1 + 0.1 * behind + 0.08 * rn(2))
+      const behind = (1 - (sz * out1) / (0.46 * size)) / 2
+      // A real mix of sizes in one clump, from a very big leaf down to a small one, in no
+      // order. A big leaf stands higher than a small one, so they layer and do not crowd
+      const r =
+        size *
+        [0.3, 0.11, 0.2, 0.14, 0.25, 0.09, 0.17][
+          (i + Math.abs(Math.floor(seed))) % 7
+        ] *
+        (0.9 + 0.2 * rn(2))
+      const h =
+        size *
+        ((bud ? 0.85 : 0.4 + 1.2 * (r / size - 0.1)) +
+          0.5 * behind +
+          0.12 * rn(1))
       // The stalk rises nearly straight, with a slight bow; the leaf sits over its own foot
       const tip: Spot = [
         foot[0] + sx * 0.06 * size,
@@ -453,21 +463,24 @@ export function createTheme(palette: Palette) {
       // Drawn flat, facing the eye, then laid down. `rise` is how high the leaf sits at a
       // point: it dips to its middle, and its rim rides up and down in slow waves
       // The slit is narrow on one leaf and wide on the next
-      const [from, round] = [seed + i * 1.9, Math.PI * 2 - 0.25 - 0.5 * rn(6)]
-      // No two leaves alike: flat, cupped, ruffled, or folded up along its middle
-      const [dip, wave, lobes, fold, edge] = [
-        [0.08, 0.04, 4, 0, 0.04],
-        [0.4, 0.05, 4, 0, 0.05],
-        [0.16, 0.16, 6, 0, 0.1],
-        [0.12, 0.05, 3, 0.4, 0.06],
-      ][(i + Math.floor(rn(5) * 2)) % 4]
+      const from = seed + i * 1.9
+      // No two leaves alike: flat and round, a deep cup, lobed and ruffled, folded up along
+      // its middle, or a heart with a wide slit
+      const [dip, wave, lobes, fold, edge, slit] = [
+        [0.06, 0.03, 4, 0, 0.03, 0.25],
+        [0.55, 0.05, 4, 0, 0.04, 0.35],
+        [0.18, 0.22, 5, 0, 0.16, 0.3],
+        [0.1, 0.05, 3, 0.7, 0.06, 0.5],
+        [0.14, 0.08, 1, 0, 0.14, 1.1],
+      ][(i * 2 + Math.abs(Math.floor(seed))) % 5]
+      const round = Math.PI * 2 - slit
       const rise = (a: number, d: number) =>
         r *
         (dip * d ** 1.5 +
           wave * Math.sin(lobes * a + from) * d * d +
           fold * Math.cos(a - from) ** 2 * d * d)
       // The slit is the wedge left out of the round
-      const geo = new THREE.RingGeometry(0, r, 14, 2, from, round)
+      const geo = new THREE.RingGeometry(0, r, 18, 2, from, round)
       const p = geo.attributes.position
       for (let v = 0; v < p.count; v++) {
         const [px, py] = [p.getX(v), p.getY(v)]
@@ -1336,9 +1349,9 @@ export function createTheme(palette: Palette) {
               // A cluster is a small composition: the tall plant behind, and a smaller plant
               // of another kind at its front foot, a different one from clump to clump
               const front: Spot = [
-                cx + (i === 1 ? -0.5 : 0.46) * tall,
+                cx + (i === 1 ? -0.38 : 0.34) * tall,
                 0,
-                cz + (0.5 + 0.1 * i) * tall,
+                cz + (0.38 + 0.08 * i) * tall,
               ]
               anchor.position.set(...front)
               const mate = seed + k * 10 + i
@@ -1357,7 +1370,7 @@ export function createTheme(palette: Palette) {
           const t = (i / n) * Math.PI * 2 + k
           const out = i
             ? [0.4, 0.4, 0.32][tier] *
-              (tier === 1 && kind ? 1.5 : 1) *
+              (tier === 1 && kind ? 1.15 : 1) *
               (0.6 + 0.5 * rnd(160 + k * 9 + i))
             : 0
           const foot: Spot = [
