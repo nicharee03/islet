@@ -381,8 +381,9 @@ export function createTheme(palette: Palette) {
     return out
   }
   /**
-   * A stand of lotus: big round leaves, each on a thin stalk with a foot of its own, spaced
-   * apart. The low ones stand in front and the tall ones behind; grass at the foot.
+   * A stand of lotus: big round leaves on thin stalks that rise from one tight base and fan
+   * out, each leaf at a level of its own. Short ones forward, tall ones back; a skirt of
+   * grass and fronds at the foot. No two stands alike.
    */
   const stand = (
     where: Spot,
@@ -395,11 +396,43 @@ export function createTheme(palette: Palette) {
     const at: Spot = [0, 0, 0]
     const out = new THREE.Group()
     out.position.set(...where)
-    out.add(...grass(at, 0.45 * size, seed))
-    // Leaves first. One flower over them as the accent, in a form of its own: full open,
-    // closed bud or seed pod. A small stand carries none
-    const forms = n > 6 ? [[3, 1, 4][Math.abs(Math.floor(seed)) % 3]] : []
-    for (let i = 0; i < n + forms.length; i++) {
+    const whole = Math.abs(Math.floor(seed))
+    // No two stands alike: one tall and narrow, one wide and low, one between
+    const [fan, lift] = [
+      [0.3, 1.15],
+      [0.55, 0.85],
+      [0.42, 1],
+    ][whole % 3]
+    // A skirt at the foot ties the clump together: grass, and dark fronds arching out
+    out.add(...grass(at, 0.35 * size, seed))
+    for (let k = 0; k < 6; k++) {
+      const frond = mesh(
+        blade(
+          (0.4 + 0.15 * rand(seed, 330 + k)) * size,
+          0.14 * size,
+          0.4,
+          true,
+        ),
+        mat(k % 2 ? 'moss' : 'leaf'),
+        at,
+      )
+      frond.rotation.set(
+        0.75 + 0.25 * rand(seed, 340 + k),
+        k * 1.05 + seed,
+        0,
+        'YXZ',
+      )
+      out.add(frond)
+    }
+    // Leaves first, a few more or fewer from stand to stand. Over them one or two heads, each
+    // in a form of its own: full open, closed bud, seed pod, or a bud still green
+    n += Math.floor(rand(seed, 320) * 3) - 1
+    const forms = [
+      ...(n > 5 ? [[3, 1, 4][whole % 3]] : []),
+      ...(n <= 5 || rand(seed, 321) < 0.6 ? [n > 5 ? 0 : whole % 2] : []),
+    ]
+    const all = n + forms.length
+    for (let i = 0; i < all; i++) {
       const rn = (k: number) => {
         const v =
           Math.sin(seed * 12.9898 + i * 78.233 + k * 37.719) * 43758.5453
@@ -408,35 +441,42 @@ export function createTheme(palette: Palette) {
       const bud = i >= n
       const t = i * 2.4 + seed
       const [sx, sz] = [Math.sin(t), Math.cos(t)]
-      // Each plant has a foot of its own, spaced over the clump's ground like seeds in a
-      // flower head, so no two stand in each other
-      const out1 = 0.46 * size * Math.sqrt((i + 0.5) / (n + forms.length))
+      // The clump rises from one tight base, each stalk on a foot of its own
+      const out1 = 0.2 * size * Math.sqrt((i + 0.5) / all)
       const foot = [at[0] + sx * out1, at[2] + sz * out1 * 0.85]
-      // Taller toward the back of the clump, shorter toward the front
-      const behind = (1 - (sz * out1) / (0.46 * size)) / 2
       // A real mix of sizes in one clump, from a very big leaf down to a small one, in no
-      // order. A big leaf stands higher than a small one, so they layer and do not crowd
+      // order
       const r =
         size *
-        [0.3, 0.11, 0.2, 0.14, 0.25, 0.09, 0.17][
-          (i + Math.abs(Math.floor(seed))) % 7
-        ] *
+        [0.3, 0.11, 0.2, 0.14, 0.25, 0.09, 0.17][(i + whole) % 7] *
         (0.9 + 0.2 * rn(2))
+      // Every leaf has a level of its own, low to high, so they layer and never sit side by
+      // side at one height
+      const level = ((i * (n % 5 ? 5 : 3) + whole) % n) / (n - 1)
       const h =
         size *
-        ((bud ? 0.85 : 0.4 + 1.2 * (r / size - 0.1)) +
-          0.5 * behind +
-          0.12 * rn(1))
-      // The stalk rises nearly straight, with a slight bow; the leaf sits over its own foot
+        lift *
+        (bud ? 1.2 + 0.2 * rn(1) : 0.4 + 0.75 * level + 0.05 * rn(1))
+      // Stalks fan out from the base, so leaves spread above it. A leaf stands far enough
+      // out that it does not lie over the base, where the other stalks rise. Tall ones lean
+      // back, short ones forward
+      const far = bud
+        ? 0.3 * fan * size
+        : Math.max(fan * size * (0.5 + 0.5 * rn(7)), 0.9 * r + 0.04 * size)
+      const back = bud ? -0.1 * size : (0.1 - 0.25 * level) * size
       const tip: Spot = [
-        foot[0] + sx * 0.06 * size,
+        foot[0] + sx * far,
         at[1] + h,
-        foot[1] + sz * 0.05 * size,
+        foot[1] + sz * far * 0.8 + back,
       ]
-      const bow = (rn(4) - 0.5) * 0.12 * size
+      // It rises nearly straight, then bows out to its leaf
       const curve = new THREE.QuadraticBezierCurve3(
         new THREE.Vector3(foot[0], at[1], foot[1]),
-        new THREE.Vector3(foot[0] + bow, at[1] + h * 0.6, foot[1] + bow * 0.5),
+        new THREE.Vector3(
+          foot[0] + sx * far * 0.15,
+          at[1] + h * 0.65,
+          foot[1] + sz * far * 0.12,
+        ),
         new THREE.Vector3(...tip),
       )
       out.add(
@@ -469,7 +509,7 @@ export function createTheme(palette: Palette) {
       const [dip, wave, lobes, fold, edge, slit] = [
         [0.06, 0.03, 4, 0, 0.03, 0.25],
         [0.55, 0.05, 4, 0, 0.04, 0.35],
-        [0.18, 0.22, 5, 0, 0.16, 0.3],
+        [0.18, 0.2, 3, 0, 0.1, 0.3],
         [0.1, 0.05, 3, 0.7, 0.06, 0.5],
         [0.14, 0.08, 1, 0, 0.14, 1.1],
       ][(i * 2 + Math.abs(Math.floor(seed))) % 5]
@@ -505,7 +545,8 @@ export function createTheme(palette: Palette) {
       lines.setAttribute('position', new THREE.Float32BufferAttribute(veins, 3))
       lines.rotateX(-Math.PI / 2).computeVertexNormals()
       // Tipped outward, but never so far back that it turns its underside to the eye
-      const tilt = sz < 0 ? 0.08 + 0.1 * rn(3) : 0.2 + 0.45 * rn(3)
+      // One leaf lies nearly flat, the next is tipped well over to show its face
+      const tilt = sz < 0 ? 0.05 + 0.12 * rn(3) : 0.25 + 0.6 * rn(3)
       for (const m of [
         mesh(geo, mat(key), tip),
         mesh(lines, mat(key === 'lime' ? 'moss' : 'lime'), tip),
@@ -517,8 +558,8 @@ export function createTheme(palette: Palette) {
     // And one of the big tall leaves at the back, over the rest: the biggest leaf there is
     const [bx, bz, bh] = [
       (rand(seed, 310) - 0.5) * 0.4 * size,
-      -0.6 * size,
-      (1.25 + 0.2 * rand(seed, 311)) * size,
+      -0.4 * size,
+      (1.3 + 0.2 * rand(seed, 311)) * lift * size,
     ]
     const green = GREENS[Math.floor(rand(seed, 312) * 3)]
     out.add(
@@ -1349,25 +1390,32 @@ export function createTheme(palette: Palette) {
               // A cluster is a small composition: the tall plant behind, and a smaller plant
               // of another kind at its front foot, a different one from clump to clump
               const front: Spot = [
-                cx + (i === 1 ? -0.38 : 0.34) * tall,
+                cx +
+                  (i === 1 ? -1 : 1) *
+                    (0.26 + 0.2 * rnd(196 + k * 3 + i)) *
+                    tall,
                 0,
-                cz + (0.38 + 0.08 * i) * tall,
+                cz + (0.32 + 0.2 * rnd(197 + k * 3 + i)) * tall,
               ]
               anchor.position.set(...front)
               const mate = seed + k * 10 + i
               back.push(
-                ...(rnd(195 + k) < 0.5
-                  ? spray(front, 0.5 * tall, colour, mate)
-                  : sort
-                    ? sprout(front, 0.5 * tall, mate)
-                    : grass(front, 0.55 * tall, mate)),
+                // Each of the two its own kind, so no clump has the same foot as the next
+                ...[
+                  () => spray(front, 0.5 * tall, colour, mate),
+                  () => sprout(front, 0.5 * tall, mate),
+                  () => grass(front, 0.55 * tall, mate),
+                ][Math.floor(rnd(195 + k * 3 + i) * 3)](),
               )
             }
             continue
           }
           // One in the middle, the biggest, and the rest round it
           // Young broad-leaf plants are leafy, so they stand wider apart than a drift of flowers
-          const t = (i / n) * Math.PI * 2 + k
+          // Round it unevenly, as plants seed themselves; the last one is of the other kind
+          const t =
+            (i / n) * Math.PI * 2 + k + 0.8 * (rnd(180 + k * 9 + i) - 0.5)
+          const mix = i && i === n - 1 ? 1 - kind : kind
           const out = i
             ? [0.4, 0.4, 0.32][tier] *
               (tier === 1 && kind ? 1.15 : 1) *
@@ -1384,7 +1432,7 @@ export function createTheme(palette: Palette) {
             ? 0.92 - 0.14 * (Math.cos(t) + 1) + 0.1 * rnd(170 + k * 9 + i)
             : 1.1
           const s = seed + k * 10 + i
-          if (tier === 1 && kind === 0)
+          if (tier === 1 && mix === 0)
             // A drift of one flower
             back.push(
               ...spray(foot, 0.6 * big, colour, s),
@@ -1393,7 +1441,7 @@ export function createTheme(palette: Palette) {
           else if (tier === 1)
             // Young broad-leaf plants coming up together
             back.push(...sprout(foot, 0.6 * big, s))
-          else if (kind === 0) {
+          else if (mix === 0) {
             // A patch of short grass, a small flower in each tuft
             const h = 0.24 * big
             const bloom = mesh(

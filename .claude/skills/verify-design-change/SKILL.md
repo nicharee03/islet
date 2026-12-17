@@ -226,3 +226,8 @@ From past World issues. Each one is a rule a change must not break.
   different shapes. Subtle differences do not count: they vanish at World size (#239)
 - Cohesive beats spread: feet in a stand sit close and leaves layer by height; companions
   sit close to their tall plant. "Apart" meant no two stalks from one point, not a scatter (#239)
+- A lotus stand follows the references: one tight base, stalks fanning out, every leaf at a
+  level of its own, a skirt of fronds at the foot, a head or two over it. Straight stalks
+  side by side at one height are wrong (#241)
+- Variety is between clusters too: stands differ in habit (tall and narrow, wide and low) and
+  leaf count; companions and patch plants sit unevenly and mix kinds (#241)
