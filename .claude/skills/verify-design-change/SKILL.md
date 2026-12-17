@@ -242,3 +242,5 @@ From past World issues. Each one is a rule a change must not break.
   heart, a dome whose rim droops, and one swept up on one side like a horn (#246)
 - An open lotus is a deep cup, not a flat daisy: each ring of petals stands clearly steeper
   than the one outside it, and petals curve up along their length (#248)
+- Crowding comes from count, not closeness: a patch holds two or three plants, a tall clump
+  one companion, a stand a light skirt. Thin by taking plants out, never by spreading (#250)
