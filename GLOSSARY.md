@@ -78,12 +78,16 @@ _Avoid_: Platform, Zone islet
 The part of an Island that represents one Stage. In the World it is that Stage's Stage building on the Island's Islet, and it opens close up in the Zone view, where the Items in that Stage appear.
 _Avoid_: District, region, area
 
+**Zone view**:
+One Zone opened close up, with the rest of the World faded behind it and out of reach. Its open Items show as objects, with a Cluster for the overflow, and its closed Items as Outcome features. It links to the Board at that Stage. It has no address of its own: a reload shows the World.
+_Avoid_: Zone page, zoom, close-up mode
+
 **Stage building**:
 The one building that stands for a Zone on its Island's Islet, in Stage order along the path. It is built up by how far through the Stages its Stage comes, using the same four steps as Item tier. Next to each other, Stage buildings are of different kinds. The last Stage's is always the dock house. It is not an Item's object.
 _Avoid_: Zone building, Item object
 
 **Cluster**:
-A group of Items shown as a single object when a Zone is too crowded to show each one.
+A group of Items shown as a single object when a Zone is too crowded to show each one. It opens the Board at that Zone's Stage.
 _Avoid_: Stack, group, pile
 
 **Dormant Island**:
@@ -99,7 +103,7 @@ The visual style a user chooses for an Island, as one variant within their World
 _Avoid_: Skin, biome, style, building style
 
 **Item tier**:
-How built-up an Item's object looks, set by how far through its Tracker's Stages the Item has got. The first Stage is always the lowest tier and the last Stage the highest.
+How built-up an Item's object looks in the Zone view, set by how far through its Tracker's Stages the Item has got. The first Stage is always the lowest tier and the last Stage the highest. Stage buildings use the same four steps.
 _Avoid_: Item level, stage art
 
 **Island tier**:
