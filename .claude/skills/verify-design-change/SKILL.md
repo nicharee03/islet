@@ -244,3 +244,18 @@ From past World issues. Each one is a rule a change must not break.
   than the one outside it, and petals curve up along their length (#248)
 - Crowding comes from count, not closeness: a patch holds two or three plants, a tall clump
   one companion, a stand a light skirt. Thin by taking plants out, never by spreading (#250)
+- Tall lotus leaves stay near building height: a stand's big leaf is about 1.15 to 1.3 of its
+  size, not more (#254)
+- Leaves in one stand are placed first, moved apart as the camera sees them (from in front and
+  above), and only then built; random spots alone overlap (#255)
+- A lotus stand rises upright: its leaves part up and down more than sideways, so no gap
+  opens beside the next cluster (#257)
+- Small flower plants (sprays, irises, spires) stay smaller than the lotus (#258)
+- If a shot shows another layout, another dev server answered: shoot again before judging
+- The building leads on an islet: tall stands stay smaller than it, and their leaves are soft
+  greens, not the dark one (#261)
+- When plants compete with the building, change the ratio both ways: buildings bigger and
+  plants smaller. Calming plant colour alone was not enough (#263)
+- The tall plant beside a building stays below its roof and is never the dark green (#265)
+- Plant height is set by the buildings: the tallest stand tops the shortest building (about
+  1.7 tall) by a little, and nothing rises far above it (#267)

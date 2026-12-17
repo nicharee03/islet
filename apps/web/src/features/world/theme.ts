@@ -334,6 +334,8 @@ export function createTheme(palette: Palette) {
     lean = 0,
     turn = 0,
   ) => {
+    // Small flowers stay small beside the lotus, which is the big plant here
+    tall *= 0.75
     const out: THREE.Object3D[] = []
     const n = 3 + Math.floor(rand(seed, 3) * 2)
     for (let k = 0; k < n; k++) {
@@ -399,11 +401,12 @@ export function createTheme(palette: Palette) {
     const out = new THREE.Group()
     out.position.set(...where)
     const whole = Math.abs(Math.floor(seed))
-    // No two stands alike: one tall and narrow, one wide and low, one between
+    // No two stands alike: one tall and narrow, one wider and low, one between. None leans
+    // far out: a wide top over a small foot leaves a gap beside the next cluster
     const [fan, lift] = [
-      [0.3, 1.15],
-      [0.55, 0.85],
-      [0.42, 1],
+      [0.2, 1],
+      [0.32, 0.8],
+      [0.26, 0.9],
     ][behind ? 0 : whole % 3]
     // A skirt at the foot ties the clump together: grass, and dark fronds arching out
     if (!behind) {
@@ -432,11 +435,14 @@ export function createTheme(palette: Palette) {
     // in a form of its own: full open, closed bud, seed pod, or a bud still green
     n += Math.floor(rand(seed, 320) * 3) - 1
     const forms = [
-      ...(size > 1 ? [[3, 1, 4][whole % 3]] : []),
-      ...(size <= 1 || rand(seed, 321) < 0.6 ? [size > 1 ? 0 : whole % 2] : []),
+      ...(size > 0.9 ? [[3, 1, 4][whole % 3]] : []),
+      ...(size <= 0.9 || rand(seed, 321) < 0.6
+        ? [size > 0.9 ? 0 : whole % 2]
+        : []),
     ]
     const all = n + forms.length
-    for (let i = 0; i < all; i++) {
+    // First where everything goes, then the leaves are moved apart, then it is built
+    const plan = (i: number) => {
       const rn = (k: number) => {
         const v =
           Math.sin(seed * 12.9898 + i * 78.233 + k * 37.719) * 43758.5453
@@ -461,27 +467,64 @@ export function createTheme(palette: Palette) {
         size *
         lift *
         (bud
-          ? 1.2 + 0.2 * rn(1)
-          : (behind ? 0.85 + 0.4 * level : 0.4 + 0.75 * level) + 0.05 * rn(1))
+          ? 1.1 + 0.15 * rn(1)
+          : (behind ? 0.8 + 0.35 * level : 0.4 + 0.7 * level) + 0.05 * rn(1))
       // Stalks fan out from the base, so leaves spread above it. A leaf stands far enough
       // out that it does not lie over the base, where the other stalks rise. Tall ones lean
       // back, short ones forward
       const far = bud
         ? 0.3 * fan * size
-        : Math.max(fan * size * (0.5 + 0.5 * rn(7)), 0.9 * r + 0.04 * size)
+        : Math.max(fan * size * (0.5 + 0.5 * rn(7)), 0.6 * r)
       const back = bud ? -0.1 * size : (0.1 - 0.25 * level) * size
       const tip: Spot = [
         foot[0] + sx * far,
         at[1] + h,
         foot[1] + sz * far * 0.8 + back,
       ]
+      return { rn, bud, t, sz, foot, r, tip }
+    }
+    const plans = Array.from({ length: all }, (_, i) => plan(i))
+    // The big tall leaf at the back, over the rest: the biggest leaf there is
+    const [bx, bz, bh] = [
+      (rand(seed, 310) - 0.5) * 0.4 * size,
+      -0.4 * size,
+      (1.15 + 0.15 * rand(seed, 311)) * lift * size,
+    ]
+    // Leaves are moved apart until they overlap little as the eye sees them: from in front
+    // and above, a leaf higher up hides one as far behind it
+    const discs = [
+      ...plans.map((p) => ({ tip: p.tip, r: p.bud ? 0.2 * size : p.r })),
+      { tip: [bx, bh, bz] as Spot, r: 0.42 * size },
+    ]
+    for (let pass = 0; pass < 6; pass++)
+      for (let a = 0; a < discs.length; a++)
+        for (let b = a + 1; b < discs.length; b++) {
+          const [p, q] = [discs[a], discs[b]]
+          const dx = q.tip[0] - p.tip[0]
+          const dv = q.tip[2] - q.tip[1] - (p.tip[2] - p.tip[1])
+          const d = Math.hypot(dx, dv) || 0.001
+          const push = (0.95 * (p.r + q.r) - d) / 2
+          if (push <= 0) continue
+          // The big leaf stays where it is; the other gives way
+          const [mine, theirs] = b === discs.length - 1 ? [2, 0] : [1, 1]
+          // Mostly up and down, less to the side: a stand that splays leaves a gap beside it
+          const [sx, sv] = [(dx / d) * push * 0.5, (dv / d) * push * 0.6]
+          p.tip[0] -= sx * mine
+          p.tip[2] -= sv * mine
+          p.tip[1] += sv * mine
+          q.tip[0] += sx * theirs
+          q.tip[2] += sv * theirs
+          q.tip[1] -= sv * theirs
+        }
+    for (const [i, { rn, bud, t, sz, foot, r, tip }] of plans.entries()) {
+      tip[1] = Math.min(Math.max(tip[1], 0.3 * size), 1.25 * size)
       // It rises nearly straight, then bows out to its leaf
       const curve = new THREE.QuadraticBezierCurve3(
         new THREE.Vector3(foot[0], at[1], foot[1]),
         new THREE.Vector3(
-          foot[0] + sx * far * 0.15,
-          at[1] + h * 0.65,
-          foot[1] + sz * far * 0.12,
+          foot[0] + (tip[0] - foot[0]) * 0.15,
+          at[1] + tip[1] * 0.65,
+          foot[1] + (tip[2] - foot[1]) * 0.15,
         ),
         new THREE.Vector3(...tip),
       )
@@ -505,7 +548,8 @@ export function createTheme(palette: Palette) {
         )
         continue
       }
-      const key = GREENS[i % 3]
+      // Two soft greens, no dark one: dark leaves pull the eye off the building
+      const key = GREENS[1 + (i % 2)]
       // Drawn flat, facing the eye, then laid down. `rise` is how high the leaf sits at a
       // point: it dips to its middle, and its rim rides up and down in slow waves
       // The slit is narrow on one leaf and wide on the next
@@ -565,13 +609,7 @@ export function createTheme(palette: Palette) {
         out.add(m)
       }
     }
-    // And one of the big tall leaves at the back, over the rest: the biggest leaf there is
-    const [bx, bz, bh] = [
-      (rand(seed, 310) - 0.5) * 0.4 * size,
-      -0.4 * size,
-      (1.3 + 0.2 * rand(seed, 311)) * lift * size,
-    ]
-    const green = GREENS[Math.floor(rand(seed, 312) * 3)]
+    const green = GREENS[1 + Math.floor(rand(seed, 312) * 2)]
     out.add(
       bent(bx, bh, bz, 0.02 * size, green),
       ...pad(bx, bh, bz, 0.42 * size, green),
@@ -1340,7 +1378,15 @@ export function createTheme(palette: Palette) {
     // Not on the harbour: there the pond lies where the grove would stand
     if (role !== 'last')
       decor.push(
-        ...grove(groveAt[0], groveAt[1], 0.4, Math.floor(rnd(40) * 3), rnd, 41),
+        // Ferns keep their size; irises and flower spires are smaller
+        ...grove(
+          groveAt[0],
+          groveAt[1],
+          rnd(40) * 3 < 1 ? 0.4 : 0.3,
+          Math.floor(rnd(40) * 3),
+          rnd,
+          41,
+        ),
       )
     // The tree keeps its own size; only its place moves in with the land
     g.add(...tree(treeAt[0], treeAt[1], rnd))
@@ -1397,7 +1443,7 @@ export function createTheme(palette: Palette) {
                       tall,
                       seed + k,
                       pink,
-                      tall > 1 ? 6 : 4,
+                      tall > 0.9 ? 6 : 4,
                       behind,
                     )),
               )
@@ -1496,17 +1542,19 @@ export function createTheme(palette: Palette) {
     }
     // Tall growth lines a half circle round the building, open only at the front: tallest
     // at the back, a step lower beside the building, where it frames it and hides nothing
+    // The tallest stand tops the shortest building by a little, no more: the building leads
+    // and the plants frame it
     // Tall lotus leaves lead the back: two stands, one big and one smaller so they differ,
     // and which side the big one takes changes by islet. The side spot is reeds or plumes
     const big = rnd(190) < 0.5 ? 0 : 1
     const sorts = [0, 0, rnd(191) < 0.5 ? 1 : 2]
     ;[-0.1, 0.95].forEach((turn, k) =>
       // The first stands right behind the building, where only tall growth shows
-      cluster(0, turn, 1.65, k, k === big ? 1.12 : 0.9, sorts[k], !k),
+      cluster(0, turn, 1.65, k, k === big ? 1.1 : 0.78, sorts[k], !k),
     )
     // On the right the grove beside the building is that step; on the left a tall piece of
     // salvage may already stand there
-    if (!tallSalvage) cluster(0, 1.2, 1.95, 7, 0.75, sorts[2])
+    if (!tallSalvage) cluster(0, 1.2, 1.95, 7, 0.65, sorts[2])
     // Mid-height drifts forward of the building line at the sides; short patches forward of
     // those. Nothing small behind the building, and the way in at the front left stays open
     for (const [k, [tier, turn, d]] of [
@@ -2540,14 +2588,15 @@ export function createTheme(palette: Palette) {
         0.04 + 0.16 * rnd(slot + 1),
       ),
     ]
-    const tall = 1.55 + 0.35 * rnd(90)
+    // Lower than the building beside it, and in a soft green: the building leads
+    const tall = 1.3 + 0.3 * rnd(90)
     return [
       ...leaf(
         0,
         tall,
         0,
-        0.55 + 0.3 * rnd(91),
-        rnd(92) < 0.5 ? 'leaf' : 'moss',
+        0.45 + 0.25 * rnd(91),
+        rnd(92) < 0.5 ? 'leaf' : 'lime',
         300,
       ),
       ...leaf(
@@ -2571,10 +2620,10 @@ export function createTheme(palette: Palette) {
       // A flower on its own thin stem, held above the leaves
       ...(rnd(95) < 0.5
         ? [
-            bent(x - 0.5, tall + 0.35, z + 0.35, 0.02, 'leaf'),
+            bent(x - 0.5, tall + 0.2, z + 0.35, 0.02, 'leaf'),
             ...lotus(
               x - 0.5,
-              tall + 0.35,
+              tall + 0.2,
               z + 0.35,
               0.65,
               'flower',
@@ -4406,7 +4455,7 @@ export function createTheme(palette: Palette) {
   const dock = Array.from({ length: ITEM_TIERS }, (_, tier) => dockhouse(tier))
   for (const design of dock) {
     weather(design, 23)
-    for (const { geometry } of design) geometry.scale(2.8, 2.8, 2.8)
+    for (const { geometry } of design) geometry.scale(3.2, 3.2, 3.2)
   }
 
   /** Item objects by building style, Item tier and design. */
@@ -4424,7 +4473,7 @@ export function createTheme(palette: Palette) {
       designs.forEach((design, d) => {
         design.push(...overgrow(design))
         weather(design, k * 10 + d + 1)
-        for (const { geometry } of design) geometry.scale(3.3, 3.3, 3.3)
+        for (const { geometry } of design) geometry.scale(3.8, 3.8, 3.8)
       })
 
   /**
@@ -4887,7 +4936,7 @@ export function createTheme(palette: Palette) {
       g.add(
         ...stand(
           [x, 0, z],
-          1.6 * scale,
+          1.3 * scale,
           seed + slot,
           kind ? 'flower' : 'cream',
           7,
@@ -5097,7 +5146,7 @@ export function createTheme(palette: Palette) {
 /** How much an islet's land shrinks, and how much the things standing on it grow. */
 const LAND = 0.82
 /** How high the terrace at the back of an islet stands. */
-const DECOR = 1.5
+const DECOR = 1.35
 type Shelf = ReturnType<typeof shelf>
 /** Where water leaves the islet: on the rim, above the shelf's place. */
 const mouth = ({ x, z }: { x: number; z: number }) => [x * 0.87, z * 0.87]
