@@ -186,3 +186,36 @@
 .homeTop h3 {
   margin: 0;
 }
+
+/* Anything hidden over the canvas, such as names outside an open Zone view */
+.stage [hidden] {
+  display: none;
+}
+
+/* The Zone view's bar: back to the World, which Zone this is, and its Board */
+.zoneBar {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-3);
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  max-width: calc(100% - 2 * var(--space-3));
+  box-sizing: border-box;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 30%);
+}
+
+.zoneBar h3 {
+  margin: 0;
+  font-size: var(--font-size-md);
+}
+
+.zoneIsland {
+  font-weight: 400;
+  color: var(--color-text-muted);
+}

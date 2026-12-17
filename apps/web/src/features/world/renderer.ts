@@ -23,8 +23,8 @@ export type Label = {
 }
 
 type Options = {
-  /** Called when an islet itself is clicked; `first` when it is its Island's first, nearest Home. */
-  onZone: (trackerId: number, first: boolean) => void
+  /** Called when an islet itself is clicked, with its Zone's Stage; `first` when it is its Island's first, nearest Home. */
+  onZone: (trackerId: number, stageId: number, first: boolean) => void
   /** Called when an Island is dropped somewhere new, with where it now sits. */
   onMoveIsland: (trackerId: number, at: { x: number; z: number }) => void
 }
@@ -60,9 +60,12 @@ export function renderWorld(
   })
   scene.add(sun)
 
-  const theme = createTheme(readPalette(container))
+  const palette = readPalette(container)
+  const theme = createTheme(palette)
   const islands: THREE.Group[] = []
   const hits: THREE.Object3D[] = []
+  // Each Zone's islet, by its Stage, for the Zone view
+  const zoneIslets = new Map<number, THREE.Object3D>()
   world.islands.forEach((island, i) => {
     const g = new THREE.Group()
     island.zones.forEach((zone, k) => {
@@ -91,8 +94,10 @@ export function renderWorld(
       islet.position.set(zone.x, zone.y, zone.z)
       islet.traverse((o) => {
         o.userData.trackerId = island.trackerId
+        o.userData.stageId = zone.stageId
         o.userData.first = k === 0
       })
+      zoneIslets.set(zone.stageId, islet)
       hits.push(islet)
       g.add(islet)
       const prev = island.zones[k - 1]
@@ -114,6 +119,8 @@ export function renderWorld(
             : WAY_IN
         for (const t of across ? [0.2, 0.4, 0.6, 0.8] : [0.4, 0.5, 0.6]) {
           const s = theme.stone(zone.stageId + t * 10)
+          // Between two islets: left out of a Zone view, which would cut it in half
+          s.userData.between = true
           s.scale.setScalar(0.7 + 0.5 * t)
           s.position.set(
             prev.x + ax + (zone.x + bx - prev.x - ax) * t,
@@ -280,15 +287,19 @@ export function renderWorld(
 
   // Frame the whole World
   // A boat that has left its harbour is not part of the frame: taken off while measuring
-  const adrift: [THREE.Object3D, THREE.Object3D][] = []
-  for (const g of islands)
-    g.traverse((o) => {
-      if (o.userData.adrift && o.parent) adrift.push([o, o.parent])
-    })
-  adrift.forEach(([o]) => o.removeFromParent())
-  const box = new THREE.Box3().setFromObject(homeIslet)
-  islands.forEach((g) => box.expandByObject(g))
-  adrift.forEach(([o, parent]) => parent.add(o))
+  const frameOf = (objects: THREE.Object3D[]) => {
+    const adrift: [THREE.Object3D, THREE.Object3D][] = []
+    for (const g of objects)
+      g.traverse((o) => {
+        if (o.userData.adrift && o.parent) adrift.push([o, o.parent])
+      })
+    adrift.forEach(([o]) => o.removeFromParent())
+    const box = new THREE.Box3()
+    objects.forEach((g) => box.expandByObject(g))
+    adrift.forEach(([o, parent]) => parent.add(o))
+    return box
+  }
+  const box = frameOf([homeIslet, ...islands])
   const clouds = theme.clouds(box)
   // Clouds stay white: no islet's shadow falls on them
   clouds.traverse((o) => (o.receiveShadow = false))
@@ -438,11 +449,14 @@ export function renderWorld(
     x: number
     y: number
     island: THREE.Group | null
+    stageId: number
     first: boolean
     from: THREE.Vector3 | null
     start: THREE.Vector3
   } | null = null
   const onDown = (e: PointerEvent) => {
+    // In a Zone view nothing else can be chosen or moved: a drag only turns the view
+    if (zone) return
     const from = point(e)
     const hit = ray.intersectObjects(hits, true)[0]
     const island = hit ? byTracker.get(hit.object.userData.trackerId)! : null
@@ -454,6 +468,7 @@ export function renderWorld(
       x: e.clientX,
       y: e.clientY,
       island,
+      stageId: hit?.object.userData.stageId ?? 0,
       first: !!hit?.object.userData.first,
       from,
       start: island ? island.position.clone() : new THREE.Vector3(),
@@ -474,14 +489,59 @@ export function renderWorld(
     if (!was?.island) return
     if (Math.hypot(e.clientX - was.x, e.clientY - was.y) > 5)
       onMoveIsland(was.island.userData.trackerId, anchor(was.island))
-    // The first islet shows its Island, Dormant or not; the others open the Board
+    // An islet opens its Zone view; a Dormant Island's first islet shows its Island
     else if (was.first || !was.island.userData.dormant)
-      onZone(was.island.userData.trackerId, was.first)
+      onZone(was.island.userData.trackerId, was.stageId, was.first)
   }
   // Capture runs before OrbitControls' own listener, so grabbing an Island never starts a pan.
   renderer.domElement.addEventListener('pointerdown', onDown, true)
   renderer.domElement.addEventListener('pointermove', onMove)
   renderer.domElement.addEventListener('pointerup', onUp)
+
+  // The Zone view: the World drawn, faded under a veil of sky, then the one islet drawn
+  // again over it, cut out of the World by four walls round it. A cut, not a camera flight.
+  type Zone = { planes: THREE.Plane[]; island: THREE.Group }
+  let zone: Zone | null = null
+  let before: {
+    target: THREE.Vector3
+    position: THREE.Vector3
+    zoom: number
+  } | null = null
+  const veil = new THREE.Mesh(
+    new THREE.PlaneGeometry(2, 2),
+    new THREE.MeshBasicMaterial({
+      color: palette.sky,
+      transparent: true,
+      opacity: 0.78,
+      depthTest: false,
+      depthWrite: false,
+    }),
+  )
+  const veilScene = new THREE.Scene()
+  veilScene.add(veil)
+  const veilCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  const drawZone = (z: Zone) => {
+    renderer.autoClear = false
+    renderer.clear()
+    renderer.render(scene, camera)
+    renderer.render(veilScene, veilCamera)
+    renderer.clearDepth()
+    // Only the Zone's Island, cut to its islet, and lit by the shadows already cast
+    const shown = scene.children.map((o) => o.visible)
+    scene.children.forEach((o) => {
+      if (o !== z.island && !(o instanceof THREE.Light)) o.visible = false
+    })
+    const between = z.island.children.filter((o) => o.userData.between)
+    between.forEach((o) => (o.visible = false))
+    renderer.shadowMap.autoUpdate = false
+    renderer.clippingPlanes = z.planes
+    renderer.render(scene, camera)
+    renderer.clippingPlanes = []
+    renderer.shadowMap.autoUpdate = true
+    between.forEach((o) => (o.visible = true))
+    scene.children.forEach((o, k) => (o.visible = shown[k]))
+    renderer.autoClear = true
+  }
 
   const v = new THREE.Vector3()
   renderer.setAnimationLoop((ms) => {
@@ -492,7 +552,8 @@ export function renderWorld(
       })
     if (!calm) swim(ms)
     controls.update()
-    renderer.render(scene, camera)
+    if (zone) drawZone(zone)
+    else renderer.render(scene, camera)
     const w = container.clientWidth
     const h = container.clientHeight
     for (const label of labels) {
@@ -534,6 +595,67 @@ export function renderWorld(
       camera.position.add(step)
     },
     home,
+    /**
+     * Opens a Zone view: that Zone's islet alone, close up, with the rest of the World faded.
+     * `inset` is how many pixels at the top are covered, so the islet is centred below them.
+     */
+    enterZone(stageId: number, inset = 0) {
+      const islet = zoneIslets.get(stageId)
+      const island = islet?.parent
+      if (!islet || !(island instanceof THREE.Group)) return
+      if (!zone)
+        before = {
+          target: controls.target.clone(),
+          position: camera.position.clone(),
+          zoom: camera.zoom,
+        }
+      const b = frameOf([islet])
+      const m = 0.6
+      zone = {
+        island,
+        planes: [
+          new THREE.Plane(new THREE.Vector3(1, 0, 0), -(b.min.x - m)),
+          new THREE.Plane(new THREE.Vector3(-1, 0, 0), b.max.x + m),
+          new THREE.Plane(new THREE.Vector3(0, 0, 1), -(b.min.z - m)),
+          new THREE.Plane(new THREE.Vector3(0, 0, -1), b.max.z + m),
+        ],
+      }
+      const c = b.getCenter(new THREE.Vector3())
+      const span = b.getSize(new THREE.Vector3())
+      const h = container.clientHeight || 1
+      const free = Math.max(0.3, 1 - inset / h)
+      // Close up: the islet fills most of the view left free, whichever way the screen is
+      // turned. Tilted 45°, its depth and height each show at about 0.7
+      const zoom = Math.min(
+        (camera.top * 2 * free * 0.8) / ((span.z + span.y) * 0.7),
+        (camera.right * 2 * 0.8) / span.x,
+      )
+      controls.maxZoom = Math.max(5, zoom * 2)
+      controls.target.copy(c)
+      camera.position.copy(c).add(OFFSET)
+      camera.zoom = zoom
+      camera.updateProjectionMatrix()
+      controls.update()
+      // Lift the view by half the covered strip, so the islet sits in the middle of what's left
+      const up = new THREE.Vector3(0, 1, 0)
+        .applyQuaternion(camera.quaternion)
+        .multiplyScalar(((inset / 2) * (camera.top * 2)) / zoom / h)
+      controls.target.add(up)
+      camera.position.add(up)
+      controls.update()
+    },
+    /** Leaves the Zone view, back to the World as it was. */
+    leaveZone() {
+      zone = null
+      controls.maxZoom = 5
+      if (!before) return
+      controls.target.copy(before.target)
+      camera.position.copy(before.position)
+      camera.zoom = before.zoom
+      camera.updateProjectionMatrix()
+      controls.update()
+      before = null
+    },
     /** Nudges an Island by whole world units, as the keyboard does, and returns where it now sits. */
     moveIsland(trackerId: number, dx: number, dz: number) {
       const g = byTracker.get(trackerId)
@@ -554,6 +676,8 @@ export function renderWorld(
         if (o instanceof THREE.Mesh) o.geometry.dispose()
       })
       theme.dispose()
+      veil.geometry.dispose()
+      veil.material.dispose()
       fadedMaterials.forEach((m) => m.dispose())
       renderer.dispose()
       renderer.domElement.remove()

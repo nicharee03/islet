@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Screenshots of the World, and the numbers behind it, for checking a change to its look.
- * Used by the verify-world-change skill (.claude/skills/verify-world-change/SKILL.md).
+ * Used by the verify-design-change skill (.claude/skills/verify-design-change/SKILL.md).
  *
  * Starts the web app's Vite dev server only (no Docker, no database) and answers every
  * /api call from fixture.mjs, so each run draws the same World. Reduced motion is on, so
@@ -12,7 +12,8 @@
  *   node world-shots/shoot.mjs --out some/dir       where to write (default world-shots/out/<ref or "now">)
  *
  * Writes landscape.png, portrait.png, home.png, home-open.png, home-detail.png, home-new.png,
- * island-<name>.png and report.json.
+ * island-<name>.png, zone-<name>.png (Zone views, where the app has them: back again, after a
+ * reload, and the Board they link to too) and report.json.
  * Exits 1 if there were console errors or the World didn't draw.
  */
 import { chromium } from '@playwright/test'
@@ -27,7 +28,7 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { closeUps, replies } from './fixture.mjs'
+import { closeUps, replies, zoneViews } from './fixture.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const repo = resolve(here, '../..')
@@ -342,6 +343,62 @@ async function main() {
       await page.screenshot({ path: join(out, 'home-new.png') })
     })
     rmSync(join(out, 'closeups.png'), { force: true })
+
+    // Zone views, as a person gets by choosing a Zone's name, in landscape and portrait.
+    // An older commit with no Zone view takes none.
+    for (const [suffix, viewport] of [
+      ['', { width: 1440, height: 900 }],
+      ['-portrait', { width: 390, height: 844 }],
+    ]) {
+      await shoot(`zones${suffix}`, viewport, async (page) => {
+        for (const { island, zone, file } of zoneViews) {
+          await page
+            .getByRole('button', { name: `Focus on ${island}` })
+            .evaluate((b) => b.click())
+          await page
+            .getByRole('group', { name: island, exact: true })
+            .getByRole('button', { name: zone, exact: true })
+            .evaluate((b) => b.click())
+          const back = page.getByRole('button', { name: /Back to World/ })
+          if (!(await back.isVisible().catch(() => false))) {
+            await page.keyboard.press('Escape')
+            continue
+          }
+          await page.waitForTimeout(300)
+          await page.screenshot({ path: join(out, `${file}${suffix}.png`) })
+          await page.keyboard.press('Escape')
+          await page.waitForTimeout(300)
+          if (suffix || file !== zoneViews[0].file) continue
+          // Back in the World as it was, with focus on the Zone's name
+          await page.screenshot({ path: join(out, 'zone-back.png') })
+          // A reload in a Zone view shows the World
+          await page
+            .getByRole('group', { name: island, exact: true })
+            .getByRole('button', { name: zone, exact: true })
+            .evaluate((b) => b.click())
+          await page.reload()
+          await worldDrawn(page)
+          await page.screenshot({ path: join(out, 'zone-reload.png') })
+          // The Zone view's link to the Board at its Stage
+          await page
+            .getByRole('button', { name: `Focus on ${island}` })
+            .evaluate((b) => b.click())
+          await page
+            .getByRole('group', { name: island, exact: true })
+            .getByRole('button', { name: zone, exact: true })
+            .evaluate((b) => b.click())
+          await page
+            .getByRole('link', { name: `Open the Board at ${zone}` })
+            .click()
+          await page.getByRole('list', { name: 'Stages' }).waitFor()
+          await page.waitForTimeout(300)
+          await page.screenshot({ path: join(out, 'zone-board.png') })
+          await page.goto(`${vite.url}/world`)
+          await worldDrawn(page)
+        }
+      })
+      rmSync(join(out, `zones${suffix}.png`), { force: true })
+    }
 
     report.problems = problems
     writeFileSync(

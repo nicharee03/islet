@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { api, type Schemas } from '../../shared/api/client'
 import { formatDate } from '../../shared/due'
 import { describeWorld, type Layout, type WorldObject } from './describeWorld'
@@ -75,6 +75,13 @@ export function WorldPage() {
   const [homeOpen, setHomeOpen] = useState(false)
   // The Island being looked at: only its Stage names past the first show, so the World reads clear
   const [shown, setShown] = useState<number | null>(null)
+  // The Zone open close up, if any. It has no address of its own: a reload shows the World
+  const [zoneOpen, setZoneOpen] = useState<{
+    trackerId: number
+    stageId: number
+  } | null>(null)
+  const backButton = useRef<HTMLButtonElement>(null)
+  const zoneBar = useRef<HTMLDivElement>(null)
   const [resolved, setResolved] = useState(0)
   const homeButton = useRef<HTMLButtonElement>(null)
   const { sources, waiting } = useWaiting(
@@ -161,10 +168,15 @@ export function WorldPage() {
     import('./renderer').then(({ renderWorld }) => {
       if (cancelled) return
       view.current = renderWorld(container, world, placed, {
-        onZone: (id, first) => {
-          if (!first) return navigate(`/trackers/${id}`)
-          view.current?.focus(id)
-          setShown(id)
+        onZone: (trackerId, stageId) => {
+          const island = world.islands.find((i) => i.trackerId === trackerId)
+          // A Dormant Island's islet shows its Island; any other opens its Zone view
+          if (island?.dormant) {
+            view.current?.focus(trackerId)
+            setShown(trackerId)
+            return
+          }
+          setZoneOpen({ trackerId, stageId })
         },
         onMoveIsland: save,
       })
@@ -175,6 +187,36 @@ export function WorldPage() {
       view.current = null
     }
   }, [world, navigate, save])
+
+  // Opening and leaving a Zone view moves the camera and the focus
+  useEffect(() => {
+    if (!zoneOpen) return
+    const bar = zoneBar.current
+    view.current?.enterZone(
+      zoneOpen.stageId,
+      bar ? bar.offsetTop + bar.offsetHeight : 0,
+    )
+    backButton.current?.focus()
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') leaveZone()
+    }
+    window.addEventListener('keydown', onEscape)
+    return () => window.removeEventListener('keydown', onEscape)
+    // leaveZone only reads refs and setters
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [zoneOpen])
+
+  /** Back to the World as it was, with focus on the Zone's name, which is what was chosen. */
+  function leaveZone() {
+    if (!zoneOpen) return
+    view.current?.leaveZone()
+    setShown(zoneOpen.trackerId)
+    setZoneOpen(null)
+    // Once the Zone's name is shown again
+    requestAnimationFrame(() =>
+      labels.current.get(`zone-${zoneOpen.stageId}`)?.focus(),
+    )
+  }
 
   if (data === null) return <p role="status">Loading the World…</p>
   if (data === 'error' || !world)
@@ -207,9 +249,20 @@ export function WorldPage() {
     setActive({ object, at: `${el.style.transform} translateY(-36px)` })
   }
 
+  const open = zoneOpen && {
+    island: world.islands.find((i) => i.trackerId === zoneOpen.trackerId)!,
+    zone: world.islands
+      .flatMap((i) => i.zones)
+      .find((z) => z.stageId === zoneOpen.stageId)!,
+  }
+  // In a Zone view only that Zone's Items and Cluster can be chosen
+  const away = (stageId: number) => !!zoneOpen && zoneOpen.stageId !== stageId
+
   function onKey(e: React.KeyboardEvent) {
     const v = view.current
     if (!v || e.target !== e.currentTarget) return
+    // Show all is for the World; a Zone view is left by Back to World
+    if (zoneOpen && e.key === '0') return
     const keys: Record<string, () => void> = {
       ArrowLeft: () => v.pan(-1, 0),
       ArrowRight: () => v.pan(1, 0),
@@ -260,6 +313,8 @@ export function WorldPage() {
             aria-label="Show all"
             title="Show all"
             onClick={() => {
+              view.current?.leaveZone()
+              setZoneOpen(null)
               view.current?.home()
               setShown(null)
             }}
@@ -267,6 +322,27 @@ export function WorldPage() {
             ⤢
           </button>
         </div>
+        {open && (
+          <div
+            ref={zoneBar}
+            className={styles.zoneBar}
+            role="group"
+            aria-label={`Zone view of ${open.zone.name}`}
+          >
+            <button type="button" ref={backButton} onClick={leaveZone}>
+              ← Back to World
+            </button>
+            <h3>
+              {open.zone.name}
+              <span className={styles.zoneIsland}> · {open.island.name}</span>
+            </h3>
+            <Link
+              to={`/trackers/${open.island.trackerId}?stage=${open.zone.stageId}`}
+            >
+              Open the Board at {open.zone.name}
+            </Link>
+          </div>
+        )}
         <div
           ref={stage}
           className={styles.stage}
@@ -278,6 +354,7 @@ export function WorldPage() {
           <button
             type="button"
             className={`${styles.label} ${styles.island}`}
+            hidden={!!zoneOpen}
             ref={(el) => {
               homeButton.current = el
               if (el) labels.current.set('home', el)
@@ -303,6 +380,7 @@ export function WorldPage() {
                 <button
                   type="button"
                   className={`${styles.label} ${styles.island} ${styles.dormant}`}
+                  hidden={!!zoneOpen}
                   ref={(el) => {
                     if (el) labels.current.set(`island-${island.trackerId}`, el)
                   }}
@@ -317,6 +395,7 @@ export function WorldPage() {
                 <button
                   type="button"
                   className={`${styles.label} ${styles.island}`}
+                  hidden={!!zoneOpen}
                   ref={(el) => {
                     if (el) labels.current.set(`island-${island.trackerId}`, el)
                   }}
@@ -337,11 +416,19 @@ export function WorldPage() {
                   <button
                     type="button"
                     className={styles.label}
-                    hidden={k > 0 && shown !== island.trackerId}
+                    hidden={!!zoneOpen || (k > 0 && shown !== island.trackerId)}
                     ref={(el) => {
                       if (el) labels.current.set(`zone-${zone.stageId}`, el)
                     }}
-                    onClick={() => navigate(`/trackers/${island.trackerId}`)}
+                    // A Dormant Island has no Zone view yet: its Zones still open the Board
+                    onClick={() =>
+                      island.dormant
+                        ? navigate(`/trackers/${island.trackerId}`)
+                        : setZoneOpen({
+                            trackerId: island.trackerId,
+                            stageId: zone.stageId,
+                          })
+                    }
                   >
                     {zone.name}
                   </button>
@@ -351,6 +438,7 @@ export function WorldPage() {
                       key={o.itemId}
                       type="button"
                       className={styles.object}
+                      hidden={away(zone.stageId)}
                       aria-label={o.title}
                       aria-describedby={
                         active?.object === o ? 'world-summary' : undefined
@@ -370,6 +458,7 @@ export function WorldPage() {
                       key={f.itemId}
                       type="button"
                       className={styles.object}
+                      hidden={away(zone.stageId)}
                       aria-label={`${f.title}, ${f.outcome}`}
                       ref={(el) => {
                         if (el) labels.current.set(`item-${f.itemId}`, el)
@@ -381,6 +470,7 @@ export function WorldPage() {
                     <button
                       type="button"
                       className={`${styles.label} ${styles.cluster}`}
+                      hidden={away(zone.stageId)}
                       aria-label={`${zone.cluster.count} more Items in ${zone.name}`}
                       ref={(el) => {
                         if (el)
