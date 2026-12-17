@@ -2737,17 +2737,8 @@ export function createTheme(palette: Palette) {
     return []
   }
 
-  /**
-   * The last Zone's islet is a harbour, in its final size: a big pond over its middle and
-   * right that runs out over the right rim, a boardwalk from the grass out to where the dock
-   * house stands on its stilts (see dockhouse), and a pier on from there to the rim, where
-   * steps lead down to the wooden rowing boat moored broadside at the islet's edge: where
-   * things end up, ready to set off again. `rimAt` is how far the land reaches in a direction.
-   */
-  function harbour(rimAt: (a: number) => number): {
-    land: THREE.Object3D[]
-    adrift: THREE.Group
-  } {
+  /** The wooden rowing boat of a harbour, at its own small size: oars shipped, a lantern at the stern. */
+  function rowingBoat(): THREE.Group {
     const boat = new THREE.Group()
     const hull = (geo: THREE.BufferGeometry) => geo.scale(1.9, 1, 0.8)
     const oar = (side: number) => {
@@ -2845,6 +2836,21 @@ export function createTheme(palette: Palette) {
         [0.36, 0.01, 0.02],
       ),
     )
+    return boat
+  }
+
+  /**
+   * The last Zone's islet is a harbour, in its final size: a big pond over its middle and
+   * right that runs out over the right rim, a boardwalk from the grass out to where the dock
+   * house stands on its stilts (see dockhouse), and a pier on from there to the rim, where
+   * steps lead down to the wooden rowing boat moored broadside at the islet's edge: where
+   * things end up, ready to set off again. `rimAt` is how far the land reaches in a direction.
+   */
+  function harbour(rimAt: (a: number) => number): {
+    land: THREE.Object3D[]
+    adrift: THREE.Group
+  } {
+    const boat = rowingBoat()
     boat.scale.setScalar(2.3)
     // Moored against the landing at the foot of the steps, broadside, close enough to board
     const rim = rimAt(Math.PI / 2)
@@ -5198,6 +5204,8 @@ export function createTheme(palette: Palette) {
 
   return {
     islet,
+    // Moored at the harbour of an Island's Islet, one mesh per material
+    boat: () => bake(rowingBoat()),
     clouds,
     koi,
     home,

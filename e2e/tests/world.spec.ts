@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { signUp, uniqueEmail } from './helpers'
 
-test("open the World and go from a Zone to its Tracker's Board", async ({
+test("open the World, see an Island's Stage buildings, and go from one and from the Island to the Board", async ({
   page,
 }) => {
   await signUp(page, uniqueEmail())
@@ -14,11 +14,13 @@ test("open the World and go from a Zone to its Tracker's Board", async ({
   await page.getByRole('link', { name: 'World' }).click()
 
   const island = page.getByRole('group', { name: 'Job Search 2027' })
-  // Only the first Stage is named until the Island is chosen
-  await expect(island.getByRole('button')).toHaveText(['Job Search 2027', 'Wishlist'])
-  await island.getByRole('button', { name: 'Focus on Job Search 2027' }).click()
-  await expect(island.getByRole('button')).toHaveText([
-    'Job Search 2027',
+  const focus = island.getByRole('button', { name: 'Focus on Job Search 2027' })
+  // One Stage building per Stage; no Stage is named until the Island is chosen
+  const buildings = island.getByRole('button', { name: /, 0 open Items$/ })
+  await expect(buildings).toHaveCount(6)
+  await expect(island.getByText('Wishlist')).toHaveCount(0)
+  await focus.click()
+  await expect(buildings).toHaveText([
     'Wishlist',
     'Applied',
     'Screening',
@@ -28,17 +30,24 @@ test("open the World and go from a Zone to its Tracker's Board", async ({
   ])
   await expect(page.locator('canvas')).toBeVisible()
 
-  await island.getByRole('button', { name: 'Interview' }).click()
+  // A Stage building opens the Board at its Stage, until there is a Zone view
+  await island.getByRole('button', { name: 'Interview, 0 open Items' }).click()
+  const columns = page.getByRole('list', { name: 'Stages' }).getByRole('heading')
+  await expect(columns).toHaveText(['Interview'])
 
-  await expect(
-    page.getByRole('list', { name: 'Stages' }).getByRole('heading'),
-  ).toHaveCount(6)
+  // The Island itself links to its whole Board
+  await page.getByRole('link', { name: 'World' }).click()
+  await focus.click()
+  await island
+    .getByRole('button', { name: 'Open the Board of Job Search 2027' })
+    .click()
+  await expect(columns).toHaveCount(6)
   await expect(
     page.getByRole('heading', { name: 'Job Search 2027' }),
   ).toBeVisible()
 })
 
-test('an Item shows on its Zone in the World, follows a move, and opens', async ({
+test("an Item counts in its Stage's building in the World, and follows a move", async ({
   page,
 }) => {
   await signUp(page, uniqueEmail())
@@ -49,25 +58,20 @@ test('an Item shows on its Zone in the World, follows a move, and opens', async 
   await expect(page.getByRole('heading', { name: 'Acme' })).toBeVisible()
 
   await page.getByRole('link', { name: 'World' }).click()
-  const zone = (name: string) =>
-    page
-      .getByRole('group', { name: 'Job Search 2027' })
-      .getByRole('group', { name, exact: true })
-  await expect(zone('Wishlist').getByRole('button', { name: 'Acme' })).toHaveCount(1)
-  await expect(page.getByRole('button', { name: 'Acme' })).toHaveCount(1)
+  const island = page.getByRole('group', { name: 'Job Search 2027' })
+  const building = (name: string) => island.getByRole('button', { name })
+  await expect(building('Wishlist, 1 open Item')).toHaveCount(1)
+  await expect(building('Interview, 0 open Items')).toHaveCount(1)
 
-  await zone('Wishlist').getByRole('button', { name: 'Wishlist' }).click()
+  await island.getByRole('button', { name: 'Focus on Job Search 2027' }).click()
+  await building('Wishlist, 1 open Item').click()
   const moved = page.waitForResponse((r) => r.url().endsWith('/move/') && r.ok())
   await page.getByLabel('Move Acme').selectOption('Interview')
   await moved
 
   await page.getByRole('link', { name: 'World' }).click()
-  await expect(zone('Interview').getByRole('button', { name: 'Acme' })).toHaveCount(1)
-  await expect(zone('Wishlist').getByRole('button', { name: 'Acme' })).toHaveCount(0)
-
-  await zone('Interview').getByRole('button', { name: 'Acme' }).click()
-  await expect(page.getByRole('heading', { name: 'Acme' })).toBeVisible()
-  await expect(page).toHaveURL(/\/items\/\d+$/)
+  await expect(building('Interview, 1 open Item')).toHaveCount(1)
+  await expect(building('Wishlist, 0 open Items')).toHaveCount(1)
 })
 
 test('an archived Tracker rests as a Dormant Island and comes back when restored', async ({
@@ -105,8 +109,8 @@ test('drag an Island, reload, and it stays where it was moved to', async ({
 
   const name = page.getByRole('button', { name: 'Focus on Job Search 2027' })
   await expect(page.locator('canvas')).toBeVisible()
-  // Grab the first islet, just below its label, and drag it down
-  const zone = page.getByRole('button', { name: 'Wishlist', exact: true })
+  // Grab the Islet at its first Stage building, just below where its name goes, and drag it down
+  const zone = page.getByRole('button', { name: 'Wishlist, 0 open Items' })
   const box = (await zone.boundingBox())!
   const saved = page.waitForResponse(
     (r) => r.url().includes('/api/world/islands/') && r.request().method() === 'PUT',
