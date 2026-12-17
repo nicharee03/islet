@@ -4453,7 +4453,7 @@ export function createTheme(palette: Palette) {
   const dock = Array.from({ length: ITEM_TIERS }, (_, tier) => dockhouse(tier))
   for (const design of dock) {
     weather(design, 23)
-    for (const { geometry } of design) geometry.scale(2.8, 2.8, 2.8)
+    for (const { geometry } of design) geometry.scale(3.2, 3.2, 3.2)
   }
 
   /** Item objects by building style, Item tier and design. */
@@ -4471,7 +4471,7 @@ export function createTheme(palette: Palette) {
       designs.forEach((design, d) => {
         design.push(...overgrow(design))
         weather(design, k * 10 + d + 1)
-        for (const { geometry } of design) geometry.scale(3.3, 3.3, 3.3)
+        for (const { geometry } of design) geometry.scale(3.8, 3.8, 3.8)
       })
 
   /**
@@ -5144,7 +5144,7 @@ export function createTheme(palette: Palette) {
 /** How much an islet's land shrinks, and how much the things standing on it grow. */
 const LAND = 0.82
 /** How high the terrace at the back of an islet stands. */
-const DECOR = 1.5
+const DECOR = 1.35
 type Shelf = ReturnType<typeof shelf>
 /** Where water leaves the islet: on the rim, above the shelf's place. */
 const mouth = ({ x, z }: { x: number; z: number }) => [x * 0.87, z * 0.87]
