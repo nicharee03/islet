@@ -10,6 +10,17 @@ The look is after the end: each structure is a kitbash of what was left, mended 
 
 Each has one outline of its own: two or three big salvaged things stacked off balance, with something tall or overhanging.
 
+They come in three sizes, one for each size of place in the terrain: carts on small places, vehicles and huts on medium ones, landmarks and big houses on large ones.
+
+What the reference images have in common, and what the structures are being reworked towards (the bus stop, conservatory, windmill and observatory first):
+
+- One mass is plainly the biggest, a second is about half of it, and the rest is small.
+- The parts are fat. Roofs, tanks and telescopes are too big for what carries them, and thin masts and ladders are there to show how fat the rest is.
+- Each structure keeps to one main colour, one second colour and a little of one bright one.
+- Detail is gathered where people are (door, awning, sign, steps, pots) and the big surfaces are left quiet.
+- Round shapes sit against square ones.
+- Plants come in a few big clumps, not sprinkled everywhere.
+
 They are blockouts: shape, size, colour and the telling details, not finished models.
 
 Each stands on its place from the terrain designs ([`../islet-terrain/`](../islet-terrain/)), at that place's size: radius 0.42 for a medium place, 0.66 for a large one. The checkbox shows the place. The page checks itself: no part of a structure may reach past its place. A failed check shows under the structure. The dock house's pond, boardwalk and boat are off its place, as in terrain, and are left out of the check.
