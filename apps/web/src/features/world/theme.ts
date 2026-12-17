@@ -1542,14 +1542,15 @@ export function createTheme(palette: Palette) {
     }
     // Tall growth lines a half circle round the building, open only at the front: tallest
     // at the back, a step lower beside the building, where it frames it and hides nothing
-    // They stay smaller than the building, so it leads and the plants frame it
+    // The tallest stand tops the shortest building by a little, no more: the building leads
+    // and the plants frame it
     // Tall lotus leaves lead the back: two stands, one big and one smaller so they differ,
     // and which side the big one takes changes by islet. The side spot is reeds or plumes
     const big = rnd(190) < 0.5 ? 0 : 1
     const sorts = [0, 0, rnd(191) < 0.5 ? 1 : 2]
     ;[-0.1, 0.95].forEach((turn, k) =>
       // The first stands right behind the building, where only tall growth shows
-      cluster(0, turn, 1.65, k, k === big ? 0.95 : 0.78, sorts[k], !k),
+      cluster(0, turn, 1.65, k, k === big ? 1.1 : 0.78, sorts[k], !k),
     )
     // On the right the grove beside the building is that step; on the left a tall piece of
     // salvage may already stand there
@@ -2619,10 +2620,10 @@ export function createTheme(palette: Palette) {
       // A flower on its own thin stem, held above the leaves
       ...(rnd(95) < 0.5
         ? [
-            bent(x - 0.5, tall + 0.35, z + 0.35, 0.02, 'leaf'),
+            bent(x - 0.5, tall + 0.2, z + 0.35, 0.02, 'leaf'),
             ...lotus(
               x - 0.5,
-              tall + 0.35,
+              tall + 0.2,
               z + 0.35,
               0.65,
               'flower',
