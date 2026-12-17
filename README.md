@@ -6,6 +6,90 @@ This branch is never merged. `state.json` tracks what the design feedback loop h
 
 Newest first.
 
+## [#185](https://github.com/nicharee03/islet/pull/185) feat(web): building wear is lighter, warmer and in more colours (#183)
+_merged_ · [before](prs/185/before/landscape.png)
+
+- [`46e53e2`](prs/185/46e53e2/notes.md) 2026-12-14 06:13 UTC
+
+  ![#185 46e53e2](prs/185/46e53e2/landscape.png)
+
+## [#184](https://github.com/nicharee03/islet/pull/184) feat: Home grows with all Progression (#88)
+_merged_ · [before](prs/184/before/landscape.png)
+
+- [`2cad456`](prs/184/2cad456/notes.md) 2026-12-14 06:19 UTC
+
+  ![#184 2cad456](prs/184/2cad456/landscape.png)
+
+## [#182](https://github.com/nicharee03/islet/pull/182) feat(web): buildings aged with sharp wear: flaked paint, rust bleeding, cracks, boards, pipe, prop (#180)
+_merged_ · [before](prs/182/before/landscape.png)
+
+- [`68cf69e`](prs/182/68cf69e/notes.md) 2026-12-14 05:54 UTC
+
+  ![#182 68cf69e](prs/182/68cf69e/landscape.png)
+
+## [#181](https://github.com/nicharee03/islet/pull/181) feat(web): Home opens Suggestions and Upcoming (#89)
+_merged_ · [before](prs/181/before/landscape.png)
+
+- [`41eb24a`](prs/181/41eb24a/notes.md) 2026-12-14 05:46 UTC
+
+  ![#181 41eb24a](prs/181/41eb24a/landscape.png)
+
+## [#179](https://github.com/nicharee03/islet/pull/179) feat(web): buildings are weathered: shaded surfaces, rust on metal, moss and vines (#178)
+_merged_ · [before](prs/179/before/landscape.png)
+
+- [`519369c`](prs/179/519369c/notes.md) 2026-12-14 05:31 UTC
+
+  ![#179 519369c](prs/179/519369c/landscape.png)
+
+## [#177](https://github.com/nicharee03/islet/pull/177) feat(web): harbour boat is docked at the islet's edge: pier from the deck, steps down over the rim (#176)
+_merged_ · [before](prs/177/before/landscape.png)
+
+- [`2d9555a`](prs/177/2d9555a/notes.md) 2026-12-14 05:18 UTC
+
+  ![#177 2d9555a](prs/177/2d9555a/landscape.png)
+
+## [#175](https://github.com/nicharee03/islet/pull/175) feat(web): harbour: bigger pond that runs over the rim, detailed dock house, the boat is leaving (#174)
+_merged_ · [before](prs/175/before/landscape.png)
+
+- [`45d06ac`](prs/175/45d06ac/notes.md) 2026-12-14 04:58 UTC
+
+  ![#175 45d06ac](prs/175/45d06ac/landscape.png)
+
+## [#173](https://github.com/nicharee03/islet/pull/173) feat(web): the last Stage's islet is a harbour: dock house on stilts over a pond, boardwalk, boat afloat (#172)
+_merged_ · [before](prs/173/before/landscape.png)
+
+- [`046e9d5`](prs/173/046e9d5/notes.md) 2026-12-14 04:44 UTC
+
+  ![#173 046e9d5](prs/173/046e9d5/landscape.png)
+
+## [#171](https://github.com/nicharee03/islet/pull/171) feat(web): the back rim is fuller and taller: second ruin, second tall plant, reeds, bushes and ferns (#170)
+_merged_ · [before](prs/171/before/landscape.png)
+
+- [`5cdf25c`](prs/171/5cdf25c/notes.md) 2026-12-14 04:34 UTC
+
+  ![#171 5cdf25c](prs/171/5cdf25c/landscape.png)
+
+## [#169](https://github.com/nicharee03/islet/pull/169) feat(web): big details stand at the back: tall salvage, door lamps and Cluster moved off the front (#168)
+_merged_ · [before](prs/169/before/landscape.png)
+
+- [`efe349c`](prs/169/efe349c/notes.md) 2026-12-14 04:12 UTC
+
+  ![#169 efe349c](prs/169/efe349c/landscape.png)
+
+## [#167](https://github.com/nicharee03/islet/pull/167) feat(web): worn, muted World palette: faded man-made colours, living things keep theirs (#166)
+_merged_ · [before](prs/167/before/landscape.png)
+
+- [`af64f0e`](prs/167/af64f0e/notes.md) 2026-12-14 04:00 UTC
+
+  ![#167 af64f0e](prs/167/af64f0e/landscape.png)
+
+## [#165](https://github.com/nicharee03/islet/pull/165) feat(web): cohesion pass: worn pods and kiosk, broken rubble, old-world bones visible, tyre planters (#164)
+_merged_ · [before](prs/165/before/landscape.png)
+
+- [`0b7f51f`](prs/165/0b7f51f/notes.md) 2026-12-14 03:29 UTC
+
+  ![#165 0b7f51f](prs/165/0b7f51f/landscape.png)
+
 ## [#163](https://github.com/nicharee03/islet/pull/163) fix(web): gradient gold lotus, Outcome features off the way in, falls outside the land, old street lamps (#161)
 _merged_ · [before](prs/163/before/landscape.png)
 

@@ -1,5 +1,5 @@
 {
-  "last_run": "2026-12-17T17:31:11Z",
+  "last_run": "2026-12-17T22:36:54Z",
   "archived": [
     "6d9f65091d0e73417f035cfe0e5b113b884e502e",
     "40448a808b3c4c39b8a1854b994fac858130c0e1",
@@ -48,7 +48,19 @@
     "d0e828c1e35f63268be55ec5f8e60c2f68612ccd",
     "3b7309f19e9dfd5075974e8ba0b1a9f2ec210ba6",
     "83148a4cf32f06b31b01ae8c479d2c231a3545c0",
-    "66c8d348af26de882e4a874fc220113c14fa4d86"
+    "66c8d348af26de882e4a874fc220113c14fa4d86",
+    "0b7f51f269abf8b424f0591dcacb061a5d343b38",
+    "af64f0e887f5e02b01648c26140ed6322b38d9db",
+    "efe349c668667b75c0e6e41a2fc3cbf20e22a3ec",
+    "5cdf25c11836d0f31b97d768cab62f7e88c757e5",
+    "046e9d52a4525892f81b828e4b9ff0e09c9ae0f3",
+    "45d06acfafcb5cf0eb776f6c76c3436d5e331e6d",
+    "2d9555a3f0232e620c45c2011162f2329e899940",
+    "519369c7b914fa2e89dffd16bdb59375b072a0de",
+    "41eb24adc224011167ec25165b82d9c543586a95",
+    "68cf69e9fa3f0722eccb5397439d3b958fdeaf29",
+    "2cad4560fa7862bc3896f5a2d71ad670524016c9",
+    "46e53e2f07b59a61d76f8b57bd0bd07f19bae633"
   ],
   "skipped": {
     "316e5615fa893eb895d535680cf3d0be48055f10": "PR #31, touched tokens.css only, before the World existed",
@@ -59,7 +71,22 @@
       "pr": 289,
       "issue": 286,
       "edit": "Add acceptance box after 'Street lamps stand along the path between buildings, never on the path itself or on a building': '- [ ] Lamps are old street lamps, rusted and leaning, never a clean pole with a ball (#161)'"
+    },
+    {
+      "pr": 289,
+      "issue": 282,
+      "edit": "Add under 'Blocked by': '- #294 (the structure design is being redone; this issue is on hold until it is agreed, then rewritten or closed)'"
+    },
+    {
+      "pr": 289,
+      "issue": 283,
+      "edit": "Add under 'Blocked by': '- #294 (the structure design is being redone; this issue is on hold until it is agreed, then rewritten or closed)'"
+    },
+    {
+      "pr": 289,
+      "issue": 284,
+      "edit": "Add under 'Blocked by': '- #294 (the structure design is being redone; this issue is on hold until it is agreed, then rewritten or closed)'"
     }
   ],
-  "backlog_note": "About 60 attempts still to shoot, oldest first (next: PR #165; newest is #290, the Zone view)"
+  "backlog_note": "About 48 pushes on 48 World PRs still to shoot, oldest first (next: PR #187; newest is #300). #293's commits are also in #295."
 }
