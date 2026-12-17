@@ -29,6 +29,7 @@ dialog{padding:0;border:0;background:none;max-width:96vw}dialog img{max-width:96
 <h1>Islet structure designs</h1>
 <p>What stands on each Stage's place along the path. Not every one is a building. Each has one theme, and every detail on it serves that theme.</p>
 <p><b>Wheels to roots.</b> Low at the front, things have only just arrived and could still drive off. Higher up they have stayed and been lived in. At the top stands the one landmark, and the path then drops to the harbour, where things leave by boat.</p>
+<p>Every Island mixes what grows with what was salvaged: no structure is only nature or only tech. The tuktuk carries flowers, the water tower keeps bees, the glass house is burst by its plants.</p>
 <p>These are blockouts: shape, size, colour and the telling details, not finished models. Each stands on its place from the terrain designs, at that place's size. The page checks that each one stays inside its place.</p>
 <label class="toggle"><input type="checkbox" id="mark"> Show each structure's place</label>
 <h2>The line-up, in Stage order</h2>
@@ -284,7 +285,7 @@ function conservatory() {
   ], 0.12)
 }
 
-// 7. Seen from everywhere (nature Island)
+// 7. Seen from everywhere
 function windmill() {
   const sails = new THREE.Group()
   for (let k = 0; k < 4; k++) {
@@ -313,7 +314,7 @@ function windmill() {
   ])
 }
 
-// 7. Seen from everywhere (tech Island)
+// 7. Seen from everywhere: the other landmark
 function observatory() {
   const plate = (r, a, len, color) => at(mesh(new THREE.SphereGeometry(r, 4, 5, a, len, 0, Math.PI / 2), color, { foot: 0.2 }), 0, 0.28, 0)
   const scope = cyl(0.04, 0.05, 0.36, C.tech, 0, 0, 0, 8)
@@ -419,18 +420,18 @@ const structures = [
     shape: 'A long glass box with a pitched roof of pale ribs, and big leaves standing out of it at one end.',
     made: 'Stone foot, cream ribs, glass in the water colour, a verdigris door. The greens are the plants only.',
     bits: 'The ribs and the burst roof tell the theme from above. A rain barrel on the downpipe, pots in a row, a wheelbarrow.' },
-  { name: 'Windmill', theme: 'Seen from everywhere', size: 2, make: windmill, alt: 'On a nature Island',
+  { name: 'Windmill', theme: 'Seen from everywhere', size: 2, make: windmill, alt: 'One of two landmarks',
     what: 'An old windmill on timber legs with a railed walkway. One sail is torn.',
     why: 'The landmark, on the summit, the Stage before last. It is the tallest thing on the islet and the most rooted: a stone tower.',
     shape: 'A tapering tower under a pointed cap, with a cross of sails facing the front.',
     made: 'Cream stone darkening to the foot, timber legs and walkway, rust red cap, cream sailcloth.',
     bits: 'Lit windows up the tower. Flour sacks and a millstone at the foot. Moss and a vine climbing from the ground.' },
-  { name: 'Observatory', theme: 'Seen from everywhere', size: 2, make: observatory, alt: 'On a tech Island, in the windmill\'s place',
+  { name: 'Observatory', theme: 'Seen from everywhere', size: 2, make: observatory, alt: 'The other landmark, in the windmill\'s place',
     what: 'A dome patched from mismatched plates, its slit open and the telescope out.',
-    why: 'The same job as the windmill, for a tech Island: the landmark on the summit.',
+    why: 'The same job as the windmill: the landmark on the summit. An Island has one or the other, so Islands differ from far off.',
     shape: 'A round drum under a half dome, with the telescope pointing out and up at the front.',
     made: 'Cream drum with an ochre band, slate dome with plates in mauve, verdigris and grey, ochre telescope.',
-    bits: 'The lens glows. Round lit windows. A solar panel on a post and a dish that still listens.' },
+    bits: 'The lens glows. Round lit windows. A solar panel on a post and a dish that still listens. Moss at its foot.' },
   { name: 'Dock house and boat', theme: 'Setting off', size: 1, make: dockHouse,
     what: 'A small house on stilts with a deck, a boardwalk to the pond and the boat moored there.',
     why: 'Always last, at the harbour on the lowest ground. The line-up began with something arriving on wheels and ends with something leaving by water.',
