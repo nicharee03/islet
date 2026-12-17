@@ -401,9 +401,9 @@ export function createTheme(palette: Palette) {
     const whole = Math.abs(Math.floor(seed))
     // No two stands alike: one tall and narrow, one wide and low, one between
     const [fan, lift] = [
-      [0.3, 1.15],
-      [0.55, 0.85],
-      [0.42, 1],
+      [0.3, 1],
+      [0.55, 0.8],
+      [0.42, 0.9],
     ][behind ? 0 : whole % 3]
     // A skirt at the foot ties the clump together: grass, and dark fronds arching out
     if (!behind) {
@@ -436,7 +436,8 @@ export function createTheme(palette: Palette) {
       ...(size <= 1 || rand(seed, 321) < 0.6 ? [size > 1 ? 0 : whole % 2] : []),
     ]
     const all = n + forms.length
-    for (let i = 0; i < all; i++) {
+    // First where everything goes, then the leaves are moved apart, then it is built
+    const plan = (i: number) => {
       const rn = (k: number) => {
         const v =
           Math.sin(seed * 12.9898 + i * 78.233 + k * 37.719) * 43758.5453
@@ -461,8 +462,8 @@ export function createTheme(palette: Palette) {
         size *
         lift *
         (bud
-          ? 1.2 + 0.2 * rn(1)
-          : (behind ? 0.85 + 0.4 * level : 0.4 + 0.75 * level) + 0.05 * rn(1))
+          ? 1.1 + 0.15 * rn(1)
+          : (behind ? 0.8 + 0.35 * level : 0.4 + 0.7 * level) + 0.05 * rn(1))
       // Stalks fan out from the base, so leaves spread above it. A leaf stands far enough
       // out that it does not lie over the base, where the other stalks rise. Tall ones lean
       // back, short ones forward
@@ -475,13 +476,45 @@ export function createTheme(palette: Palette) {
         at[1] + h,
         foot[1] + sz * far * 0.8 + back,
       ]
+      return { rn, bud, t, sz, foot, r, tip }
+    }
+    const plans = Array.from({ length: all }, (_, i) => plan(i))
+    // The big tall leaf at the back, over the rest: the biggest leaf there is
+    const [bx, bz, bh] = [
+      (rand(seed, 310) - 0.5) * 0.4 * size,
+      -0.4 * size,
+      (1.15 + 0.15 * rand(seed, 311)) * lift * size,
+    ]
+    // Leaves are moved apart until they overlap little as the eye sees them: from in front
+    // and above, a leaf higher up hides one as far behind it
+    const discs = [
+      ...plans.map((p) => ({ tip: p.tip, r: p.bud ? 0.2 * size : p.r })),
+      { tip: [bx, bh, bz] as Spot, r: 0.42 * size },
+    ]
+    for (let pass = 0; pass < 6; pass++)
+      for (let a = 0; a < discs.length; a++)
+        for (let b = a + 1; b < discs.length; b++) {
+          const [p, q] = [discs[a], discs[b]]
+          const dx = q.tip[0] - p.tip[0]
+          const dv = q.tip[2] - q.tip[1] - (p.tip[2] - p.tip[1])
+          const d = Math.hypot(dx, dv) || 0.001
+          const push = (0.95 * (p.r + q.r) - d) / 2
+          if (push <= 0) continue
+          // The big leaf stays where it is; the other gives way
+          const [mine, theirs] = b === discs.length - 1 ? [2, 0] : [1, 1]
+          p.tip[0] -= (dx / d) * push * mine
+          p.tip[2] -= (dv / d) * push * mine
+          q.tip[0] += (dx / d) * push * theirs
+          q.tip[2] += (dv / d) * push * theirs
+        }
+    for (const [i, { rn, bud, t, sz, foot, r, tip }] of plans.entries()) {
       // It rises nearly straight, then bows out to its leaf
       const curve = new THREE.QuadraticBezierCurve3(
         new THREE.Vector3(foot[0], at[1], foot[1]),
         new THREE.Vector3(
-          foot[0] + sx * far * 0.15,
-          at[1] + h * 0.65,
-          foot[1] + sz * far * 0.12,
+          foot[0] + (tip[0] - foot[0]) * 0.15,
+          at[1] + tip[1] * 0.65,
+          foot[1] + (tip[2] - foot[1]) * 0.15,
         ),
         new THREE.Vector3(...tip),
       )
@@ -565,12 +598,6 @@ export function createTheme(palette: Palette) {
         out.add(m)
       }
     }
-    // And one of the big tall leaves at the back, over the rest: the biggest leaf there is
-    const [bx, bz, bh] = [
-      (rand(seed, 310) - 0.5) * 0.4 * size,
-      -0.4 * size,
-      (1.3 + 0.2 * rand(seed, 311)) * lift * size,
-    ]
     const green = GREENS[Math.floor(rand(seed, 312) * 3)]
     out.add(
       bent(bx, bh, bz, 0.02 * size, green),
@@ -4887,7 +4914,7 @@ export function createTheme(palette: Palette) {
       g.add(
         ...stand(
           [x, 0, z],
-          1.6 * scale,
+          1.3 * scale,
           seed + slot,
           kind ? 'flower' : 'cream',
           7,

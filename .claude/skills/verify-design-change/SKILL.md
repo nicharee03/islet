@@ -244,3 +244,7 @@ From past World issues. Each one is a rule a change must not break.
   than the one outside it, and petals curve up along their length (#248)
 - Crowding comes from count, not closeness: a patch holds two or three plants, a tall clump
   one companion, a stand a light skirt. Thin by taking plants out, never by spreading (#250)
+- Tall lotus leaves stay near building height: a stand's big leaf is about 1.15 to 1.3 of its
+  size, not more (#254)
+- Leaves in one stand are placed first, moved apart as the camera sees them (from in front and
+  above), and only then built; random spots alone overlap (#255)
