@@ -12,7 +12,7 @@ Each has one outline of its own: two or three big salvaged things stacked off ba
 
 They come in three sizes, one for each size of place in the terrain: carts on small places, vehicles and huts on medium ones, landmarks and big houses on large ones.
 
-What the reference images have in common, and what the structures are being reworked towards (the bus stop, conservatory, windmill and observatory first):
+What the reference images have in common, and what the structures are being reworked towards (done so far: bus stop, tram tea house, water tower apiary, conservatory, windmill, observatory, dock house):
 
 - One mass is plainly the biggest, a second is about half of it, and the rest is small.
 - The parts are fat. Roofs, tanks and telescopes are too big for what carries them, and thin masts and ladders are there to show how fat the rest is.
