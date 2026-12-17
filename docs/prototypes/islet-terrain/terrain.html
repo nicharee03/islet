@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Islet terrain designs</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f1ea;--card:#fff;--ink:#23201c;--dim:#6b655c;--line:#ddd6c8}
+@media(prefers-color-scheme:dark){:root{--bg:#1b1a18;--card:#262422;--ink:#efeae0;--dim:#a39c90;--line:#3a3733}}
+body{margin:0;padding:24px;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+h1{font-size:22px;margin:0 0 6px}
+p{margin:0 0 8px;color:var(--dim);max-width:72ch}
+label.toggle{display:inline-flex;align-items:center;gap:8px;margin:8px 0 6px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);cursor:pointer;font-weight:600}
+.key{display:none;gap:14px;flex-wrap:wrap;margin:0 0 14px;color:var(--dim);font-size:13px}
+.show .key{display:flex}
+.key i{display:inline-block;width:12px;height:12px;border-radius:50%;border:1.5px solid #2a2620;margin-right:5px;vertical-align:-1px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px;margin-top:12px}
+figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.views{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line)}
+.views img{width:100%;display:block;cursor:zoom-in}
+.marked{display:none}.show .marked{display:block}.show .bare{display:none}
+figcaption{padding:10px 14px 12px}figcaption b{display:block;font-size:16px}
+figcaption em{display:block;font-style:normal;color:var(--dim);font-size:13px;margin:1px 0 6px}
+figcaption span{display:block;font-size:14px}
+figcaption .room{margin-top:6px;color:var(--dim);font-size:13px}
+.id{display:inline-block;min-width:1.5em;margin-right:7px;padding:0 5px;border-radius:5px;background:var(--ink);color:var(--bg);font-weight:600;text-align:center}
+dialog{padding:0;border:0;background:none;max-width:96vw}dialog img{max-width:96vw;max-height:92vh;display:block;border-radius:10px}dialog::backdrop{background:#000b}
+</style></head><body>
+<h1>Islet terrain designs</h1>
+<p>Six islets, terrain only: land and running water, nothing standing on them. Each is one whole Island, in three sizes: small for 1 to 3 Stages, medium for 4 to 6, large for 7 or 8. Two layouts per size, all drawn at the same scale. Left picture: as the World camera shows it. Right picture: from straight above.</p>
+<p>The ground follows the agreed islet design. The path comes in at the front left and leaves at the back right in an S. It climbs step by step through the Stages, is highest at the Stage before last, then drops to the harbour at the lowest ground, where the dock pond opens to the rim. Every step up has a grassy ramp, and every Stage building has a level, dry place of its own. An Island with fewer Stages than its islet holds leaves the middle places empty.</p>
+<label class="toggle"><input type="checkbox" id="mark"> Show the path and the Stage buildings</label>
+<div class="key"><span><i style="background:#c4694e"></i>Large Stage building</span><span><i style="background:#ecc866"></i>Medium Stage building; the last one on the path is the dock house</span><span>Dots: the path</span></div>
+<div class="grid" id="out"></div><dialog id="big"><img alt=""></dialog>
+<script type="module" src="./terrain.ts"></script></body></html>

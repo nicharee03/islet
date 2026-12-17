@@ -5,6 +5,7 @@
  * Home, plus Islands at Island tiers 0, 2 and 4 in both building styles (odd ids are nature,
  * even are tech), one Dormant Island, a crowded Zone with a Cluster, closed Items with both
  * kinds of Outcome, a long Stage name, two Suggestions waiting at Home, and Home at its top tier.
+ * Islands come with 1, 3, 4, 6 and 8 Stages, the fewest and most a Tracker has.
  */
 
 const JOB_STAGES = [
@@ -70,6 +71,19 @@ const resting = tracker(4, 'Resting', 12, ['Wishlist', 'Applied', 'Offer'], {
   archived: true,
 })
 
+// The fewest and the most Stages a Tracker has
+const solo = tracker(5, 'Solo', 30, ['Offer'])
+const harvest = tracker(6, 'Harvest', 30, [
+  'Seed',
+  'Sprout',
+  'Leaf',
+  'Bud',
+  'Bloom',
+  'Fruit',
+  'Ripe',
+  'Picked',
+])
+
 const items = [
   // One open Item on each Stage: every Item tier shows.
   ...sprout.stages.map((_, k) => item(sprout, k)),
@@ -84,13 +98,15 @@ const items = [
   item(canopy, 5, { outcome: 1 }),
   item(canopy, 2, { outcome: 2 }),
   item(resting, 1),
+  item(solo, 0),
+  ...harvest.stages.map((_, k) => item(harvest, k)),
 ]
 
 const ok = (body) => ({ status: 200, body })
 
 export const replies = {
   'GET /api/accounts/me/': ok({ email: 'shots@example.com', time_zone: 'UTC' }),
-  'GET /api/trackers/': ok([sprout, grove, canopy]),
+  'GET /api/trackers/': ok([sprout, grove, canopy, solo, harvest]),
   'GET /api/trackers/?archived=true': ok([resting]),
   'GET /api/items/': ok(items),
   'GET /api/tasks/upcoming/': ok([
@@ -110,13 +126,17 @@ export const replies = {
   // Home grows from every Milestone: at its top tier here, with a few lamps beyond it
   'GET /api/world/home/': ok({
     milestones:
-      [sprout, grove, canopy, resting].reduce((n, t) => n + t.milestones, 0) +
-      40,
+      [sprout, grove, canopy, resting, solo, harvest].reduce(
+        (n, t) => n + t.milestones,
+        0,
+      ) + 40,
   }),
   // Home's panel: Sprout reads email and has Suggestions waiting; the others don't read email
   [`GET /api/trackers/${sprout.id}/`]: ok({ ...sprout, email_import: true }),
   [`GET /api/trackers/${grove.id}/`]: ok({ ...grove, email_import: false }),
   [`GET /api/trackers/${canopy.id}/`]: ok({ ...canopy, email_import: false }),
+  [`GET /api/trackers/${solo.id}/`]: ok({ ...solo, email_import: false }),
+  [`GET /api/trackers/${harvest.id}/`]: ok({ ...harvest, email_import: false }),
   [`GET /api/items/?tracker=${sprout.id}&closed=false`]: ok(
     items.filter((i) => i.tracker === sprout.id && !i.closed_at),
   ),
@@ -149,4 +169,4 @@ export const replies = {
 }
 
 /** The Islands to take close-ups of, by the name on their label. */
-export const closeUps = ['Sprout', 'Grove', 'Canopy']
+export const closeUps = ['Sprout', 'Grove', 'Canopy', 'Solo', 'Harvest']
