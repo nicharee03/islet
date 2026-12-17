@@ -334,6 +334,8 @@ export function createTheme(palette: Palette) {
     lean = 0,
     turn = 0,
   ) => {
+    // Small flowers stay small beside the lotus, which is the big plant here
+    tall *= 0.75
     const out: THREE.Object3D[] = []
     const n = 3 + Math.floor(rand(seed, 3) * 2)
     for (let k = 0; k < n; k++) {
@@ -399,11 +401,12 @@ export function createTheme(palette: Palette) {
     const out = new THREE.Group()
     out.position.set(...where)
     const whole = Math.abs(Math.floor(seed))
-    // No two stands alike: one tall and narrow, one wide and low, one between
+    // No two stands alike: one tall and narrow, one wider and low, one between. None leans
+    // far out: a wide top over a small foot leaves a gap beside the next cluster
     const [fan, lift] = [
-      [0.3, 1],
-      [0.55, 0.8],
-      [0.42, 0.9],
+      [0.2, 1],
+      [0.32, 0.8],
+      [0.26, 0.9],
     ][behind ? 0 : whole % 3]
     // A skirt at the foot ties the clump together: grass, and dark fronds arching out
     if (!behind) {
@@ -469,7 +472,7 @@ export function createTheme(palette: Palette) {
       // back, short ones forward
       const far = bud
         ? 0.3 * fan * size
-        : Math.max(fan * size * (0.5 + 0.5 * rn(7)), 0.9 * r + 0.04 * size)
+        : Math.max(fan * size * (0.5 + 0.5 * rn(7)), 0.6 * r)
       const back = bud ? -0.1 * size : (0.1 - 0.25 * level) * size
       const tip: Spot = [
         foot[0] + sx * far,
@@ -502,12 +505,17 @@ export function createTheme(palette: Palette) {
           if (push <= 0) continue
           // The big leaf stays where it is; the other gives way
           const [mine, theirs] = b === discs.length - 1 ? [2, 0] : [1, 1]
-          p.tip[0] -= (dx / d) * push * mine
-          p.tip[2] -= (dv / d) * push * mine
-          q.tip[0] += (dx / d) * push * theirs
-          q.tip[2] += (dv / d) * push * theirs
+          // Mostly up and down, less to the side: a stand that splays leaves a gap beside it
+          const [sx, sv] = [(dx / d) * push * 0.5, (dv / d) * push * 0.6]
+          p.tip[0] -= sx * mine
+          p.tip[2] -= sv * mine
+          p.tip[1] += sv * mine
+          q.tip[0] += sx * theirs
+          q.tip[2] += sv * theirs
+          q.tip[1] -= sv * theirs
         }
     for (const [i, { rn, bud, t, sz, foot, r, tip }] of plans.entries()) {
+      tip[1] = Math.min(Math.max(tip[1], 0.3 * size), 1.25 * size)
       // It rises nearly straight, then bows out to its leaf
       const curve = new THREE.QuadraticBezierCurve3(
         new THREE.Vector3(foot[0], at[1], foot[1]),
@@ -1367,7 +1375,15 @@ export function createTheme(palette: Palette) {
     // Not on the harbour: there the pond lies where the grove would stand
     if (role !== 'last')
       decor.push(
-        ...grove(groveAt[0], groveAt[1], 0.4, Math.floor(rnd(40) * 3), rnd, 41),
+        // Ferns keep their size; irises and flower spires are smaller
+        ...grove(
+          groveAt[0],
+          groveAt[1],
+          rnd(40) * 3 < 1 ? 0.4 : 0.3,
+          Math.floor(rnd(40) * 3),
+          rnd,
+          41,
+        ),
       )
     // The tree keeps its own size; only its place moves in with the land
     g.add(...tree(treeAt[0], treeAt[1], rnd))

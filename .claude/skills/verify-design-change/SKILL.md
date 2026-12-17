@@ -248,3 +248,7 @@ From past World issues. Each one is a rule a change must not break.
   size, not more (#254)
 - Leaves in one stand are placed first, moved apart as the camera sees them (from in front and
   above), and only then built; random spots alone overlap (#255)
+- A lotus stand rises upright: its leaves part up and down more than sideways, so no gap
+  opens beside the next cluster (#257)
+- Small flower plants (sprays, irises, spires) stay smaller than the lotus (#258)
+- If a shot shows another layout, another dev server answered: shoot again before judging
