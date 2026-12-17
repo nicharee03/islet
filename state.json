@@ -1,0 +1,30 @@
+{
+  "last_run": "2026-12-17T06:39:54Z",
+  "archived": [
+    "6d9f65091d0e73417f035cfe0e5b113b884e502e",
+    "40448a808b3c4c39b8a1854b994fac858130c0e1",
+    "ec5171bc89553b44453e3236cdf5e5da1e3ee88f",
+    "4a52214e79be7495ffe10561e73140001062e220",
+    "bf072c034f51a839e4c8f6bb819c256b5187e817",
+    "e1f9e556d1aab0da4a107ff8212948245107ca41",
+    "5b9a9abe0a9c4bb96336d2b8159f57b788ba3299",
+    "18f562adb89e1944228bae66655ec747749e7eb2",
+    "b3129c49b2b517a01937d8b1c5d4c16e26bf0e33",
+    "1883e2c6312451d231689a2d95344252bb747f60",
+    "642cbc8488bbf57612a2734bd719bc3f9c6b88f7",
+    "9a4de9659ae8e96a6b32a556d3aec994eb46b9c6"
+  ],
+  "skipped": {
+    "316e5615fa893eb895d535680cf3d0be48055f10": "PR #31, touched tokens.css only, before the World existed",
+    "af1440660750878d77ca6cc1eb6d45bc4d328105": "PR #32, throwaway CI check",
+    "30c63407fe2c7f528fbf918c890188ba7a22e546": "also in PR #97; archived under PR #95"
+  },
+  "pending_issue_edits": [
+    {
+      "pr": 289,
+      "issue": 286,
+      "edit": "Add acceptance box after 'Street lamps stand along the path between buildings, never on the path itself or on a building': '- [ ] Lamps are old street lamps, rusted and leaning, never a clean pole with a ball (#161)'"
+    }
+  ],
+  "backlog_note": "94 attempts still to shoot, oldest first"
+}

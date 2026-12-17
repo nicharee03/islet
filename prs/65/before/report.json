@@ -1,0 +1,23 @@
+{
+  "ref": "4103cb6c7a86b589aa92aa926312355c4f9970f2",
+  "console": [
+    "[landscape] error: Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[landscape] error: Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[portrait] error: Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[portrait] error: Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[closeups] error: Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[closeups] error: Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "views": {},
+  "problems": [
+    "No fixture reply for GET /api/templates/",
+    "No fixture reply for GET /api/templates/",
+    "landscape: the World didn't draw",
+    "No fixture reply for GET /api/templates/",
+    "No fixture reply for GET /api/templates/",
+    "portrait: the World didn't draw",
+    "No fixture reply for GET /api/templates/",
+    "No fixture reply for GET /api/templates/",
+    "closeups: the World didn't draw"
+  ]
+}
