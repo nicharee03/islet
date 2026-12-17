@@ -324,6 +324,7 @@ const MAX_GROW = 1.6
  * How far a Stage building may reach from the middle of its plot: at least the plot, and
  * past it for as long as the ground stays dry and inside the rim, its middle stays level,
  * and it keeps clear of the other buildings on the Islet. Fewer Stages leave more room.
+ * The last Stage's dock house stands on a deck over its pond, so water does not stop it.
  */
 export function buildingRoom(
   design: number,
@@ -333,6 +334,7 @@ export function buildingRoom(
   const d = designs[design]
   const [x, z, size] = plots[i]
   const level = ground(d, x, z)
+  const dock = i === plots.length - 1
   // Its share of the way to each neighbour, by plot size, less a gap
   const most = Math.min(
     MAX_GROW * SIZES[size],
@@ -352,7 +354,7 @@ export function buildingRoom(
         const [dx, dz] = [Math.cos(a), Math.sin(a)]
         return (
           // A little bank is left between a wall and the water
-          wet(d, x + dx * (r + 0.05), z + dz * (r + 0.05)) === 0 &&
+          (dock || wet(d, x + dx * (r + 0.05), z + dz * (r + 0.05)) === 0) &&
           reach(d, x + dx * r, z + dz * r) <= 0.97 &&
           // The walls stand on level ground; only the eaves and extras may hang past a step
           Math.abs(ground(d, x + 0.7 * r * dx, z + 0.7 * r * dz) - level) < 0.05

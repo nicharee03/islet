@@ -124,6 +124,8 @@ describe('describeWorld', () => {
           const far = buildingReach(zone.tier) * zone.scale
           expect(far).toBeGreaterThanOrEqual(SIZES[size] - 1e-9)
           expect(far).toBeLessThanOrEqual(1.6 * SIZES[size] + 1e-9)
+          // The dock house alone may reach over its pond, on a deck
+          if (i === n - 1) return
           for (let a = 0; a < 6.28; a += 0.4)
             expect(
               wet(design, x + Math.cos(a) * far, z + Math.sin(a) * far),
