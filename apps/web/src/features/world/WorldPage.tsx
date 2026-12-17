@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { api, type Schemas } from '../../shared/api/client'
-import { describeWorld, type Layout } from './describeWorld'
+import { describeWorld, isletSpan, type Layout } from './describeWorld'
 import { HomePanel } from './HomePanel'
 import { useWaiting } from './useWaiting'
 import type { Label, WorldView } from './renderer'
@@ -16,10 +16,9 @@ type Data = {
 const portrait = () => matchMedia('(orientation: portrait)')
 // How far above the ground Home's name and an Island's float, and a full-size building's
 const HOME_LABEL_Y = 2.6
-const ISLAND_LABEL_Y = 3.4
+const ISLAND_LABEL_Y = 2.2
 const BUILDING_LABEL_Y = 2.4
-// The front of an Islet's rim from its centre, and how far under it the Board link sits, in pixels
-const ISLET_FRONT = 2.3
+// How far under the front of an Islet's rim its Board link sits, in pixels
 const BOARD_DROP = 44
 
 /**
@@ -124,13 +123,15 @@ export function WorldPage() {
     }
     const placed: Label[] = [
       homeLabel,
-      ...world.islands.flatMap((island) =>
-        [
+      ...world.islands.flatMap((island) => {
+        const deep = isletSpan(island.design).z / 2
+        return [
           {
+            // Over the Islet's back rim, clear of the buildings on its high ground
             el: labels.current.get(`island-${island.trackerId}`)!,
             x: island.x,
             y: island.y + ISLAND_LABEL_Y,
-            z: island.z,
+            z: island.z - deep,
           },
           // A Dormant Island has no Board link: it offers to be restored instead
           ...(island.dormant
@@ -142,18 +143,18 @@ export function WorldPage() {
                   // view whenever the Islet is
                   x: island.x,
                   y: island.y,
-                  z: island.z + ISLET_FRONT,
+                  z: island.z + deep,
                   lift: -BOARD_DROP,
                 },
               ]),
           ...island.zones.map((zone) => ({
             el: labels.current.get(`zone-${zone.stageId}`)!,
             x: zone.x,
-            y: zone.y + BUILDING_LABEL_Y * island.scale,
+            y: zone.y + BUILDING_LABEL_Y * zone.scale,
             z: zone.z,
           })),
-        ].map((label) => ({ ...label, trackerId: island.trackerId })),
-      ),
+        ].map((label) => ({ ...label, trackerId: island.trackerId }))
+      }),
     ]
     let cancelled = false
     // three.js loads only here, so the other views never pay for it.

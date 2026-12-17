@@ -1,9 +1,14 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { buildingReach, trailStones, type World } from './describeWorld'
+import { isletSpan, trailStones, type World } from './describeWorld'
+import { designs, ground as groundAt } from './terrain'
+import { terrainMesh } from './terrainMesh'
 import { buildingStyle, createTheme, readPalette, type Part } from './theme'
 
 /** A label drawn as HTML over the canvas, kept over its point in the World, and on its Island. */
+/** How far behind an Islet's back rim the frame keeps clear, for the Island's name over it. */
+const NAME_ROOM = 3
+
 export type Label = {
   el: HTMLElement
   x: number
@@ -25,8 +30,16 @@ type Options = {
 }
 
 const OFFSET = new THREE.Vector3(0, 30, 30)
-/** How many world units the view takes in when it is on one Island: across, its Islet from rim to moored boat, so a narrow screen is filled and Stage names stand apart; down, the Islet with sea above and below it, where its name and its Board link go. */
-const ISLET_VIEW = { across: 5.4, down: 9 }
+/**
+ * How many world units the view takes in when it is on one Island, for an Islet of a given
+ * span. Across, the Islet rim to rim, so a narrow screen is filled and Stage names stand
+ * apart; down, the Islet as the tilted camera sees it, with sea above and below, where its
+ * name and its Board link go.
+ */
+const isletView = (span: { x: number; z: number }) => ({
+  across: span.x + 0.6,
+  down: span.z * 0.75 + 4.5,
+})
 
 /** Draws a World description with three.js. It never sees Trackers, only the description. */
 export function renderWorld(
@@ -57,28 +70,39 @@ export function renderWorld(
   })
   scene.add(sun)
 
-  const theme = createTheme(readPalette(container))
+  const palette = readPalette(container)
+  const theme = createTheme(palette)
+  // The ground of each terrain design in use, built once
+  const grounds = new Map<number, THREE.Group>()
   const islands: THREE.Group[] = []
   const hits: THREE.Object3D[] = []
   world.islands.forEach((island, i) => {
     const g = new THREE.Group()
-    // One Islet to an Island: a harbour, shrunk to the right rim as its buildings shrink,
-    // with the ground under every other Stage building left clear
-    const islet = theme.islet(
-      'last',
-      island.trackerId,
-      island.tier,
-      0,
-      0,
-      island.zones
-        .filter((zone) => !zone.last)
-        .map((zone) => ({
-          x: zone.x - island.x,
-          z: zone.z - island.z,
-          r: buildingReach(zone.tier) * island.scale,
-        })),
-      island.scale,
+    // One Islet to an Island: the ground of its terrain design. Islands of one design share
+    // its shapes
+    const design = designs[island.design]
+    if (!grounds.has(island.design))
+      grounds.set(island.design, terrainMesh(design, palette))
+    const islet = grounds.get(island.design)!.clone()
+    // The boat, moored on the harbour's pond: the one by the last Stage's plot, on the side
+    // away from the dock house
+    const [px, pz] = design.plots[design.plots.length - 1]
+    const pond = design.ponds.reduce((best, p) =>
+      Math.hypot(p.at[0] - px, p.at[1] - pz) <
+      Math.hypot(best.at[0] - px, best.at[1] - pz)
+        ? p
+        : best,
     )
+    const away = Math.atan2(pond.at[0] - px, pond.at[1] - pz)
+    const boat = theme.boat()
+    boat.scale.setScalar(pond.r * 1.6)
+    boat.position.set(
+      pond.at[0] + Math.sin(away) * pond.r * 0.25,
+      groundAt(design, pond.at[0], pond.at[1]) - 0.03,
+      pond.at[1] + Math.cos(away) * pond.r * 0.25,
+    )
+    boat.rotation.y = away
+    islet.add(boat)
     islet.position.set(island.x, island.y, island.z)
     islet.traverse((o) => (o.userData.trackerId = island.trackerId))
     hits.push(islet)
@@ -100,8 +124,13 @@ export function renderWorld(
   const instanced = (
     parent: THREE.Object3D,
     parts: Part[],
-    at: { x: number; y: number; z: number; stageId?: number }[],
-    scale = 1,
+    at: {
+      x: number
+      y: number
+      z: number
+      stageId?: number
+      scale?: number
+    }[],
   ) => {
     if (!at.length) return
     const m = new THREE.Matrix4()
@@ -110,7 +139,9 @@ export function renderWorld(
       at.forEach((p, k) =>
         mesh.setMatrixAt(
           k,
-          m.makeScale(scale, scale, scale).setPosition(p.x, p.y, p.z),
+          m
+            .makeScale(p.scale ?? 1, p.scale ?? 1, p.scale ?? 1)
+            .setPosition(p.x, p.y, p.z),
         ),
       )
       mesh.castShadow = mesh.receiveShadow = true
@@ -135,7 +166,6 @@ export function renderWorld(
           stages.filter(
             (z) => !z.last && z.tier === tier && z.k % designs.length === d,
           ),
-          island.scale,
         ),
       ),
     )
@@ -144,7 +174,6 @@ export function renderWorld(
         islands[i],
         parts,
         stages.filter((z) => z.last && z.tier === tier),
-        island.scale,
       ),
     )
     instanced(islands[i], theme.detail, island.details)
@@ -225,13 +254,22 @@ export function renderWorld(
   adrift.forEach(([o]) => o.removeFromParent())
   const box = new THREE.Box3().setFromObject(homeIslet)
   islands.forEach((g) => box.expandByObject(g))
+  // Room for each Island's name, which floats over its back rim
+  for (const island of world.islands)
+    box.expandByPoint(
+      new THREE.Vector3(
+        island.x,
+        island.y,
+        island.z - isletSpan(island.design).z / 2 - NAME_ROOM,
+      ),
+    )
   adrift.forEach(([o, parent]) => parent.add(o))
   const clouds = theme.clouds(box)
   // Clouds stay white: no islet's shadow falls on them
   clouds.traverse((o) => (o.receiveShadow = false))
   scene.add(clouds)
 
-  // A koi swims round every Islet, just below its grass. It rides on the Island, so it moves and bobs with it.
+  // A koi swims round every Islet, off its rim and just below its grass. It rides on the Island, so it moves and bobs with it.
   // No two swim alike: each has its own way round, its own pace and its own reach
   const koi = world.islands.flatMap((island, i) => {
     if (island.dormant) return []
@@ -245,6 +283,9 @@ export function renderWorld(
         x: island.x,
         y: island.y - 1.1,
         z: island.z,
+        // Clear of the rim all the way round
+        far:
+          Math.max(isletSpan(island.design).x, isletSpan(island.design).z) / 2,
         phase,
         way: island.trackerId % 2 ? -1 : 1,
         pace: 0.8 + 0.5 * own(1.7),
@@ -261,7 +302,7 @@ export function renderWorld(
   const course = (ms: number, k: (typeof koi)[number]) => {
     const t = ms * k.pace
     const a = k.phase + k.way * (t / 6000 + 0.9 * Math.sin(t / 3100 + k.phase))
-    const r = 2.9 + k.reach * Math.sin(t / 1700 + k.phase * 1.7)
+    const r = k.far + 0.6 + k.reach * Math.sin(t / 1700 + k.phase * 1.7)
     return [
       k.x + Math.sin(a) * r,
       k.y + 0.3 * Math.sin(t / 2100 + k.phase) + 0.15 * Math.sin(a * 2.3),
@@ -449,21 +490,29 @@ export function renderWorld(
           ? homeIslet
           : islands[world.islands.findIndex((i) => i.trackerId === trackerId)]
       if (!g) return
-      const c = new THREE.Box3().setFromObject(g).getCenter(new THREE.Vector3())
+      const island = world.islands.find((i) => i.trackerId === trackerId)
+      // An Islet is centred on its ground, where it is now, not on the rock that hangs under it
+      const c = island
+        ? new THREE.Vector3(
+            island.x + g.position.x,
+            island.y + g.position.y,
+            island.z + g.position.z,
+          )
+        : new THREE.Box3().setFromObject(g).getCenter(new THREE.Vector3())
       controls.target.copy(c)
       camera.position.copy(c).add(OFFSET)
       const perUnit = container.clientHeight / (camera.top - camera.bottom)
-      camera.zoom =
-        trackerId === 'home'
-          ? 1.8
-          : THREE.MathUtils.clamp(
-              Math.min(
-                container.clientWidth / ISLET_VIEW.across,
-                container.clientHeight / ISLET_VIEW.down,
-              ) / perUnit,
-              1.8,
-              controls.maxZoom,
-            )
+      const view = island && isletView(isletSpan(island.design))
+      camera.zoom = view
+        ? THREE.MathUtils.clamp(
+            Math.min(
+              container.clientWidth / view.across,
+              container.clientHeight / view.down,
+            ) / perUnit,
+            1.8,
+            controls.maxZoom,
+          )
+        : 1.8
       camera.updateProjectionMatrix()
     },
     zoom(by: number) {
@@ -499,6 +548,13 @@ export function renderWorld(
       scene.traverse((o) => {
         if (o instanceof THREE.Mesh) o.geometry.dispose()
       })
+      // The terrain's materials are its own, not the theme's
+      grounds.forEach((g) =>
+        g.traverse((o) => {
+          if (o instanceof THREE.Mesh)
+            for (const m of [o.material].flat()) m.dispose()
+        }),
+      )
       theme.dispose()
       fadedMaterials.forEach((m) => m.dispose())
       renderer.dispose()

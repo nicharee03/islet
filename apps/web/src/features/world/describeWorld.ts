@@ -1,4 +1,5 @@
 import type { Schemas } from '../../shared/api/client'
+import { designs, ground, R, rim, SIZES, stretch, wet } from './terrain'
 import {
   ISLAND_TIER_THRESHOLDS,
   islandDetails,
@@ -9,7 +10,7 @@ import {
 /** Wide screens turn the ring of Islands to run across, tall screens down. */
 export type Layout = 'across' | 'down'
 
-/** Which props an islet gets from the Island theme. An Island's Islet is always a harbour: 'last'. */
+/** Which props a Zone view's islet gets from the Island theme, by its Stage's position. */
 export type ZoneRole = 'first' | 'middle' | 'last' | null
 
 /** One Stage's Zone: a Stage building on its Island's Islet. */
@@ -22,6 +23,8 @@ export type WorldZone = {
   tier: number
   /** How many open Items the Stage holds. */
   open: number
+  /** How much smaller than full size the building is drawn, so it fits its plot. */
+  scale: number
   /** Where the building stands, in world units: x is screen right, z is screen down. */
   x: number
   y: number
@@ -40,8 +43,8 @@ export type WorldIsland = {
   z: number
   /** How grown the Island is, from its Milestones. */
   tier: number
-  /** How much smaller than full size its Stage buildings are drawn, so they all fit. */
-  scale: number
+  /** Which terrain design its Islet's ground is: an index into `designs` (see terrain.ts). */
+  design: number
   /** Small extras earned beyond the top tier, round the Islet's rim. */
   details: { x: number; y: number; z: number }[]
   /** One per Stage, in Stage order. */
@@ -114,37 +117,40 @@ export function describeWorld(
     const anchor = at.get(tracker.id)!
     const stages = [...tracker.stages].sort((a, b) => a.position - b.position)
     const n = stages.length
-    const spots = buildingSpots(n)
+    const design = isletDesign(tracker.id, n)
+    const ground_ = designs[design]
+    const plots = stagePlots(design, n)
     return {
       trackerId: tracker.id,
       name: tracker.name,
       dormant: !!tracker.archived_at,
       ...anchor,
       tier: islandTier(tracker.milestones),
-      scale: buildingScale(n),
-      details: Array.from(
-        { length: Math.min(islandDetails(tracker.milestones), MAX_DETAILS) },
-        (_, k) => {
-          // Round the rim by the golden angle, from the back right, clear of the buildings
-          const a = 2.2 + k * 2.39996
-          return {
-            x: anchor.x + Math.sin(a) * DETAIL_RIM,
-            y: anchor.y,
-            z: anchor.z + Math.cos(a) * DETAIL_RIM,
-          }
-        },
-      ),
-      zones: stages.map((stage, i) => ({
-        stageId: stage.id,
-        name: stage.name,
-        last: i === n - 1,
-        tier: itemTier(i, n),
-        open: open.get(stage.id) ?? 0,
-        x: anchor.x + spots[i].x,
-        // On the Islet's upper level where it stands there, so no building is sunk in it
-        y: anchor.y + levelAt(tracker.id, 0, spots[i].x, spots[i].z),
-        z: anchor.z + spots[i].z,
+      design,
+      details: detailSpots(
+        design,
+        Math.min(islandDetails(tracker.milestones), MAX_DETAILS),
+      ).map((spot) => ({
+        x: anchor.x + spot.x,
+        y: anchor.y + ground(ground_, spot.x, spot.z),
+        z: anchor.z + spot.z,
       })),
+      zones: stages.map((stage, i) => {
+        const [x, z, size] = plots[i]
+        const tier = itemTier(i, n)
+        return {
+          stageId: stage.id,
+          name: stage.name,
+          last: i === n - 1,
+          tier,
+          open: open.get(stage.id) ?? 0,
+          scale: SIZES[size] / buildingReach(tier),
+          x: anchor.x + x,
+          // On its plot, which is level ground at whatever height the terrain has there
+          y: anchor.y + ground(ground_, x, z),
+          z: anchor.z + z,
+        }
+      }),
     }
   })
   const tier = islandTier(home.milestones)
@@ -181,9 +187,9 @@ export function describeWorld(
   }
 }
 
-/** Home's rim, and an islet's, from its centre: a trail starts and ends clear of both. */
+/** Home's rim from its centre, and how far clear of an Islet's rim a trail ends. */
 const HOME_RIM = 4.2
-const ISLET_RIM = 2.7
+const RIM_CLEAR = 0.4
 const STONE_GAP = 1.7
 // shortcut: a far-off Island's stones spread out past this many instead of adding more;
 // fine while Islands sit within a screen or two of Home.
@@ -196,12 +202,16 @@ const MAX_STONES = 24
  */
 export function trailStones(
   home: Spot,
-  islet: Spot,
+  islet: Spot & { design: number },
   moved: { x: number; z: number } = { x: 0, z: 0 },
 ): Spot[] {
   const end = { x: islet.x + moved.x, y: islet.y, z: islet.z + moved.z }
   const length = Math.hypot(end.x - home.x, end.z - home.z)
-  const span = length - HOME_RIM - ISLET_RIM
+  // The Islet's rim on the side that faces Home
+  const rimAt =
+    isletRim(islet.design, Math.atan2(home.x - end.x, home.z - end.z)) +
+    RIM_CLEAR
+  const span = length - HOME_RIM - rimAt
   if (span < STONE_GAP) return []
   const [ux, uz] = [(end.x - home.x) / length, (end.z - home.z) / length]
   const n = Math.min(Math.round(span / STONE_GAP), MAX_STONES)
@@ -271,69 +281,78 @@ function anchors(
 }
 
 /**
- * How much smaller than full size an Islet's Stage buildings are drawn: a lone building is
- * the landmark it always was, and more of them are set smaller, so 1 to 8 all fit one Islet.
- */
-export const buildingScale = (stages: number) =>
-  stages <= 1 ? 1 : 1 / Math.sqrt(stages)
-
-/**
  * How far a full-size Stage building reaches from its middle, extras aside: more at each
- * Item tier, as it is built up.
+ * Item tier, as it is built up. A building is drawn as much smaller as fits its plot.
  */
 export const buildingReach = (tier: number) => 1.05 + 0.18 * tier
 
-/** Where the Islet's harbour is shrunk toward as its buildings shrink: the right rim. */
-export const HARBOUR_RIM = 2.3
-// The harbour pond at full size, relative to the islet's centre (see harbour in theme.ts)
-const POND = { x: 0.8, r: 1.58 }
+/**
+ * Which terrain design an Island's Islet takes. Its size comes from the Stage count: small
+ * for 1 to 3 Stages, medium for 4 to 6, large for 7 or 8. There are two designs of each
+ * size, and the Tracker picks one, so Islands of a size differ and each keeps its own.
+ */
+export function isletDesign(trackerId: number, stages: number) {
+  const size = stages <= 3 ? 0 : stages <= 6 ? 1 : 2
+  return size * 2 + (trackerId % 2)
+}
 
 /**
- * Where an Islet's Stage buildings stand, relative to its centre, in Stage order. The last
- * Stage's dock house stands at the harbour, which keeps to the right rim and shrinks with the
- * buildings. The others run to it from the way in at the front left: across the Islet toward
- * the back, stepping aside in turn so each has ground of its own.
+ * The plots an Islet's Stage buildings stand on, in Stage order: [x, z, size] from its centre.
+ * A design has a plot for every Stage its size can hold. With fewer Stages the last still
+ * takes the last plot, the harbour's, and the Stage before it the highest ground, the plot
+ * before the harbour; the Stages before that are spread evenly over the plots on the way up.
+ * shortcut: a Tracker with more than 8 Stages gets no plot past the eighth; the API allows
+ * 1 to 8.
  */
-export function buildingSpots(stages: number): { x: number; z: number }[] {
-  if (stages < 1) return []
-  const k = buildingScale(stages)
-  const toHarbour = (x: number, z: number) => ({
-    x: HARBOUR_RIM * (1 - k) + k * x,
-    z: k * z,
-  })
-  const dock = toHarbour(...SPOTS[0])
-  const m = stages - 1
-  if (!m) return [dock]
-  const from = { x: -1.4, z: 0.95 }
-  // The land path ends short of the pond's bank
-  const to = { x: toHarbour(POND.x - POND.r, 0).x - 0.65, z: -1.1 }
-  const [dx, dz] = [to.x - from.x, to.z - from.z]
-  const length = Math.hypot(dx, dz)
-  const aside = Math.min(0.55, 0.15 * (m - 1))
-  // Later Stages have bigger buildings: each step along is as long as the two it parts need
-  const reach = Array.from({ length: m }, (_, i) =>
-    buildingReach(itemTier(i, stages)),
-  )
-  const steps = reach.slice(1).map((r, i) => r + reach[i])
-  const whole = steps.reduce((sum, step) => sum + step, 0)
-  let along = 0
+export function stagePlots(design: number, stages: number) {
+  const { plots } = designs[design]
+  const land = plots.length - 1
+  const n = Math.min(stages, plots.length)
   return [
-    ...reach.map((_, i) => {
-      if (i) along += steps[i - 1]
-      const t = m === 1 ? 0.5 : along / whole
-      // The last one before the harbour steps to the back, clear of the pond
-      const side = (m - 1 - i) % 2 ? 1 : -1
-      return {
-        x: from.x + dx * t + ((side * -dz) / length) * aside,
-        z: from.z + dz * t + ((side * dx) / length) * aside,
-      }
-    }),
-    dock,
+    ...Array.from(
+      { length: n - 1 },
+      (_, k) => plots[Math.round(((k + 1) * land) / (n - 1)) - 1],
+    ),
+    ...(n > 0 ? [plots[land]] : []),
   ]
 }
 
-// How far from the Islet's centre details stand: at its rim
-const DETAIL_RIM = 2.05
+/** How far an Islet's rim is from its centre, in the direction at angle `a` (0 is the front). */
+export function isletRim(design: number, a: number) {
+  const d = designs[design]
+  const [sx, sz] = stretch(d)
+  const [ux, uz] = [Math.sin(a) / sx, Math.cos(a) / sz]
+  return rim(Math.atan2(ux, uz), d) / Math.hypot(ux, uz)
+}
+
+/** How far across and how deep an Islet's ground is, at its widest. */
+export function isletSpan(design: number) {
+  const [sx, sz] = stretch(designs[design])
+  return { x: 2 * R * sx, z: 2 * R * sz }
+}
+
+/**
+ * Where details stand on an Islet, from its centre: just inside the rim, round it by the
+ * golden angle from the back right, on dry ground clear of every plot.
+ */
+function detailSpots(design: number, count: number) {
+  const d = designs[design]
+  const out: { x: number; z: number }[] = []
+  // shortcut: gives up after this many turns round a crowded rim, with fewer details shown.
+  for (let k = 0; out.length < count && k < count * 4 + 8; k++) {
+    const a = 2.2 + k * 2.39996
+    const far = isletRim(design, a) * 0.9
+    const [x, z] = [Math.sin(a) * far, Math.cos(a) * far]
+    if (
+      wet(d, x, z) === 0 &&
+      d.plots.every(
+        ([px, pz, size]) => Math.hypot(px - x, pz - z) > SIZES[size] + 0.15,
+      )
+    )
+      out.push({ x, z })
+  }
+  return out
+}
 
 /**
  * How many things an islet's land is shaped for. The last Stage's islet is a harbour: its
@@ -407,8 +426,7 @@ export function shelf(stageId: number, things: number) {
 
 /**
  * Where the one big building of an islet stands, relative to its centre: set back and to the
- * right, so the front left is open ground. On a harbour it is where the dock house stands,
- * and an Island's Islet shrinks that spot toward the rim with its harbour (see buildingSpots).
+ * right, so the front left is open ground. On a harbour it is where the dock house stands.
  */
 export const SPOTS: [number, number][] = [[0.5, -0.35]]
 

@@ -7,19 +7,18 @@ import {
 } from './tiers'
 import {
   buildingReach,
-  buildingScale,
-  buildingSpots,
   describeWorld,
-  HARBOUR_RIM,
   HOME,
   ISLAND_GAP,
+  isletDesign,
+  isletRim,
   landThings,
-  levelAt,
   raisedSpot,
   shelf,
-  SPOTS,
+  stagePlots,
   trailStones,
 } from './describeWorld'
+import { designs, ground, SIZES, wet } from './terrain'
 
 const tracker = (id: number, stageNames: string[], archived = false) => ({
   id,
@@ -60,10 +59,12 @@ describe('describeWorld', () => {
     expect(w.islands[0].zones[0].stageId).toBe(100)
     // Every building stands on its Island's one Islet, not on an islet of its own
     for (const island of w.islands)
-      for (const zone of island.zones)
-        expect(Math.hypot(zone.x - island.x, zone.z - island.z)).toBeLessThan(
-          2.1,
+      for (const zone of island.zones) {
+        const [dx, dz] = [zone.x - island.x, zone.z - island.z]
+        expect(Math.hypot(dx, dz)).toBeLessThan(
+          isletRim(island.design, Math.atan2(dx, dz)),
         )
+      }
   })
 
   it('builds each Stage building up by its Stage: lowest tier first, highest last, the last a dock house', () => {
@@ -89,66 +90,65 @@ describe('describeWorld', () => {
     expect(island.zones.map((z) => z.open)).toEqual([1, 0, 2])
   })
 
-  it.each([1, 2, 3, 4, 5, 6, 7, 8])(
-    'fits %i Stage buildings on one Islet, none on another, set smaller as they grow in number',
-    (n) => {
-      const [island] = world([tracker(1, stages(n))]).islands
-      const { zones, scale } = island
-
-      expect(zones).toHaveLength(n)
-      expect(scale).toBe(buildingScale(n))
-      if (n > 1) expect(scale).toBeLessThan(buildingScale(n - 1))
-      zones.forEach((a, i) =>
-        zones.slice(i + 1).forEach((b) =>
-          // Each keeps the ground its own size needs, clear of the next one's
-          expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThanOrEqual(
-            (buildingReach(a.tier) + buildingReach(b.tier)) * scale,
-          ),
-        ),
-      )
-      // All but the dock house, which stands over its pond at the rim, keep off the edge
-      for (const zone of zones.slice(0, -1))
-        expect(
-          Math.hypot(zone.x - island.x, zone.z - island.z) +
-            buildingReach(zone.tier) * scale,
-        ).toBeLessThan(2.4)
-    },
-  )
-
-  it('runs the Stage buildings from the way in at the front left to the harbour at the right rim', () => {
-    for (let n = 2; n <= 8; n++) {
-      const spots = buildingSpots(n)
-      // In at the front left
-      expect(spots[0].x).toBeLessThan(-0.9)
-      expect(spots[0].z).toBeGreaterThan(spots.at(-2)!.z - 0.01)
-      // Stages read left to right: none steps back past the one two before it
-      spots
-        .slice(2)
-        .forEach((spot, i) => expect(spot.x).toBeGreaterThan(spots[i].x))
-      // The dock house is the furthest right, at the harbour
-      expect(spots.at(-1)!.x).toBe(Math.max(...spots.map((spot) => spot.x)))
+  it('gives an Island the terrain for its number of Stages, one of the two for that size', () => {
+    const role = (id: number, n: number) => designs[isletDesign(id, n)].role
+    for (const id of [1, 2]) {
+      for (const n of [1, 2, 3]) expect(role(id, n)).toMatch(/^Small/)
+      for (const n of [4, 5, 6]) expect(role(id, n)).toMatch(/^Medium/)
+      for (const n of [7, 8]) expect(role(id, n)).toMatch(/^Large/)
     }
+    for (const n of [2, 5, 8])
+      expect(isletDesign(1, n)).not.toBe(isletDesign(2, n))
+    expect(world([tracker(7, stages(5))]).islands[0].design).toBe(
+      isletDesign(7, 5),
+    )
   })
 
-  it('keeps a lone Stage where the harbour always had its dock house, and shrinks the harbour to the right rim with more', () => {
-    expect(buildingSpots(1)).toEqual([{ x: SPOTS[0][0], z: SPOTS[0][1] }])
-    expect(buildingSpots(0)).toEqual([])
-    const docks = [1, 2, 4, 8].map((n) => buildingSpots(n).at(-1)!)
-    docks.slice(1).forEach((dock, i) => {
-      expect(dock.x).toBeGreaterThan(docks[i].x)
-      expect(dock.x).toBeLessThan(HARBOUR_RIM)
-    })
-  })
-
-  it('stands a building on the upper level where the Islet has it there, never sunk in it', () => {
-    for (const id of [1, 2, 3])
-      for (const n of [3, 6, 8]) {
+  describe.each([1, 2])('on the terrain of Tracker %i', (id) => {
+    it.each([1, 2, 3, 4, 5, 6, 7, 8])(
+      'stands %i Stage buildings each on a plot of its own, on dry ground, sized to the plot',
+      (n) => {
         const [island] = world([tracker(id, stages(n))]).islands
-        for (const zone of island.zones)
-          expect(zone.y - island.y).toBe(
-            levelAt(id, 0, zone.x - island.x, zone.z - island.z),
-          )
+        const design = designs[island.design]
+        const plots = stagePlots(island.design, n)
+
+        expect(island.zones).toHaveLength(n)
+        expect(new Set(plots).size).toBe(n)
+        island.zones.forEach((zone, i) => {
+          const [x, z, size] = plots[i]
+          expect(zone.x - island.x).toBeCloseTo(x)
+          expect(zone.z - island.z).toBeCloseTo(z)
+          expect(zone.y - island.y).toBeCloseTo(ground(design, x, z))
+          expect(wet(design, x, z)).toBe(0)
+          // The building fills its plot and no more
+          expect(buildingReach(zone.tier) * zone.scale).toBeCloseTo(SIZES[size])
+        })
+        island.zones.forEach((a, i) =>
+          island.zones
+            .slice(i + 1)
+            .forEach((b) =>
+              expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(
+                buildingReach(a.tier) * a.scale +
+                  buildingReach(b.tier) * b.scale,
+              ),
+            ),
+        )
+      },
+    )
+
+    it('takes plots in the order the path climbs them, the dock house always at the harbour', () => {
+      for (let n = 1; n <= 8; n++) {
+        const design = isletDesign(id, n)
+        const all = designs[design].plots
+        const at = stagePlots(design, n).map((plot) => all.indexOf(plot))
+
+        expect(at).toEqual([...at].sort((a, b) => a - b))
+        expect(at.at(-1)).toBe(all.length - 1)
+        // With more than one Stage, the one before the last has the summit
+        if (n > 1) expect(at.at(-2)).toBe(all.length - 2)
       }
+      expect(stagePlots(isletDesign(id, 8), 0)).toEqual([])
+    })
   })
 
   it('keeps Archived Trackers as Dormant Islands, growth and all', () => {
@@ -272,7 +272,7 @@ describe('describeWorld', () => {
       // Each stone lies between Home's rim and the Island's Islet, further out in turn
       expect(reach).toEqual([...reach].sort((a, b) => a - b))
       expect(reach[0]).toBeGreaterThan(4)
-      expect(reach.at(-1)).toBeLessThan(far(island) - 2)
+      expect(reach.at(-1)).toBeLessThan(far(island) - 1.5)
     }
     // The moved Island's trail heads to where it was put
     const last = w.trails[2].stones.at(-1)!
@@ -285,7 +285,7 @@ describe('describeWorld', () => {
 
   it('moves a trail with its Island as it is dragged, with no stones once it is beside Home', () => {
     const home = { x: 0, y: 0, z: 0 }
-    const islet = { x: 20, y: 1, z: 0 }
+    const islet = { x: 20, y: 1, z: 0, design: 0 }
 
     const dragged = trailStones(home, islet, { x: 0, z: 30 })
     expect(dragged.at(-1)!.z).toBeGreaterThan(15)
@@ -362,10 +362,14 @@ describe('describeWorld', () => {
     expect(top.tier).toBe(ISLAND_TIER_THRESHOLDS.length - 1)
     expect(top.details).toEqual([])
     expect(beyond.details).toHaveLength(6)
-    for (const detail of beyond.details)
-      expect(Math.hypot(detail.x - beyond.x, detail.z - beyond.z)).toBeCloseTo(
-        2.05,
+    for (const detail of beyond.details) {
+      const [dx, dz] = [detail.x - beyond.x, detail.z - beyond.z]
+      // On dry land just inside the rim
+      expect(Math.hypot(dx, dz)).toBeCloseTo(
+        isletRim(beyond.design, Math.atan2(dx, dz)) * 0.9,
       )
+      expect(wet(designs[beyond.design], dx, dz)).toBe(0)
+    }
     // Each at a place of its own
     expect(
       new Set(beyond.details.map((d) => `${d.x.toFixed(1)} ${d.z.toFixed(1)}`))
