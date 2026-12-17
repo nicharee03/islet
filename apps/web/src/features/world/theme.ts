@@ -649,7 +649,7 @@ export function createTheme(palette: Palette) {
           0,
           size,
           colour,
-          stage === 2 ? 0.3 : 1,
+          stage === 2 ? 0.45 : 1,
           seed,
           size > 0.6,
         ),
@@ -694,24 +694,19 @@ export function createTheme(palette: Palette) {
         ),
       ]
     if (stage === 5)
-      // A young leaf, still rolled: a pale spindle with a darker fold along it and a point
-      return [
+      // A young leaf, still rolled: its two edges rolled in to meet along a seam, pointed at
+      // both ends, standing on its stalk with a slight lean
+      return [-1, 1].map((side) =>
         mesh(
-          new THREE.SphereGeometry(0.1 * size, 5, 4)
-            .scale(0.6, 2.8, 0.6)
-            .rotateZ(0.5),
-          mat('lime'),
-          [x, y + 0.14 * size, z],
+          new THREE.SphereGeometry(0.1 * size, 6, 5)
+            .scale(0.42, 2.8, 0.5)
+            .translate(side * 0.034 * size, 0.27 * size, 0)
+            .rotateZ(0.2)
+            .rotateY(seed),
+          mat(side < 0 ? 'lime' : 'leaf'),
+          [x, y, z],
         ),
-        mesh(
-          new THREE.SphereGeometry(0.1 * size, 5, 4)
-            .scale(0.3, 2.4, 0.5)
-            .translate(0.035 * size, 0, 0.03 * size)
-            .rotateZ(0.5),
-          mat('leaf'),
-          [x, y + 0.14 * size, z],
-        ),
-      ]
+      )
     // A bud: three dark sepals cup its foot. Green and tight at first, with a point; then
     // four folded petals show their colour
     const turn = (k: number, n: number) => (k / n) * Math.PI * 2 + seed
@@ -1458,13 +1453,18 @@ export function createTheme(palette: Palette) {
             )
           } else
             // Small ferns, low to the ground
-            for (let f = 0; f < 4; f++) {
+            for (let f = 0; f < 6; f++) {
               const frond = mesh(
-                blade((0.26 + 0.05 * (f % 2)) * big, 0.1 * big, 0.4, true),
+                blade(
+                  (0.2 + 0.14 * rnd(185 + k * 9 + f)) * big,
+                  0.1 * big,
+                  0.4,
+                  true,
+                ),
                 mat(GREENS[(i + f) % 3]),
                 foot,
               )
-              frond.rotation.set(0.75, s + f * 1.6, 0, 'YXZ')
+              frond.rotation.set(0.5 + 0.06 * f, s + f * 1.05, 0, 'YXZ')
               back.push(frond)
             }
         } finally {
@@ -2136,7 +2136,7 @@ export function createTheme(palette: Palette) {
     colour: 'flower' | 'cream' = 'flower',
     open = 1,
     seed = 0,
-    // Small heads among other plants are drawn coarser: two rings, fewer faces
+    // Small heads among other plants are drawn coarser: three rings, fewer faces
     fine = true,
   ): THREE.Object3D[] {
     const out: THREE.Object3D[] = []
@@ -2162,19 +2162,19 @@ export function createTheme(palette: Palette) {
       [-1, 1.18, 0.94],
     ][Math.floor(pick(2) * 3)]
     let ring = 0
+    // Ring on ring, as a lotus is built: the outer petals lie open, each ring inside stands
+    // steeper, and the innermost hug the heart
     for (const [n, tilt, long] of [
-      [8, 1.25, 1],
-      [7, 0.72, 0.95],
-      [5, 0.24, 0.85],
-    ].filter((_, k) => fine || k !== 1)) {
+      [8, 1.3, 1],
+      [8, 1.0, 0.95],
+      [6, 0.78, 0.8],
+      [5, 0.6, 0.6],
+    ].filter((_, k) => fine || k < 3)) {
       const count = n + more
-      // With only two rings, both lean: a flat ring round an upright one reads as a bud
-      // stuck in a star, not as one cup
-      const lean =
-        (fine ? tilt : ring ? 0.55 : 0.95) * spread * (0.15 + 0.85 * open)
-      const blush = 0.75 + (fine ? 0.25 : 0.1) * ring++
-      const geo = new THREE.SphereGeometry(1, fine ? 6 : 5, fine ? 4 : 3).scale(
-        0.17 * size * wide,
+      const lean = tilt * spread * (0.15 + 0.85 * open)
+      const blush = 0.8 + 0.15 * ring++
+      const geo = new THREE.SphereGeometry(1, fine ? 6 : 5, fine ? 6 : 4).scale(
+        0.25 * size * wide,
         0.34 * size * long,
         0.07 * size,
       )
@@ -2183,18 +2183,21 @@ export function createTheme(palette: Palette) {
       for (let i = 0; i < at.count; i++) {
         // 0 at the petal's foot, 1 at its tip
         const t = (at.getY(i) / (0.34 * size * long) + 1) / 2
-        // Broad below, drawn to a point; its edges and its tip curl in toward the heart
-        const narrow = t > 0.5 ? 1 - 0.8 * ((t - 0.5) * 2) ** 2 : 1
-        const u = (at.getX(i) / (0.17 * size * wide)) * narrow
-        at.setX(i, at.getX(i) * narrow)
-        at.setZ(i, at.getZ(i) - size * (0.07 * u * u + 0.07 * t ** 3))
-        shade.copy(base).lerp(tip, Math.min(1, t ** 2.6 * blush * 1.2))
+        // A lotus petal: a narrow foot, broad shoulders past its middle, then a short point.
+        // It is a spoon: its edges and its tip curl in toward the heart
+        const broad = t < 0.5 ? 0.3 + 1.4 * t : 1 - ((t - 0.5) * 2) ** 2.2
+        const round = 2 * Math.sqrt(Math.max(0, t * (1 - t))) + 0.001
+        at.setX(i, (at.getX(i) / round) * broad)
+        const u = at.getX(i) / (0.25 * size * wide)
+        at.setZ(i, at.getZ(i) - size * (0.1 * u * u + 0.06 * t * t))
+        shade.copy(base).lerp(tip, Math.min(1, t ** 1.7 * blush * 1.15))
         shade.toArray(colours, i * 3)
       }
       geo.setAttribute('color', new THREE.BufferAttribute(colours, 3))
       geo.computeVertexNormals()
       for (let k = 0; k < count; k++) {
-        const a = (k / count) * Math.PI * 2 + tilt
+        // Each ring's petals stand in the gaps of the ring outside it
+        const a = ((k + ring / 2) / count) * Math.PI * 2 + seed
         const reach = Math.sin(lean) * 0.28 * size
         const petal = mesh(
           // A soft, rounded petal: a flattened egg
@@ -2216,9 +2219,22 @@ export function createTheme(palette: Palette) {
     if (open > 0.6)
       out.push(
         mesh(
-          new THREE.CylinderGeometry(0.12 * size, 0.07 * size, 0.14 * size, 8),
+          new THREE.CylinderGeometry(0.2 * size, 0.1 * size, 0.2 * size, 8),
           mat('gold', true),
-          [x, y + 0.12 * size, z],
+          [x, y + 0.14 * size, z],
+        ),
+        // A fringe of stamens round the heart
+        mesh(
+          new THREE.CylinderGeometry(
+            0.3 * size,
+            0.16 * size,
+            0.1 * size,
+            10,
+            1,
+            true,
+          ),
+          mat('gold', true),
+          [x, y + 0.13 * size, z],
         ),
       )
     return out
@@ -2312,14 +2328,23 @@ export function createTheme(palette: Palette) {
    * one is a fern frond.
    */
   const blade = (len: number, wide: number, arch: number, toothed: boolean) => {
-    const rings = toothed ? 12 : 6
+    const rings = toothed ? 16 : 6
     const geo = new THREE.SphereGeometry(0.5, 4, rings)
       .scale(wide, len, wide * 0.12)
       .translate(0, len / 2, 0)
     const at = geo.attributes.position
     for (let i = 0; i < at.count; i++) {
-      const t = at.getY(i) / len
-      if (toothed && Math.round(t * rings) % 2) at.setX(i, at.getX(i) * 0.45)
+      const t = Math.min(1, Math.max(0, at.getY(i) / len))
+      if (toothed) {
+        // A frond: widest low down and drawn out to a long point, cut into many small
+        // leaflets down to its rib
+        const taper = t < 0.15 ? t / 0.15 : ((1 - t) / 0.85) ** 0.7
+        const cut = Math.round(t * rings) % 2 ? 0.35 : 1
+        at.setX(
+          i,
+          (at.getX(i) / (2 * Math.sqrt(t * (1 - t)) + 0.001)) * taper * cut,
+        )
+      }
       at.setZ(i, at.getZ(i) + arch * len * t * t)
     }
     geo.computeVertexNormals()

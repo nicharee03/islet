@@ -231,3 +231,8 @@ From past World issues. Each one is a rule a change must not break.
   side by side at one height are wrong (#241)
 - Variety is between clusters too: stands differ in habit (tall and narrow, wide and low) and
   leaf count; companions and patch plants sit unevenly and mix kinds (#241)
+- A lotus bloom is rings of broad petals with a short point round a yellow heart that shows:
+  outer petals open, each ring inside steeper. Small blooms are built the same way, coarser.
+  Never thin petals, never a closed bowl in the middle (#244)
+- A rolled young leaf is two rolls meeting along a seam, upright on its stalk. A fern frond
+  is widest low down and drawn to a long point, cut into small leaflets (#243, #244)
