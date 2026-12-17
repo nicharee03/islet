@@ -4,7 +4,7 @@ Throwaway design page for what stands on each Stage's place on the Islet (#294).
 
 Open `index.html` in a browser. It is one file with its source inline, so there is nothing to build. It loads three.js from jsDelivr, so it needs an internet connection.
 
-Eight structures in Stage order, and not every one is a building. Each has one theme, and every detail on it serves that theme. The line-up runs from wheels to roots: light things that could still drive off stand low at the front, lived-in rooms higher up, one landmark on the summit, and the dock house at the harbour. Every Island mixes what grows with what was salvaged, so no structure is only nature or only tech. There are two landmarks, the windmill and the observatory, and an Island has one or the other.
+Eight structures in Stage order, and not every one is a building. Each has one theme, and every detail on it serves that theme. The line-up runs from wheels to roots: light things that could still drive off stand low at the front, lived-in rooms higher up, one landmark on the summit, and the dock house at the harbour. Every Island mixes what grows with what was salvaged, so no structure is only nature or only tech. There are three landmarks, the windmill, the observatory and the ferris wheel house, and an Island has one of them.
 
 The look is after the end: each structure is a kitbash of what was left, mended with mismatched sheets, with pipes, aerials, tanks, signs and solar panels bolted on, and plants taking it back.
 
