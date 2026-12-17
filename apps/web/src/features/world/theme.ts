@@ -435,8 +435,10 @@ export function createTheme(palette: Palette) {
     // in a form of its own: full open, closed bud, seed pod, or a bud still green
     n += Math.floor(rand(seed, 320) * 3) - 1
     const forms = [
-      ...(size > 1 ? [[3, 1, 4][whole % 3]] : []),
-      ...(size <= 1 || rand(seed, 321) < 0.6 ? [size > 1 ? 0 : whole % 2] : []),
+      ...(size > 0.9 ? [[3, 1, 4][whole % 3]] : []),
+      ...(size <= 0.9 || rand(seed, 321) < 0.6
+        ? [size > 0.9 ? 0 : whole % 2]
+        : []),
     ]
     const all = n + forms.length
     // First where everything goes, then the leaves are moved apart, then it is built
@@ -546,7 +548,8 @@ export function createTheme(palette: Palette) {
         )
         continue
       }
-      const key = GREENS[i % 3]
+      // Two soft greens, no dark one: dark leaves pull the eye off the building
+      const key = GREENS[1 + (i % 2)]
       // Drawn flat, facing the eye, then laid down. `rise` is how high the leaf sits at a
       // point: it dips to its middle, and its rim rides up and down in slow waves
       // The slit is narrow on one leaf and wide on the next
@@ -606,7 +609,7 @@ export function createTheme(palette: Palette) {
         out.add(m)
       }
     }
-    const green = GREENS[Math.floor(rand(seed, 312) * 3)]
+    const green = GREENS[1 + Math.floor(rand(seed, 312) * 2)]
     out.add(
       bent(bx, bh, bz, 0.02 * size, green),
       ...pad(bx, bh, bz, 0.42 * size, green),
@@ -1440,7 +1443,7 @@ export function createTheme(palette: Palette) {
                       tall,
                       seed + k,
                       pink,
-                      tall > 1 ? 6 : 4,
+                      tall > 0.9 ? 6 : 4,
                       behind,
                     )),
               )
@@ -1539,17 +1542,18 @@ export function createTheme(palette: Palette) {
     }
     // Tall growth lines a half circle round the building, open only at the front: tallest
     // at the back, a step lower beside the building, where it frames it and hides nothing
+    // They stay smaller than the building, so it leads and the plants frame it
     // Tall lotus leaves lead the back: two stands, one big and one smaller so they differ,
     // and which side the big one takes changes by islet. The side spot is reeds or plumes
     const big = rnd(190) < 0.5 ? 0 : 1
     const sorts = [0, 0, rnd(191) < 0.5 ? 1 : 2]
     ;[-0.1, 0.95].forEach((turn, k) =>
       // The first stands right behind the building, where only tall growth shows
-      cluster(0, turn, 1.65, k, k === big ? 1.12 : 0.9, sorts[k], !k),
+      cluster(0, turn, 1.65, k, k === big ? 0.95 : 0.78, sorts[k], !k),
     )
     // On the right the grove beside the building is that step; on the left a tall piece of
     // salvage may already stand there
-    if (!tallSalvage) cluster(0, 1.2, 1.95, 7, 0.75, sorts[2])
+    if (!tallSalvage) cluster(0, 1.2, 1.95, 7, 0.65, sorts[2])
     // Mid-height drifts forward of the building line at the sides; short patches forward of
     // those. Nothing small behind the building, and the way in at the front left stays open
     for (const [k, [tier, turn, d]] of [
