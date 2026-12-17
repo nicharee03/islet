@@ -257,3 +257,5 @@ From past World issues. Each one is a rule a change must not break.
 - When plants compete with the building, change the ratio both ways: buildings bigger and
   plants smaller. Calming plant colour alone was not enough (#263)
 - The tall plant beside a building stays below its roof and is never the dark green (#265)
+- Plant height is set by the buildings: the tallest stand tops the shortest building (about
+  1.7 tall) by a little, and nothing rises far above it (#267)
