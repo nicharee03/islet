@@ -408,7 +408,7 @@ export function createTheme(palette: Palette) {
     // A skirt at the foot ties the clump together: grass, and dark fronds arching out
     if (!behind) {
       out.add(...grass(at, 0.35 * size, seed))
-      for (let k = 0; k < 6; k++) {
+      for (let k = 0; k < 4; k++) {
         const frond = mesh(
           blade(
             (0.4 + 0.15 * rand(seed, 330 + k)) * size,
@@ -421,7 +421,7 @@ export function createTheme(palette: Palette) {
         )
         frond.rotation.set(
           0.75 + 0.25 * rand(seed, 340 + k),
-          k * 1.05 + seed,
+          k * 1.57 + seed,
           0,
           'YXZ',
         )
@@ -432,8 +432,8 @@ export function createTheme(palette: Palette) {
     // in a form of its own: full open, closed bud, seed pod, or a bud still green
     n += Math.floor(rand(seed, 320) * 3) - 1
     const forms = [
-      ...(n > 5 ? [[3, 1, 4][whole % 3]] : []),
-      ...(n <= 5 || rand(seed, 321) < 0.6 ? [n > 5 ? 0 : whole % 2] : []),
+      ...(size > 1 ? [[3, 1, 4][whole % 3]] : []),
+      ...(size <= 1 || rand(seed, 321) < 0.6 ? [size > 1 ? 0 : whole % 2] : []),
     ]
     const all = n + forms.length
     for (let i = 0; i < all; i++) {
@@ -1377,7 +1377,8 @@ export function createTheme(palette: Palette) {
         Math.floor(rnd(120) * 3)
       ]
       const pink = rnd(140) < 0.5 ? 'flower' : 'cream'
-      const n = 3 + Math.floor(rnd(150 + k) * 2)
+      // Few plants to a cluster: crowding comes from count, not from closeness
+      const n = 2 + Math.floor(rnd(150 + k) * 2)
       for (let i = 0; i < n; i++) {
         // Every piece of one plant remembers where the plant stands, so the water check
         // below judges the whole plant by its foot and never leaves half of one behind
@@ -1396,11 +1397,11 @@ export function createTheme(palette: Palette) {
                       tall,
                       seed + k,
                       pink,
-                      tall > 1 ? 7 : 5,
+                      tall > 1 ? 6 : 4,
                       behind,
                     )),
               )
-            else if (i < 3 && !behind) {
+            else if (i < 2 && !behind) {
               // A cluster is a small composition: the tall plant behind, and a smaller plant
               // of another kind at its front foot, a different one from clump to clump
               const front: Spot = [
@@ -1442,9 +1443,10 @@ export function createTheme(palette: Palette) {
           ]
           anchor.position.set(...foot)
           // The smaller ones stand in front, the bigger behind
-          const big = i
-            ? 0.92 - 0.14 * (Math.cos(t) + 1) + 0.1 * rnd(170 + k * 9 + i)
-            : 1.1
+          const big =
+            (i
+              ? 0.92 - 0.14 * (Math.cos(t) + 1) + 0.1 * rnd(170 + k * 9 + i)
+              : 1.1) * (mix === kind ? 1 : 0.75)
           const s = seed + k * 10 + i
           if (tier === 1 && mix === 0)
             // A drift of one flower
