@@ -236,3 +236,7 @@ From past World issues. Each one is a rule a change must not break.
   Never thin petals, never a closed bowl in the middle (#244)
 - A rolled young leaf is two rolls meeting along a seam, upright on its stalk. A fern frond
   is widest low down and drawn to a long point, cut into small leaflets (#243, #244)
+- The clump right behind a building is a kind of its own: tall leaves and heads only. No
+  skirt, no low leaves, no companion plants there: the building hides them (#246)
+- Lotus leaves curve as in the references. Seven shapes: flat, deep cup, ruffled, folded,
+  heart, a dome whose rim droops, and one swept up on one side like a horn (#246)
