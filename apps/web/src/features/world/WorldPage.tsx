@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { api, type Schemas } from '../../shared/api/client'
-import { formatDate } from '../../shared/due'
-import { describeWorld, type Layout, type WorldObject } from './describeWorld'
+import { describeWorld, type Layout } from './describeWorld'
 import { HomePanel } from './HomePanel'
 import { useWaiting } from './useWaiting'
 import type { Label, WorldView } from './renderer'
@@ -11,12 +10,24 @@ import styles from './WorldPage.module.css'
 type Data = {
   trackers: Schemas['Tracker'][]
   items: Schemas['Item'][]
-  tasks: Schemas['UpcomingTask'][]
   positions: Schemas['IslandPosition'][]
 }
 
 const portrait = () => matchMedia('(orientation: portrait)')
-const ZONE_LABEL_Y = 2.6
+// How far above the ground Home's name and an Island's float, and a full-size building's
+const HOME_LABEL_Y = 2.6
+const ISLAND_LABEL_Y = 3.4
+const BUILDING_LABEL_Y = 2.4
+// The front of an Islet's rim from its centre, and how far under it the Board link sits, in pixels
+const ISLET_FRONT = 2.3
+const BOARD_DROP = 44
+
+/**
+ * Where choosing a Stage building goes.
+ * shortcut: the Board at that Stage, until the Zone view is there to open instead (issue 275).
+ */
+const zonePath = (trackerId: number, stageId: number) =>
+  `/trackers/${trackerId}?stage=${stageId}`
 
 export function WorldPage() {
   const navigate = useNavigate()
@@ -27,10 +38,6 @@ export function WorldPage() {
   const stage = useRef<HTMLDivElement>(null)
   const labels = useRef(new Map<string, HTMLElement>())
   const view = useRef<WorldView | null>(null)
-  const [active, setActive] = useState<{
-    object: WorldObject
-    at: string
-  } | null>(null)
 
   // Bumped to fetch again, e.g. after a Dormant Island's Tracker is restored.
   const [loads, setLoads] = useState(0)
@@ -42,23 +49,19 @@ export function WorldPage() {
       api.GET('/api/trackers/'),
       // Archived Trackers rest as Dormant Islands
       api.GET('/api/trackers/', { params: { query: { archived: true } } }),
-      // Closed Items too: they stay as Outcome features
       api.GET('/api/items/'),
-      api.GET('/api/tasks/upcoming/'),
       api.GET('/api/world/islands/'),
       api.GET('/api/world/home/'),
     ])
-      .then(([trackers, archived, items, tasks, positions, home]) =>
+      .then(([trackers, archived, items, positions, home]) =>
         trackers.data &&
         archived.data &&
         items.data &&
-        tasks.data &&
         positions.data &&
         home.data
           ? {
               trackers: [...trackers.data, ...archived.data],
               items: items.data,
-              tasks: tasks.data,
               positions: positions.data,
               home: home.data,
             }
@@ -73,7 +76,7 @@ export function WorldPage() {
 
   // Home, opened: Suggestions and upcoming Tasks. Suggestions are counted again as they go.
   const [homeOpen, setHomeOpen] = useState(false)
-  // The Island being looked at: only its Stage names past the first show, so the World reads clear
+  // The Island being looked at: only its Stages are named, so the World reads clear
   const [shown, setShown] = useState<number | null>(null)
   const [resolved, setResolved] = useState(0)
   const homeButton = useRef<HTMLButtonElement>(null)
@@ -117,7 +120,7 @@ export function WorldPage() {
     const homeLabel: Label = {
       el: labels.current.get('home')!,
       ...world.home,
-      y: world.home.y + ZONE_LABEL_Y,
+      y: world.home.y + HOME_LABEL_Y,
     }
     const placed: Label[] = [
       homeLabel,
@@ -125,34 +128,30 @@ export function WorldPage() {
         [
           {
             el: labels.current.get(`island-${island.trackerId}`)!,
-            x: island.zones[0]?.x ?? 0,
-            y: ZONE_LABEL_Y + (island.zones[0]?.y ?? 0),
-            z: island.zones[0]?.z ?? 0,
-            // Sits right above the first Zone's label, on screen rather than in the World
-            lift: 40,
+            x: island.x,
+            y: island.y + ISLAND_LABEL_Y,
+            z: island.z,
           },
-          ...island.zones.flatMap((zone) => [
-            {
-              el: labels.current.get(`zone-${zone.stageId}`)!,
-              x: zone.x,
-              y: ZONE_LABEL_Y + zone.y,
-              z: zone.z,
-            },
-            ...[...zone.objects, ...zone.features].map((o) => ({
-              el: labels.current.get(`item-${o.itemId}`)!,
-              x: o.x,
-              y: o.y,
-              z: o.z,
-            })),
-            ...(zone.cluster
-              ? [
-                  {
-                    el: labels.current.get(`cluster-${zone.stageId}`)!,
-                    ...zone.cluster,
-                  },
-                ]
-              : []),
-          ]),
+          // A Dormant Island has no Board link: it offers to be restored instead
+          ...(island.dormant
+            ? []
+            : [
+                {
+                  el: labels.current.get(`board-${island.trackerId}`)!,
+                  // At the front of the Islet, under its rim: clear of the Stage names, and in
+                  // view whenever the Islet is
+                  x: island.x,
+                  y: island.y,
+                  z: island.z + ISLET_FRONT,
+                  lift: -BOARD_DROP,
+                },
+              ]),
+          ...island.zones.map((zone) => ({
+            el: labels.current.get(`zone-${zone.stageId}`)!,
+            x: zone.x,
+            y: zone.y + BUILDING_LABEL_Y * island.scale,
+            z: zone.z,
+          })),
         ].map((label) => ({ ...label, trackerId: island.trackerId })),
       ),
     ]
@@ -161,11 +160,11 @@ export function WorldPage() {
     import('./renderer').then(({ renderWorld }) => {
       if (cancelled) return
       view.current = renderWorld(container, world, placed, {
-        onZone: (id, first) => {
-          if (!first) return navigate(`/trackers/${id}`)
+        onIsland: (id) => {
           view.current?.focus(id)
           setShown(id)
         },
+        onZone: (id, stageId) => navigate(zonePath(id, stageId)),
         onMoveIsland: save,
       })
     })
@@ -200,11 +199,6 @@ export function WorldPage() {
     })
     if (data) setLoads((n) => n + 1)
     else setData('error')
-  }
-
-  // The summary sits just above the object, where its hit area is right now.
-  function show(object: WorldObject, el: HTMLElement) {
-    setActive({ object, at: `${el.style.transform} translateY(-36px)` })
   }
 
   function onKey(e: React.KeyboardEvent) {
@@ -332,93 +326,42 @@ export function WorldPage() {
                   {island.name}
                 </button>
               )}
-              {island.zones.map((zone, k) => (
-                <div key={zone.stageId} role="group" aria-label={zone.name}>
-                  <button
-                    type="button"
-                    className={styles.label}
-                    hidden={k > 0 && shown !== island.trackerId}
-                    ref={(el) => {
-                      if (el) labels.current.set(`zone-${zone.stageId}`, el)
-                    }}
-                    onClick={() => navigate(`/trackers/${island.trackerId}`)}
-                  >
-                    {zone.name}
-                  </button>
-                  {zone.objects.map((o) => (
-                    // Sits over the Item's object, so clicking the object clicks this
-                    <button
-                      key={o.itemId}
-                      type="button"
-                      className={styles.object}
-                      aria-label={o.title}
-                      aria-describedby={
-                        active?.object === o ? 'world-summary' : undefined
-                      }
-                      ref={(el) => {
-                        if (el) labels.current.set(`item-${o.itemId}`, el)
-                      }}
-                      onClick={() => navigate(`/items/${o.itemId}`)}
-                      onPointerEnter={(e) => show(o, e.currentTarget)}
-                      onFocus={(e) => show(o, e.currentTarget)}
-                      onPointerLeave={() => setActive(null)}
-                      onBlur={() => setActive(null)}
-                    />
-                  ))}
-                  {zone.features.map((f) => (
-                    <button
-                      key={f.itemId}
-                      type="button"
-                      className={styles.object}
-                      aria-label={`${f.title}, ${f.outcome}`}
-                      ref={(el) => {
-                        if (el) labels.current.set(`item-${f.itemId}`, el)
-                      }}
-                      onClick={() => navigate(`/items/${f.itemId}`)}
-                    />
-                  ))}
-                  {zone.cluster && (
-                    <button
-                      type="button"
-                      className={`${styles.label} ${styles.cluster}`}
-                      aria-label={`${zone.cluster.count} more Items in ${zone.name}`}
-                      ref={(el) => {
-                        if (el)
-                          labels.current.set(`cluster-${zone.stageId}`, el)
-                      }}
-                      onClick={() =>
-                        navigate(
-                          `/trackers/${island.trackerId}?stage=${zone.stageId}`,
-                        )
-                      }
-                    >
-                      +{zone.cluster.count}
-                    </button>
-                  )}
-                </div>
+              {!island.dormant && (
+                <button
+                  type="button"
+                  className={styles.label}
+                  hidden={shown !== island.trackerId}
+                  ref={(el) => {
+                    if (el) labels.current.set(`board-${island.trackerId}`, el)
+                  }}
+                  onClick={() => navigate(`/trackers/${island.trackerId}`)}
+                  aria-label={`Open the Board of ${island.name}`}
+                >
+                  Open Board
+                </button>
+              )}
+              {island.zones.map((zone) => (
+                // Sits over the Stage building, so clicking the building clicks this. It
+                // shows the Stage's name once its Island is chosen
+                <button
+                  key={zone.stageId}
+                  type="button"
+                  className={
+                    shown === island.trackerId ? styles.label : styles.object
+                  }
+                  ref={(el) => {
+                    if (el) labels.current.set(`zone-${zone.stageId}`, el)
+                  }}
+                  onClick={() =>
+                    navigate(zonePath(island.trackerId, zone.stageId))
+                  }
+                  aria-label={`${zone.name}, ${zone.open} open ${zone.open === 1 ? 'Item' : 'Items'}`}
+                >
+                  {shown === island.trackerId && zone.name}
+                </button>
               ))}
             </div>
           ))}
-          {active && (
-            <div
-              id="world-summary"
-              role="tooltip"
-              className={styles.summary}
-              style={{ transform: active.at }}
-            >
-              <strong>{active.object.title}</strong>
-              {active.object.summary.fields.map((f) => (
-                <span key={f.name}>
-                  {f.name}: {f.value}
-                </span>
-              ))}
-              <span>
-                {active.object.summary.nextTask
-                  ? `Next: ${active.object.summary.nextTask.title}, ${formatDate(active.object.summary.nextTask.day)}`
-                  : 'No dated Tasks'}
-              </span>
-            </div>
-          )}
         </div>
         {homeOpen && (
           <HomePanel

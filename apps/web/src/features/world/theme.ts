@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import {
+  HARBOUR_RIM,
   landThings,
   levelAt,
   PLATFORM,
@@ -1324,6 +1325,11 @@ export function createTheme(palette: Palette) {
     things = 0,
     // How tall the building on it stands, so nothing is planted where it would hide it whole
     cover = 0,
+    // An Island's Islet: where its Stage buildings stand, relative to its centre, and how far
+    // each reaches. Nothing else stands there
+    stands: { x: number; z: number; r: number }[] = [],
+    // How much the harbour shrinks toward the right rim, with the buildings (see buildingSpots)
+    harbourScale = 1,
   ): THREE.Group {
     const g = new THREE.Group()
     const r = 2.8
@@ -1392,7 +1398,8 @@ export function createTheme(palette: Palette) {
         ),
       )
     // The tree keeps its own size; only its place moves in with the land
-    g.add(...tree(treeAt[0], treeAt[1], rnd))
+    const tallPlant = tree(treeAt[0], treeAt[1], rnd)
+    g.add(...tallPlant)
     // Things made of several pieces go up a level together; loose growth goes piece by piece
     const bunches = [
       [...decor],
@@ -1638,9 +1645,36 @@ export function createTheme(palette: Palette) {
       ...upper(seed, things, rnd, groveSide, mouth(under)),
       ...field,
     )
+    // The harbour is built at full size and shrunk toward the right rim. Its own rim is the
+    // land's, found from where it ends up: the boat still moors against the real edge
+    const shift = HARBOUR_RIM * (1 - harbourScale)
+    const harbourRim = (a: number) => {
+      if (harbourScale === 1) return rimAt(a)
+      let [near, far] = [0, 8]
+      for (let i = 0; i < 24; i++) {
+        const d = (near + far) / 2
+        const [x, z] = [
+          shift + harbourScale * d * Math.sin(a),
+          harbourScale * d * Math.cos(a),
+        ]
+        if (Math.hypot(x, z) < rimAt(Math.atan2(x, z))) near = d
+        else far = d
+      }
+      return near
+    }
     const { land: dock, adrift } =
-      role === 'last' ? harbour(rimAt) : { land: [], adrift: null }
-    if (dock.length) g.add(...dock)
+      role === 'last' ? harbour(harbourRim) : { land: [], adrift: null }
+    if (dock.length) {
+      const shrunk = new THREE.Group()
+      shrunk.add(...dock)
+      shrunk.position.x = shift
+      shrunk.scale.setScalar(harbourScale)
+      g.add(shrunk)
+    }
+    if (adrift) {
+      adrift.position.x = shift
+      adrift.scale.setScalar(harbourScale)
+    }
     // Nothing that grows on land stands in water: a clump or tuft whose foot is over a pond,
     // pool or stream is taken out. Pads and lotuses are not land plants, and stay
     g.updateMatrixWorld(true)
@@ -1666,6 +1700,25 @@ export function createTheme(palette: Palette) {
       )
         o.removeFromParent()
     }
+    // Nothing stands where a Stage building does: a plant goes by its foot, and a thing
+    // made of several pieces goes whole or stays whole, by its middle
+    const built = (objs: THREE.Object3D[]) => {
+      const at = new THREE.Vector3()
+      for (const o of objs)
+        at.add(
+          (
+            (o.userData.anchor as THREE.Object3D | undefined) ?? o
+          ).getWorldPosition(foot),
+        )
+      at.divideScalar(objs.length || 1)
+      return stands.some((b) => Math.hypot(at.x - b.x, at.z - b.z) < b.r)
+    }
+    for (const group of [
+      ...[...loose, ...field].map((o) => [o]),
+      ...bunches,
+      tallPlant,
+    ])
+      if (built(group)) for (const o of group) o.removeFromParent()
     if (!adrift) return bake(g)
     const done = bake(g)
     // The boat and the steps down to it hang off the rim; marked so the camera frames the

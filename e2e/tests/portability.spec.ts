@@ -31,6 +31,6 @@ test('export, sign up a new account, import, and see the same Trackers and World
   await expect(
     page
       .getByRole('group', { name: 'Job Search 2027' })
-      .getByRole('button', { name: 'Acme' }),
+      .getByRole('button', { name: 'Wishlist, 1 open Item' }),
   ).toHaveCount(1)
 })

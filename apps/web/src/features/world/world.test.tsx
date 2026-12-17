@@ -1,21 +1,34 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../../app/App'
 import { stubApi } from '../../test/stubApi'
-import { CLUSTER_THRESHOLD } from './describeWorld'
+
+// What the page asked the renderer to call when the pointer chooses something in the World
+const pointer = vi.hoisted(() => ({
+  onIsland: (trackerId: number) => void trackerId,
+  onZone: (trackerId: number, stageId: number) => void [trackerId, stageId],
+}))
 
 // jsdom has no WebGL: the renderer is replaced, and everything else is real.
 vi.mock('./renderer', () => ({
-  renderWorld: () => ({
-    focus() {},
-    zoom() {},
-    pan() {},
-    home() {},
-    moveIsland: (_id: number, dx: number, dz: number) => ({ x: dx, z: dz }),
-    dispose() {},
-  }),
+  renderWorld: (
+    _container: unknown,
+    _world: unknown,
+    _labels: unknown,
+    options: typeof pointer,
+  ) => (
+    Object.assign(pointer, options),
+    {
+      focus() {},
+      zoom() {},
+      pan() {},
+      home() {},
+      moveIsland: (_id: number, dx: number, dz: number) => ({ x: dx, z: dz }),
+      dispose() {},
+    }
+  ),
 }))
 
 const me = { status: 200, body: { email: 'a@example.com', time_zone: 'UTC' } }
@@ -49,9 +62,7 @@ const item = (id: number, stage: number) => ({
   created_at: '2026-12-12T00:00:00Z',
   updated_at: '2026-12-12T00:00:00Z',
 })
-const crowded = Array.from({ length: CLUSTER_THRESHOLD + 4 }, (_, k) =>
-  item(k + 10, 2),
-)
+const crowded = Array.from({ length: 5 }, (_, k) => item(k + 10, 2))
 
 beforeEach(() => {
   vi.stubGlobal('matchMedia', () => ({
@@ -102,77 +113,100 @@ function renderWorld() {
 }
 
 describe('World', () => {
-  it('sums up an Item when its object gets keyboard focus, and hides it on blur', async () => {
+  const names = () =>
+    screen
+      .getAllByRole('button', { name: /^(Wishlist|Applied), / })
+      .map((b) => b.textContent)
+  const columns = async () =>
+    within(await screen.findByRole('list', { name: 'Stages' }))
+      .getAllByRole('heading')
+      .map((c) => c.textContent)
+
+  it('has one Stage building per Stage on its Island, saying how many open Items it holds', async () => {
     renderWorld()
-    const user = userEvent.setup()
-    const wishlist = await screen.findByRole('group', { name: 'Wishlist' })
+    const island = await screen.findByRole('group', {
+      name: 'Job Search 2027',
+    })
 
-    const object = within(wishlist).getByRole('button', { name: 'Item 1' })
-    // Tab until Item 1's object has focus, as a keyboard user would
-    while (document.activeElement !== object) await user.tab()
-    expect(object).toHaveFocus()
-
-    const summary = screen.getByRole('tooltip')
-    expect(object).toHaveAccessibleDescription(/Item 1/)
-    expect(summary).toHaveTextContent('Company: Company 1')
-    expect(summary).toHaveTextContent(/Next: Send CV/)
-
-    // Back to the Stage's name, which has no summary
-    await user.tab({ shift: true })
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    expect(
+      within(island)
+        .getAllByRole('button', { name: / open Items?$/ })
+        .map((b) => b.getAttribute('aria-label')),
+    ).toEqual(['Wishlist, 1 open Item', 'Applied, 5 open Items'])
   })
 
-  it("names only each Island's first Stage until the Island is chosen, then all, until all is shown again", async () => {
+  it('names no Stage until its Island is chosen by name, then all of them, until all is shown again', async () => {
     renderWorld()
     const user = userEvent.setup()
     const island = await screen.findByRole('button', {
       name: 'Focus on Job Search 2027',
     })
-    const names = () =>
-      screen
-        .queryAllByRole('button', { name: /^(Wishlist|Applied)$/ })
-        .map((b) => b.textContent)
 
-    expect(names()).toEqual(['Wishlist'])
+    expect(names()).toEqual(['', ''])
     expect(island).toHaveAttribute('aria-expanded', 'false')
 
-    await user.click(island)
+    // By keyboard, as by a click on the name
+    island.focus()
+    await user.keyboard('{Enter}')
     expect(names()).toEqual(['Wishlist', 'Applied'])
     expect(island).toHaveAttribute('aria-expanded', 'true')
 
     await user.click(screen.getByRole('button', { name: 'Show all' }))
-    expect(names()).toEqual(['Wishlist'])
+    expect(names()).toEqual(['', ''])
   })
 
-  it('shows a Cluster with the count of Items that do not fit, which opens the Board at that Stage', async () => {
+  it("shows an Island and names its Stages when the pointer chooses its Islet's ground", async () => {
+    renderWorld()
+    const island = await screen.findByRole('button', {
+      name: 'Focus on Job Search 2027',
+    })
+
+    act(() => pointer.onIsland(7))
+
+    expect(names()).toEqual(['Wishlist', 'Applied'])
+    expect(island).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('links a chosen Island to its whole Board', async () => {
     renderWorld()
     const user = userEvent.setup()
-    const applied = await screen.findByRole('group', { name: 'Applied' })
-
-    const objects = within(applied).getAllByRole('button', { name: /^Item/ })
-    expect(objects).toHaveLength(CLUSTER_THRESHOLD)
-    const cluster = within(applied).getByRole('button', {
-      name: '4 more Items in Applied',
+    const island = await screen.findByRole('button', {
+      name: 'Focus on Job Search 2027',
     })
-    expect(cluster).toHaveTextContent('+4')
+    const board = () =>
+      screen.queryByRole('button', {
+        name: 'Open the Board of Job Search 2027',
+      })
 
-    await user.click(cluster)
+    expect(board()).not.toBeInTheDocument()
+    await user.click(island)
+    await user.click(board()!)
 
-    const columns = within(
-      await screen.findByRole('list', { name: 'Stages' }),
-    ).getAllByRole('heading')
-    expect(columns.map((c) => c.textContent)).toEqual(['Applied'])
+    expect(await columns()).toEqual(['Wishlist', 'Applied'])
+  })
+
+  it('opens a Stage building chosen from the keyboard: the Board at its Stage, until there is a Zone view', async () => {
+    renderWorld()
+    const user = userEvent.setup()
+    const building = await screen.findByRole('button', {
+      name: 'Applied, 5 open Items',
+    })
+
+    // Tab until the building has focus, as a keyboard user would
+    while (document.activeElement !== building) await user.tab()
+    await user.keyboard('{Enter}')
+
+    expect(await columns()).toEqual(['Applied'])
     expect(screen.getByRole('link', { name: 'Show all Stages' })).toBeVisible()
   })
 
-  it('sums up an Item on hover too', async () => {
+  it('opens a Stage building chosen by the pointer the same way', async () => {
     renderWorld()
-    const user = userEvent.setup()
-    const wishlist = await screen.findByRole('group', { name: 'Wishlist' })
+    await screen.findByRole('button', { name: 'Focus on Job Search 2027' })
 
-    await user.hover(within(wishlist).getByRole('button', { name: 'Item 1' }))
+    act(() => pointer.onZone(7, 1))
 
-    expect(screen.getByRole('tooltip')).toHaveTextContent('Item 1')
+    expect(await columns()).toEqual(['Wishlist'])
   })
 
   it('shows an Archived Tracker as a Dormant Island that can be restored', async () => {
@@ -188,7 +222,6 @@ describe('World', () => {
       'GET /api/trackers/': { status: 200, body: [tracker] },
       'GET /api/trackers/?archived=true': { status: 200, body: [resting] },
       'GET /api/items/': { status: 200, body: [] },
-      'GET /api/tasks/upcoming/': { status: 200, body: [] },
       'GET /api/world/islands/': { status: 200, body: [] },
       'GET /api/world/home/': { status: 200, body: { milestones: 0 } },
       'POST /api/trackers/8/restore/': {

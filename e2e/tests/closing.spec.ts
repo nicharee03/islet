@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { signUp, uniqueEmail } from './helpers'
 
-test('close an Item as Rejected, see it leave the Board, find it under Closed, and see it in the World', async ({
+test('close an Item as Rejected, see it leave the Board, find it under Closed, and no longer counted in the World', async ({
   page,
 }) => {
   await signUp(page, uniqueEmail())
@@ -24,11 +24,11 @@ test('close an Item as Rejected, see it leave the Board, find it under Closed, a
   await expect(interview.getByRole('link', { name: 'Acme' })).toBeVisible()
   await expect(interview.getByText('Rejected')).toBeVisible()
 
-  // In the World it is no longer an object but an Outcome feature, where it ended up
+  // In the World its Stage's building no longer counts it among its open Items
   await page.getByRole('link', { name: 'World' }).click()
-  const zone = page
-    .getByRole('group', { name: 'Job Search 2027' })
-    .getByRole('group', { name: 'Interview', exact: true })
-  await expect(zone.getByRole('button', { name: 'Acme, Rejected' })).toHaveCount(1)
-  await expect(zone.getByRole('button', { name: 'Acme', exact: true })).toHaveCount(0)
+  await expect(
+    page
+      .getByRole('group', { name: 'Job Search 2027' })
+      .getByRole('button', { name: 'Interview, 0 open Items' }),
+  ).toHaveCount(1)
 })
