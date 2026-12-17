@@ -240,3 +240,5 @@ From past World issues. Each one is a rule a change must not break.
   skirt, no low leaves, no companion plants there: the building hides them (#246)
 - Lotus leaves curve as in the references. Seven shapes: flat, deep cup, ruffled, folded,
   heart, a dome whose rim droops, and one swept up on one side like a horn (#246)
+- An open lotus is a deep cup, not a flat daisy: each ring of petals stands clearly steeper
+  than the one outside it, and petals curve up along their length (#248)

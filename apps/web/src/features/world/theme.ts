@@ -2185,10 +2185,10 @@ export function createTheme(palette: Palette) {
     // Ring on ring, as a lotus is built: the outer petals lie open, each ring inside stands
     // steeper, and the innermost hug the heart
     for (const [n, tilt, long] of [
-      [8, 1.3, 1],
-      [8, 1.0, 0.95],
-      [6, 0.78, 0.8],
-      [5, 0.6, 0.6],
+      [8, 1.1, 1],
+      [8, 0.75, 0.95],
+      [6, 0.48, 0.82],
+      [5, 0.42, 0.5],
     ].filter((_, k) => fine || k < 3)) {
       const count = n + more
       const lean = tilt * spread * (0.15 + 0.85 * open)
@@ -2209,7 +2209,7 @@ export function createTheme(palette: Palette) {
         const round = 2 * Math.sqrt(Math.max(0, t * (1 - t))) + 0.001
         at.setX(i, (at.getX(i) / round) * broad)
         const u = at.getX(i) / (0.25 * size * wide)
-        at.setZ(i, at.getZ(i) - size * (0.1 * u * u + 0.06 * t * t))
+        at.setZ(i, at.getZ(i) - size * (0.1 * u * u + 0.11 * t * t))
         shade.copy(base).lerp(tip, Math.min(1, t ** 1.7 * blush * 1.15))
         shade.toArray(colours, i * 3)
       }
@@ -2239,9 +2239,9 @@ export function createTheme(palette: Palette) {
     if (open > 0.6)
       out.push(
         mesh(
-          new THREE.CylinderGeometry(0.2 * size, 0.1 * size, 0.2 * size, 8),
+          new THREE.CylinderGeometry(0.2 * size, 0.1 * size, 0.3 * size, 8),
           mat('gold', true),
-          [x, y + 0.14 * size, z],
+          [x, y + 0.19 * size, z],
         ),
         // A fringe of stamens round the heart
         mesh(
@@ -2254,7 +2254,7 @@ export function createTheme(palette: Palette) {
             true,
           ),
           mat('gold', true),
-          [x, y + 0.13 * size, z],
+          [x, y + 0.2 * size, z],
         ),
       )
     return out
