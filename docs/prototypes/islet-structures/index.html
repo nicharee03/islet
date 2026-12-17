@@ -11,9 +11,9 @@ p{margin:0 0 8px;color:var(--dim);max-width:76ch}
 label.toggle{display:inline-flex;align-items:center;gap:8px;margin:8px 0 6px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);cursor:pointer;font-weight:600}
 .lineup{margin:12px 0 0;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .lineup img{width:100%;display:block;cursor:zoom-in}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:16px;margin-top:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(480px,1fr));gap:16px;margin-top:12px}
 figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.views{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line)}
+.views{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px;background:var(--line)}
 .views img{width:100%;display:block;cursor:zoom-in}
 .marked{display:none}.show .marked{display:block}.show .bare{display:none}
 figcaption{padding:10px 14px 12px}figcaption b{display:block;font-size:16px}
@@ -113,8 +113,21 @@ const KEY = new Map(Object.entries(C).map(([k, v]) => [v, k]))
 const LIVING = new Set(['moss', 'leaf', 'lime', 'grass', 'grassDark', 'flower', 'olive', 'path', 'water', 'cloud'])
 const METAL = new Set(['roof', 'panel', 'teal', 'tech', 'gold', 'tank', 'cream', 'rockDark'])
 const MATS = { plain: new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: ramp }), aged: grime(false), rusted: grime(true) }
+// What gives light has a halo round it, so a lamp reads as lit and not as a yellow box
+const haloMat = new THREE.SpriteMaterial({ map: (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,238,180,0.85)'); g.addColorStop(0.3, 'rgba(255,214,120,0.38)'); g.addColorStop(1, 'rgba(255,196,90,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c) })(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })
+function lit(geo, color) {
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: color.clone().lerp(new THREE.Color('white'), 0.25), toneMapped: false }))
+  geo.computeBoundingSphere()
+  const h = new THREE.Sprite(haloMat)
+  h.scale.setScalar(Math.min(0.34, Math.max(0.14, geo.boundingSphere.radius * 4.5)))
+  m.userData.light = m.material.color.clone()
+  h.userData.c = geo.boundingSphere.center.clone()
+  h.position.copy(h.userData.c)
+  m.add(h)
+  return m
+}
 function mesh(geo, color, { foot = 0.42, glow = false, glass = false } = {}) {
-  if (glow) return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color }))
+  if (glow) return color === C.glow ? lit(geo, color) : new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color }))
   if (glass) return new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: color.clone().lerp(C.cloud, 0.3), transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }))
   const g = geo.index ? geo.toNonIndexed() : geo
   g.computeBoundingBox()
@@ -196,7 +209,7 @@ function tuktuk() {
     heap.map(([x, y, z, r], k) => ball(r, [C.flower, C.leaf, C.gold, C.flower, C.cream, C.leaf, C.flower][k], x, y, z, { foot: 0.25 })),
     // A tin awning off one side only, and a pinwheel on a pole
     sheet(0.3, 0.17, C.roof, -0.05, 0.27, 0.19, 0.5, 0.06, C.cream), box(0.01, 0.2, 0.01, C.wood, -0.18, 0, 0.26), box(0.01, 0.24, 0.01, C.wood, 0.08, 0, 0.27),
-    beam([-0.22, 0.14, -0.08], [-0.27, 0.8, -0.1], 0.008, C.wood), rotor(-0.27, 0.8, -0.085, 6, 0.13, [C.flower, C.gold, C.cream, C.roof, C.gold, C.cream]),
+    beam([-0.22, 0.14, -0.08], [-0.27, 0.8, -0.1], 0.008, C.wood), rotor(-0.27, 0.8, -0.085, 6, 0.18, [C.flower, C.gold, C.cream, C.roof, C.gold, C.cream]),
     // Buckets in one bunch, and the sign
     [[-0.12, 0.3, C.flower], [-0.04, 0.33, C.gold], [0.04, 0.3, C.cream], [-0.07, 0.38, C.flower]].map(([x, z, c]) => [cyl(0.026, 0.02, 0.045, C.rock, x, 0, z, 8), ball(0.03, c, x, 0.07, z, { foot: 0 })]),
     (() => { const b = box(0.09, 0.11, 0.01, C.cream, 0.2, 0, 0.3, -0.5); b.rotation.x = -0.25; return [b, box(0.06, 0.02, 0.012, C.roof, 0.2, 0.06, 0.307, -0.5)] })(),
@@ -233,7 +246,7 @@ function noodleCart() {
     // Somewhere to sit and eat
     box(0.13, 0.012, 0.1, C.wood, -0.04, 0.085, 0.25), [[-0.09, 0.21], [0.01, 0.21], [-0.09, 0.29], [0.01, 0.29]].map(([x, z]) => box(0.01, 0.085, 0.01, C.wood, x, 0, z)),
     cyl(0.022, 0.014, 0.02, C.cream, -0.06, 0.097, 0.25, 8, { foot: 0 }), cyl(0.022, 0.014, 0.02, C.teal, -0.01, 0.097, 0.27, 8, { foot: 0 }),
-    cyl(0.035, 0.03, 0.065, C.tank, -0.18, 0, 0.24, 8), cyl(0.035, 0.03, 0.065, C.tech, 0.1, 0, 0.27, 8),
+    cyl(0.035, 0.03, 0.065, C.roof, -0.18, 0, 0.24, 8), cyl(0.035, 0.03, 0.065, C.roof, 0.1, 0, 0.27, 8),
     (() => { const s = box(0.08, 0.11, 0.01, DARK, 0.27, 0, 0.14, -0.4); s.rotation.x = -0.2; return [s, box(0.05, 0.012, 0.012, C.cream, 0.27, 0.07, 0.146, -0.4), box(0.04, 0.012, 0.012, C.gold, 0.27, 0.045, 0.151, -0.4)] })(),
     tuft(-0.2, -0.02), tuft(0.22, -0.12, 0.9), tuft(0.16, 0.3, 0.8),
   ], 0.25)
@@ -258,8 +271,8 @@ function busStop() {
     [[-0.2, -0.12, 0.07], [0.06, -0.2, 0.06], [-0.22, -0.02, 0.05], [0.1, -0.06, 0.055]].map(([x, z, r], k) => ball(r, k % 2 ? C.path : C.rockDark, x, 0.02, z, { foot: 0.3 })),
     beam([0.25, 0, -0.26], [0.1, 0.5, -0.16], 0.016, C.wood), beam([-0.34, 0, -0.18], [-0.19, 0.42, -0.14], 0.016, C.wood),
     // The station clock on its tail: stopped. The roof of the bus has gone to garden
-    box(0.03, 0.12, 0.03, C.rockDark, -0.01, 0.62, -0.06), disc(0.118, 0.014, C.roof, -0.01, 0.83, -0.062), disc(0.096, 0.018, C.cream, -0.01, 0.83, -0.056, { foot: 0 }),
-    beam([-0.01, 0.83, -0.044], [-0.01, 0.9, -0.044], 0.006, DARK), beam([-0.01, 0.83, -0.044], [0.035, 0.81, -0.044], 0.006, DARK), cone(0.07, 0.05, C.teal, -0.01, 0.945, -0.06, 4),
+    box(0.03, 0.14, 0.03, C.rockDark, -0.01, 0.62, -0.06), disc(0.18, 0.014, C.roof, -0.01, 0.91, -0.062), disc(0.15, 0.018, C.cream, -0.01, 0.91, -0.056, { foot: 0 }),
+    beam([-0.01, 0.91, -0.044], [-0.01, 1.02, -0.044], 0.008, DARK), beam([-0.01, 0.91, -0.044], [0.07, 0.88, -0.044], 0.008, DARK), cone(0.1, 0.08, C.teal, -0.01, 1.09, -0.06, 4),
     bush(0.06, -0.12, 0.66, -0.12, 0), bush(0.045, 0.1, 0.63, -0.14, 2), ball(0.018, C.flower, -0.14, 0.72, -0.08, { foot: 0 }), aerial(0.1, 0.62, -0.02, 0.2),
     // The shelter: one sheet of tin on two posts, the bench, a case left behind and the cat that lives there
     sheet(0.46, 0.22, C.teal, -0.06, 0.345, 0.11, 0.28, 0, C.cream), box(0.012, 0.31, 0.012, C.rockDark, -0.27, 0, 0.2), box(0.012, 0.31, 0.012, C.rockDark, 0.15, 0, 0.2),
@@ -274,8 +287,8 @@ function busStop() {
 // 4. Wheels that stayed
 function tramTeaHouse() {
   const roof = at(mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.68, 10, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).scale(1, 0.5, 1), C.teal, { foot: 0.2 }), 0, 0.275, 0)
-  const pot = at(mesh(new THREE.SphereGeometry(0.135, 10, 6).scale(1, 0.85, 1), C.gold, { foot: 0.3 }), -0.12, 0.5, 0)
-  const handle = at(mesh(new THREE.TorusGeometry(0.06, 0.018, 5, 10), C.gold, { foot: 0 }), -0.27, 0.5, 0)
+  const pot = at(mesh(new THREE.SphereGeometry(0.135, 10, 6).scale(1.5, 1.3, 1.5), C.gold, { foot: 0.3 }), -0.12, 0.52, 0)
+  const handle = at(mesh(new THREE.TorusGeometry(0.075, 0.024, 5, 10), C.gold, { foot: 0 }), -0.33, 0.53, 0)
   return group([
     // The tram: one long fat car, rust below and cream above, under a roof too big for it
     box(0.6, 0.045, 0.2, DARK, 0, 0.012, 0), box(0.62, 0.1, 0.24, C.roof, 0, 0.05, 0), box(0.62, 0.125, 0.24, C.cream, 0, 0.15, 0), box(0.63, 0.014, 0.246, C.gold, 0, 0.146, 0, 0, { foot: 0 }),
@@ -283,13 +296,13 @@ function tramTeaHouse() {
     [-0.24, -0.12, 0, 0.12].map((x) => box(0.085, 0.075, 0.008, C.glow, x, 0.17, 0.121, 0, { glow: true })), box(0.08, 0.19, 0.008, DARK, 0.24, 0.06, 0.121), box(0.006, 0.08, 0.16, C.glow, 0.311, 0.165, 0, 0, { glow: true }), box(0.006, 0.08, 0.16, C.glow, -0.311, 0.165, 0, 0, { glow: true }),
     wheel(0.045, 0.02, -0.2, 0.115, 0.025), wheel(0.045, 0.02, 0.2, 0.115, 0.025), box(0.12, 0.03, 0.07, C.wood, 0.24, 0, 0.17), box(0.12, 0.055, 0.035, C.wood, 0.24, 0, 0.15),
     // The teapot: an old tank, the biggest thing after the car
-    cyl(0.09, 0.11, 0.05, C.rockDark, -0.12, 0.345, 0, 10), pot, handle, beam([-0.02, 0.48, 0], [0.09, 0.6, 0], 0.028, C.gold, 6), cyl(0.06, 0.07, 0.025, C.roof, -0.12, 0.61, 0, 10), ball(0.025, C.roof, -0.12, 0.655, 0, { foot: 0 }), steam(0.11, 0.66, 0),
+    cyl(0.09, 0.11, 0.05, C.rockDark, -0.12, 0.345, 0, 10), pot, handle, beam([0.05, 0.5, 0], [0.22, 0.74, 0], 0.036, C.gold, 6), cyl(0.07, 0.09, 0.03, C.roof, -0.12, 0.69, 0, 10), ball(0.035, C.roof, -0.12, 0.745, 0, { foot: 0 }), steam(0.24, 0.8, 0),
     pipe([[0.24, 0.33, -0.04], [0.24, 0.5, -0.04]], 0.014, C.rockDark), cone(0.03, 0.03, C.rockDark, 0.24, 0.5, -0.04, 6),
     // Where people sit: an awning, a table, tea bushes in a planter
     sheet(0.32, 0.15, C.roof, -0.1, 0.255, 0.21, 0.4, 0, C.cream), box(0.01, 0.22, 0.01, C.wood, -0.25, 0, 0.27), box(0.01, 0.22, 0.01, C.wood, 0.05, 0, 0.27),
     cyl(0.05, 0.05, 0.012, C.wood, -0.14, 0.07, 0.22, 8), cyl(0.01, 0.01, 0.07, C.wood, -0.14, 0, 0.22, 6), cyl(0.012, 0.012, 0.02, C.cream, -0.14, 0.082, 0.22, 6, { foot: 0 }), cyl(0.025, 0.025, 0.04, C.teal, -0.22, 0, 0.2, 8), cyl(0.025, 0.025, 0.04, C.teal, -0.05, 0, 0.2, 8),
     box(0.22, 0.045, 0.06, C.wood, -0.1, 0, 0.33), [-0.17, -0.1, -0.03].map((x, k) => bush(0.04, x, 0.07, 0.33, k)),
-    sign(0.17, 0.055, C.panel, 0.1, 0.33, 0.1, 0, 0.03), ladder([-0.38, 0, 0.04], [-0.335, 0.29, 0.04], 0.08),
+    sign(0.14, 0.055, C.panel, 0.2, 0.33, 0.11, 0, 0.03), ladder([-0.38, 0, 0.04], [-0.335, 0.29, 0.04], 0.08),
     tyres(0.34, -0.14, 2), tuft(0.34, 0.1), tuft(-0.34, -0.14, 0.9), tuft(0.1, -0.2, 0.8),
   ], 0.35)
 }
@@ -301,10 +314,10 @@ function apiary() {
   const legs = [[-1, -1], [1, -1], [1, 1], [-1, 1]]
   return group([
     // The tank: one fat ball under a hat, on four splayed legs
-    tilt([at(mesh(new THREE.SphereGeometry(0.21, 10, 6).scale(1, 0.88, 1), C.tank, { foot: 0.3 }), 0, 0.57, 0), cyl(0.213, 0.213, 0.025, C.roof, 0, 0.555, 0, 10, { foot: 0 }),
-    tilt([cyl(0.17, 0.17, 0.012, DARK, 0, 0.725, 0, 10, { foot: 0 }), cone(0.18, 0.13, C.roof, 0, 0.735, 0, 10), beam([0, 0.86, 0], [0, 0.96, 0], 0.007, C.rockDark), ball(0.025, C.gold, 0, 0.97, 0, { foot: 0 })], -0.14, 0, [-0.07, 0.02, 0]),
-    disc(0.07, 0.012, C.glow, 0, 0.57, 0.208, { glow: true }), ring(0.074, 0.015, C.gold, 0, 0.57, 0.213)], -0.1, 0.04, [-0.03, 0, 0]),
-    legs.map(([a, b]) => beam([a * 0.21, 0, b * 0.21], [a * 0.12, 0.44, b * 0.12], 0.02, rust)),
+    tilt([at(mesh(new THREE.SphereGeometry(0.21, 10, 6).scale(1.25, 1.15, 1.25), C.tank, { foot: 0.3 }), 0, 0.57, 0), cyl(0.266, 0.266, 0.025, C.roof, 0, 0.555, 0, 10, { foot: 0 }),
+    tilt([cyl(0.13, 0.13, 0.012, DARK, 0, 0.775, 0, 10, { foot: 0 }), cone(0.14, 0.24, C.roof, 0, 0.785, 0, 10), beam([0, 1.02, 0], [0, 1.1, 0], 0.007, C.rockDark), ball(0.025, C.gold, 0, 1.11, 0, { foot: 0 })], -0.14, 0, [-0.07, 0.07, 0]),
+    disc(0.085, 0.012, C.glow, 0, 0.57, 0.26, { glow: true }), ring(0.09, 0.017, C.gold, 0, 0.57, 0.265)], -0.1, 0.04, [-0.03, 0, 0]),
+    legs.map(([a, b]) => beam([a * 0.19, 0, b * 0.19], [a * 0.1, 0.4, b * 0.1], 0.012, rust)),
     legs.map(([a, b], k) => { const [c, d] = legs[(k + 1) % 4]; return beam([a * 0.17, 0.2, b * 0.17], [c * 0.17, 0.2, d * 0.17], 0.01, rust) }),
     beam([-0.2, 0.02, 0.2], [0.14, 0.38, 0.14], 0.008, rust), beam([0.2, 0.02, 0.2], [-0.14, 0.38, 0.14], 0.008, rust), cyl(0.03, 0.03, 0.4, C.rockDark, 0, 0, 0, 8),
     drum(0.2, 0.2, 0.02, C.wood, 0, 0.32, 0), ladder([0.3, 0, 0.1], [0.2, 0.33, 0.06], 0.08),
@@ -339,8 +352,8 @@ function conservatory() {
     cyl(0.186, 0.186, 0.02, C.rockDark, 0, 0.68, -0.04, 10, { foot: 0 }), cyl(0.186, 0.186, 0.02, C.rockDark, 0, 0.88, -0.04, 10, { foot: 0 }),
     disc(0.05, 0.012, C.glow, 0, 0.78, 0.142, { glow: true }), ring(0.052, 0.01, C.gold, 0, 0.78, 0.146),
     beam([T[0], T[1], T[2]], [0.06, 1.24, -0.02], 0.032, C.wood, 6), beam([0.06, 1.24, -0.02], [-0.06, 1.36, 0.02], 0.018, C.wood, 6),
-    [[0.08, 1.36, -0.02, 0.17], [-0.11, 1.4, 0.04, 0.12], [0.21, 1.28, 0.04, 0.11], [0.02, 1.5, 0, 0.11]].map(([x, y, z, r], k) => ball(r, [C.leaf, C.moss, C.lime, C.leaf][k], x, y, z, { foot: 0.25 })),
-    [[0.17, 1.46, 0.1], [-0.15, 1.47, 0.1], [0.02, 1.3, 0.17], [0.28, 1.32, 0.1]].map(([x, y, z]) => ball(0.03, C.flower, x, y, z, { foot: 0 }))], -0.09, 0, [-0.17, 0.02, 0]),
+    [[0.08, 1.4, -0.02, 0.23], [-0.16, 1.44, 0.04, 0.16], [0.28, 1.3, 0.04, 0.15], [0.02, 1.6, 0, 0.15]].map(([x, y, z, r], k) => ball(r, [C.leaf, C.moss, C.lime, C.leaf][k], x, y, z, { foot: 0.25 })),
+    [[0.2, 1.52, 0.14], [-0.2, 1.52, 0.14], [0.02, 1.34, 0.2], [0.36, 1.36, 0.12], [0.04, 1.72, 0.06]].map(([x, y, z]) => ball(0.03, C.flower, x, y, z, { foot: 0 }))], -0.09, 0, [-0.17, 0.02, 0]),
     ladder([-0.45, 0, 0.08], [-0.375, 0.56, 0.08], 0.1), pipe([[0.06, 0.74, -0.04], [0.25, 0.74, -0.04], [0.25, 0.3, -0.04]], 0.016, C.rockDark),
     // The glass house on its side, where the seedlings are raised
     box(0.33, 0.1, 0.37, C.rock, 0.36, 0, 0.04), vault, [0.2, 0.36, 0.52].map((x) => at(mesh(new THREE.TorusGeometry(0.172, 0.013, 4, 10, Math.PI).rotateY(Math.PI / 2), C.cream, { foot: 0.1 }), x, 0.1, 0.04)), beam([0.2, 0.272, 0.04], [0.52, 0.272, 0.04], 0.009, C.cream),
@@ -353,22 +366,22 @@ function conservatory() {
 
 // 7. Seen from everywhere
 function windmill() {
-  const sails = group([[C.cream, C.cream, C.cream, null].map((cloth, k) => { const g = group([beam([0, 0, 0], [0, 0.54, 0], 0.016, C.wood), beam([0.18, 0.12, 0], [0.18, 0.53, 0], 0.008, C.wood), [0.12, 0.26, 0.4, 0.53].map((y) => beam([0, y, 0], [0.18, y, 0], 0.007, C.wood)), cloth ? box(0.17, k === 1 ? 0.22 : 0.4, 0.008, cloth, 0.092, 0.125, 0.006, 0, { foot: 0.15 }) : []]); g.rotation.z = k * Math.PI / 2; return g }), ball(0.05, C.rockDark, 0, 0, 0, { foot: 0 })])
+  const sails = group([[C.cream, C.cream, C.cream, null].map((cloth, k) => { const g = group([beam([0, 0, 0], [0, 0.54, 0], 0.016, C.wood), beam([0.18, 0.12, 0], [0.18, 0.53, 0], 0.008, C.wood), [0.12, 0.26, 0.4, 0.53].map((y) => beam([0, y, 0], [0.18, y, 0], 0.007, C.wood)), cloth ? box(0.17, k === 1 ? 0.22 : 0.4, 0.008, cloth, 0.092, 0.125, 0.006, 0, { foot: 0.15 }) : []]); g.rotation.z = k * Math.PI / 2; g.scale.setScalar([1.15, 0.8, 1, 0.9][k]); return g }), ball(0.05, C.rockDark, 0, 0, 0, { foot: 0 })])
   sails.position.set(0, 0.94, 0.27)
   sails.rotation.set(-0.08, 0, 0.5)
   const rail = at(mesh(new THREE.TorusGeometry(0.33, 0.006, 4, 16).rotateX(Math.PI / 2), C.wood, { foot: 0 }), 0, 0.35, 0)
   return group([
-    drum(0.36, 0.4, 0.08, C.rock, 0, 0, 0), tilt([drum(0.17, 0.3, 0.8, C.teal, 0, 0.06, 0),
+    drum(0.24, 0.3, 0.08, C.rock, 0, 0, 0), tilt([drum(0.2, 0.13, 0.8, C.teal, 0, 0.06, 0),
     // The cap: a hat too big for it
-    drum(0.21, 0.25, 0.1, C.roof, 0, 0.84, 0), cone(0.26, 0.24, C.roof, 0, 0.93, 0, 8), beam([0, 0.94, 0.1], [0, 0.94, 0.3], 0.02, C.rockDark),
-    beam([0, 1.15, 0], [0, 1.34, 0], 0.007, C.rockDark), box(0.09, 0.05, 0.006, C.gold, 0.05, 1.27, 0, 0, { foot: 0 }),
+    drum(0.3, 0.22, 0.1, C.roof, 0, 0.84, 0), cone(0.31, 0.36, C.roof, 0, 0.94, 0, 8), beam([0, 0.94, 0.1], [0, 0.94, 0.3], 0.02, C.rockDark),
+    beam([0, 1.28, 0], [0, 1.46, 0], 0.007, C.rockDark), box(0.09, 0.05, 0.006, C.gold, 0.05, 1.4, 0, 0, { foot: 0 }),
     sails,
     // The walkway half way up, on struts, and the hut hung off it
-    drum(0.34, 0.34, 0.022, C.wood, 0, 0.26, 0), rail, Array.from({ length: 8 }, (_, k) => { const a = k * Math.PI / 4; const [x, z] = [Math.sin(a), Math.cos(a)]; return [beam([x * 0.27, 0.12, z * 0.27], [x * 0.32, 0.26, z * 0.32], 0.01, C.wood), box(0.012, 0.08, 0.012, C.wood, x * 0.33, 0.27, z * 0.33)] }),
+    drum(0.34, 0.34, 0.022, C.wood, 0, 0.26, 0), rail, Array.from({ length: 8 }, (_, k) => { const a = k * Math.PI / 4; const [x, z] = [Math.sin(a), Math.cos(a)]; return [beam([x * 0.14, 0.1, z * 0.14], [x * 0.32, 0.26, z * 0.32], 0.01, C.wood), box(0.012, 0.08, 0.012, C.wood, x * 0.33, 0.27, z * 0.33)] }),
     shack(0.17, 0.15, 0.15, -0.37, 0.275, -0.02, { wall: C.wood, trim: C.rockDark, roofA: C.roof, roofB: C.tech, lean: 0.08, stack: false }), beam([-0.27, 0.08, -0.02], [-0.42, 0.27, -0.02], 0.012, C.wood),
     // Plates where the wall was mended, and the way in
-    box(0.14, 0.15, 0.01, C.cream, 0.0, 0.5, 0.213), win(0.06, 0.08, 0, 0.535, 0.218), box(0.11, 0.12, 0.01, C.roof, 0.03, 0.2, 0.262).rotateX(-0.16),
-    doorway(0.1, 0.17, -0.06, 0.285), sheet(0.2, 0.1, C.roof, -0.06, 0.235, 0.335, 0.5, 0, C.cream),
+    box(0.14, 0.15, 0.01, C.cream, 0.0, 0.5, 0.162), win(0.06, 0.08, 0, 0.535, 0.167), box(0.11, 0.12, 0.01, C.roof, 0.05, 0.66, 0.177),
+    doorway(0.08, 0.15, 0, 0.133), sheet(0.17, 0.1, C.roof, 0, 0.22, 0.19, 0.5, 0, C.cream),
     ladder([0.46, 0, 0.1], [0.345, 0.27, 0.08], 0.09)], 0.075, 0.03, [0, 0, 0]),
     // Sacks, a millstone, and what has grown up the back
     [[0.2, 0.36, 0.05], [0.27, 0.33, 0.045], [0.23, 0.35, 0.04]].map(([x, z, r], k) => ball(r, C.cream, x, 0.04 + (k === 2 ? 0.07 : 0), z, { foot: 0.3 })),
@@ -382,17 +395,18 @@ function observatory() {
   const scope = group([cyl(0.075, 0.095, 0.56, C.gold, 0, 0, 0, 10), cyl(0.102, 0.102, 0.05, C.cream, 0, 0.1, 0, 10, { foot: 0 }), cyl(0.088, 0.088, 0.04, C.cream, 0, 0.36, 0, 10, { foot: 0 }), cyl(0.125, 0.1, 0.11, C.cream, 0, 0.54, 0, 10), cyl(0.105, 0.105, 0.012, C.glow, 0, 0.645, 0, 10, { glow: true }), cyl(0.028, 0.028, 0.22, C.gold, 0.11, 0.22, 0, 8)])
   scope.position.set(0.0, 0.62, 0.04)
   scope.rotation.set(0.12, 0, -0.8)
-  const port = (a, y) => { const g = group([disc(0.045, 0.012, C.glow, 0, 0, 0, { glow: true }), ring(0.048, 0.011, C.panel, 0, 0, 0.004)], a); g.position.set(Math.sin(a) * 0.338, y, Math.cos(a) * 0.338); return g }
+  scope.scale.set(1.35, 1.25, 1.35)
+  const port = (a, y) => { const g = group([disc(0.045, 0.012, C.glow, 0, 0, 0, { glow: true }), ring(0.048, 0.011, C.panel, 0, 0, 0.004)], a); g.position.set(Math.sin(a) * 0.262, y, Math.cos(a) * 0.262); return g }
   const rail = at(mesh(new THREE.TorusGeometry(0.41, 0.006, 4, 18).rotateX(Math.PI / 2), C.wood, { foot: 0 }), 0, 0.57, 0)
   return group([
-    drum(0.46, 0.5, 0.07, C.rock, 0, 0, 0, 10), drum(0.33, 0.36, 0.4, C.cream, 0, 0.07, 0, 10),
+    drum(0.3, 0.36, 0.07, C.rock, 0, 0, 0, 10), drum(0.32, 0.2, 0.4, C.cream, 0, 0.07, 0, 10),
     // The gallery and the dome
     drum(0.43, 0.43, 0.025, C.wood, 0, 0.47, 0, 10), rail, Array.from({ length: 10 }, (_, k) => { const a = k * Math.PI / 5; return box(0.012, 0.08, 0.012, C.wood, Math.sin(a) * 0.41, 0.49, Math.cos(a) * 0.41) }),
     tilt([drum(0.35, 0.35, 0.06, C.panel, 0, 0.495, 0, 10), at(mesh(new THREE.SphereGeometry(0.35, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), C.panel, { foot: 0.25 }), 0, 0.55, 0),
     [0.35, 1.4, 2.45].map((a) => { const m = at(mesh(new THREE.TorusGeometry(0.353, 0.009, 4, 12, Math.PI), C.cream, { foot: 0 }), 0, 0.55, 0); m.rotation.y = a; return m }),
     scope], 0.05, 0, [0.07, 0, -0.03]),
     shack(0.2, 0.17, 0.18, -0.36, 0.495, -0.08, { wall: C.wood, trim: C.rockDark, roofA: C.roof, roofB: C.panel, ry: 0.2, lean: 0.1, stack: false }), beam([-0.3, 0.2, -0.08], [-0.44, 0.49, -0.08], 0.014, C.wood), beam([-0.3, 0.2, 0.02], [-0.42, 0.49, 0.0], 0.014, C.wood),
-    port(-0.75, 0.3), port(0.75, 0.3), port(1.5, 0.3), doorway(0.11, 0.21, 0, 0.345, C.panel), sheet(0.22, 0.11, C.roof, 0, 0.285, 0.4, 0.5, 0, C.cream),
+    port(-0.75, 0.3), port(0.75, 0.3), port(1.5, 0.3), doorway(0.09, 0.17, 0, 0.215, C.panel), sheet(0.2, 0.11, C.roof, 0, 0.25, 0.29, 0.5, 0, C.cream),
     ladder([0.56, 0, 0.16], [0.42, 0.48, 0.12], 0.1),
     // The keeper's hut, and a wind pylon for power
     shack(0.2, 0.19, 0.18, -0.37, 0, 0.17, { wall: C.wood, trim: C.rockDark, roofA: C.panel, roofB: C.roof, ry: 0.3, lean: -0.06, door: true }),
@@ -425,7 +439,7 @@ function dockHouse() {
   const rust = C.roof.clone().lerp(C.rockDark, 0.5)
   const arm = (d) => [beam([0, 0.12, 0], [d * 0.17, 0.09, 0], 0.06, rust, 6), beam([d * 0.17, 0.09, 0], [d * 0.31, 0.22, 0], 0.055, rust, 6), beam([d * 0.31, 0.22, 0], [d * 0.35, 0.44, 0], 0.045, rust, 6), (() => { const f = cone(0.085, 0.16, rust, d * 0.35, 0.42, 0, 4); f.scale.z = 0.45; return f })()]
   const lit = (a) => { const g = group([box(0.07, 0.06, 0.008, C.glow, 0, 0, 0, 0, { glow: true }), box(0.09, 0.012, 0.014, C.cream, 0, -0.012, 0.004, 0, { foot: 0 })], a); g.position.set(Math.sin(a) * 0.236, 0.125, Math.cos(a) * 0.236); return g }
-  const hoop = at(mesh(new THREE.TorusGeometry(0.1, 0.034, 5, 12), rust, { foot: 0 }), 0, 1.16, 0)
+  const hoop = at(mesh(new THREE.TorusGeometry(0.15, 0.045, 5, 12), rust, { foot: 0 }), 0, 1.22, 0)
   return group([
     // A round deck on stilts
     Array.from({ length: 6 }, (_, k) => cyl(0.016, 0.016, 0.08, C.wood, Math.sin(k * Math.PI / 3 + 0.3) * 0.33, 0, Math.cos(k * Math.PI / 3 + 0.3) * 0.33, 6)), drum(0.39, 0.39, 0.025, C.wood, 0, 0.07, 0, 10),
@@ -534,16 +548,16 @@ const added = {
     cyl(0.03, 0.03, 0.1, C.roof, 0.2, 0, -0.13, 8), ball(0.022, C.roof, 0.2, 0.105, -0.13, { foot: 0 }), pipe([[0.2, 0.12, -0.13], [0.2, 0.2, -0.13], [0.12, 0.22, -0.08]], 0.005, DARK),
     pipe([[0.14, 0.26, -0.08], [0.14, 0.5, -0.08], [0.18, 0.54, -0.08]], 0.009, C.rockDark), cone(0.02, 0.02, C.rockDark, 0.19, 0.55, -0.08, 6),
     sign(0.15, 0.055, C.teal, -0.08, 0.362, -0.07, 0, 0.02),
-    patch(0.08, 0.06, C.panel, 0.07, 0.14, 0.087), patch(0.06, 0.05, C.tank, -0.09, 0.15, 0.087), patch(0.07, 0.06, C.tech, -0.151, 0.14, 0, Math.PI / 2),
+    patch(0.08, 0.06, C.cream, 0.07, 0.14, 0.087),
     box(0.05, 0.04, 0.035, DARK, -0.2, 0, -0.12), beam([-0.2, 0.04, -0.12], [-0.04, 0.3, -0.17], 0.003, DARK),
     tyres(-0.27, 0.06, 2),
     beam([0.22, 0, -0.12], [0.2, 0.86, -0.12], 0.018, C.rockDark), beam([0.31, 0, -0.17], [0.21, 0.55, -0.12], 0.01, C.rockDark), beam([0.14, 0, -0.2], [0.2, 0.5, -0.12], 0.01, C.rockDark),
-    [-0.22, -0.14, -0.06, 0.02, 0.1].map((x, k) => box(0.075, 0.3 + (k % 3) * 0.04, 0.012, [C.wood, C.tank, C.wood, C.teal, C.tech][k], x, 0, -0.2 + (k % 2) * 0.006, 0, { foot: 0.5 })),
+    [-0.22, -0.14, -0.06, 0.02, 0.1].map((x, k) => box(0.075, 0.3 + (k % 3) * 0.04, 0.012, [C.wood, C.wood, C.olive, C.wood, C.wood][k], x, 0, -0.2 + (k % 2) * 0.006, 0, { foot: 0.5 })),
     box(0.3, 0.012, 0.05, C.wood, -0.06, 0.2, -0.17), box(0.3, 0.012, 0.05, C.wood, -0.06, 0.29, -0.17), [-0.17, -0.11, -0.04, 0.03].map((x, k) => cyl(0.016, 0.016, 0.035, [C.gold, C.roof, C.cream, C.teal][k], x, 0.212, -0.17, 6, { foot: 0 })), [-0.15, -0.07, 0.02].map((x, k) => cyl(0.018, 0.014, 0.02, [C.cream, C.teal, C.cream][k], x, 0.302, -0.17, 6, { foot: 0 })),
     bunting([0.2, 0.84, -0.12], [-0.27, 0.12, 0.08], 7, 0.1), [0.25, 0.5, 0.75].map((t) => lamp(0.03, 0.2 - 0.4 * t, 0.78 - 0.3 * t - 0.03, -0.12 + 0.3 * t)),
-    at(mesh(new THREE.SphereGeometry(0.14, 10, 4, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), C.cream, { foot: 0.25 }), 0.2, 1.0, -0.12), cyl(0.143, 0.143, 0.025, C.roof, 0.2, 0.985, -0.12, 10, { foot: 0 }),
-    [[0.16, -0.1], [0.24, -0.15], [0.2, -0.07], [0.14, -0.16], [0.25, -0.09]].map(([x, z], k) => ball(0.045, k % 2 ? C.gold : C.cream, x, 1.0, z, { foot: 0 })),
-    beam([0.22, 1.0, -0.12], [0.02, 1.26, -0.1], 0.007, C.wood), beam([0.24, 1.0, -0.14], [0.07, 1.28, -0.16], 0.007, C.wood), steam(0.26, 1.08, -0.12),
+    at(mesh(new THREE.SphereGeometry(0.2, 10, 4, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), C.cream, { foot: 0.25 }), 0.16, 1.04, -0.1), cyl(0.204, 0.204, 0.03, C.roof, 0.16, 1.02, -0.1, 10, { foot: 0 }),
+    [[0.1, -0.08], [0.24, -0.15], [0.17, -0.02], [0.08, -0.17], [0.26, -0.05], [0.17, -0.12]].map(([x, z], k) => ball(0.06, k % 2 ? C.gold : C.cream, x, 1.05, z, { foot: 0 })),
+    beam([0.2, 1.04, -0.1], [-0.08, 1.42, -0.08], 0.011, C.wood), beam([0.23, 1.04, -0.13], [-0.01, 1.45, -0.15], 0.011, C.wood), steam(0.26, 1.14, -0.1),
   ],
   busStop: () => [],
   tramTeaHouse: () => [],
@@ -586,19 +600,19 @@ function foodTruck() {
   horn.position.set(0.1, 0.33, 0.07)
   return group([
     [[-0.16, 0.115], [-0.16, -0.115], [0.2, 0.115], [0.2, -0.115]].map(([x, z], k) => wheel(0.05, 0.03, x, z, k === 0 ? 0.02 : 0)),
-    box(0.36, 0.23, 0.22, C.cream, -0.05, 0.05), box(0.365, 0.07, 0.225, C.teal, -0.05, 0.05), box(0.365, 0.03, 0.225, C.flower, -0.05, 0.12),
-    box(0.15, 0.17, 0.21, C.tank, 0.2, 0.05), box(0.07, 0.09, 0.2, C.roof, 0.3, 0.05), box(0.012, 0.09, 0.18, C.panel, 0.277, 0.14, 0, 0, { glass: true }), box(0.08, 0.02, 0.22, C.rockDark, 0.31, 0.04),
+    box(0.36, 0.23, 0.22, C.cream, -0.05, 0.05), box(0.365, 0.07, 0.225, C.teal, -0.05, 0.05), box(0.365, 0.03, 0.225, C.roof, -0.05, 0.12),
+    box(0.15, 0.17, 0.21, C.cream, 0.2, 0.05), box(0.07, 0.09, 0.2, C.roof, 0.3, 0.05), box(0.012, 0.09, 0.18, C.panel, 0.277, 0.14, 0, 0, { glass: true }), box(0.08, 0.02, 0.22, C.rockDark, 0.31, 0.04),
     [-0.07, 0.07].map((z) => at(mesh(new THREE.IcosahedronGeometry(0.02, 0), C.glow, { glow: true }), 0.338, 0.1, z)),
     // The hatch, its shelf and awning
     box(0.15, 0.09, 0.006, DARK, -0.07, 0.17, 0.111), box(0.17, 0.012, 0.05, C.wood, -0.07, 0.155, 0.135), sheet(0.19, 0.08, C.roof, -0.07, 0.285, 0.14, 0.5, 0, C.cream),
     cyl(0.012, 0.01, 0.022, C.roof, -0.11, 0.167, 0.135, 6, { foot: 0 }), cyl(0.012, 0.01, 0.022, C.cream, -0.03, 0.167, 0.14, 6, { foot: 0 }),
-    [[0.05, 0.1, C.gold], [0.1, 0.19, C.flower], [-0.18, 0.2, C.teal], [0.04, 0.2, C.panel], [-0.2, 0.09, C.tech]].map(([x, y, k]) => box(0.035, 0.035, 0.005, k, x, y, 0.112, 0, { foot: 0 })),
+    [[0.05, 0.1, C.gold], [0.04, 0.2, C.roof]].map(([x, y, k]) => box(0.035, 0.035, 0.005, k, x, y, 0.112, 0, { foot: 0 })),
     patch(0.09, 0.08, C.tech, -0.232, 0.1, 0.0, Math.PI / 2), patch(0.1, 0.06, C.olive, -0.1, 0.07, -0.112),
     // What shows from far off: a sign far too big for the roof, speakers, a horn
     box(0.3, 0.012, 0.18, C.rockDark, -0.04, 0.285, 0), [[-0.16, -0.06], [0.08, -0.06]].map(([x, z]) => [beam([x, 0.29, z], [x + 0.02, 0.55, z], 0.007, DARK), beam([x, 0.29, z + 0.1], [x + 0.02, 0.45, z], 0.005, DARK)]),
     box(0.34, 0.15, 0.02, C.teal, -0.04, 0.42, -0.06), [-0.12, -0.04, 0.04].map((x, k) => box(0.06, 0.07, 0.024, [C.cream, C.gold, C.cream][k], x, 0.47, -0.058, 0, { foot: 0 })),
-    at(mesh(new THREE.SphereGeometry(0.1, 8, 5).scale(1.6, 0.7, 0.6), C.tech), -0.04, 0.63, -0.06), at(mesh(new THREE.SphereGeometry(0.09, 8, 5).scale(1.75, 0.45, 0.5), C.roof), -0.04, 0.655, -0.04), beads([-0.16, 0.7, -0.03], [0.08, 0.7, -0.03], 9, -0.015, [C.gold]),
-    [0, 1, 2].map((k) => cone(0.03, 0.07, C.gold, 0.11 + k * 0.035, 0.57 + (k === 1 ? 0.02 : 0), -0.06, 4, { foot: 0 })),
+    at(mesh(new THREE.SphereGeometry(0.1, 8, 5).scale(2.3, 1.05, 0.95), C.tech), -0.04, 0.67, -0.06), at(mesh(new THREE.SphereGeometry(0.09, 8, 5).scale(2.6, 0.66, 0.75), C.roof), -0.04, 0.71, -0.04), beads([-0.22, 0.78, -0.02], [0.14, 0.78, -0.02], 11, -0.02, [C.gold]),
+    [0, 1, 2].map((k) => cone(0.03, 0.07, C.gold, -0.08 + k * 0.04, 0.8 + (k === 1 ? 0.025 : 0), -0.05, 4, { foot: 0 })),
     box(0.09, 0.16, 0.08, DARK, -0.18, 0.297, 0.04), [0.34, 0.41].map((y) => at(mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.008, 8).rotateX(Math.PI / 2), C.rock, { foot: 0 }), -0.18, y, 0.082)), horn,
     // A fridge with a television on it, and the pole the power comes down
     box(0.09, 0.17, 0.08, C.roof, 0.14, 0, 0.27, -0.3), box(0.092, 0.012, 0.082, C.cream, 0.14, 0.1, 0.27, -0.3), box(0.08, 0.06, 0.07, DARK, 0.14, 0.17, 0.27, -0.3), box(0.055, 0.04, 0.006, C.glow, 0.13, 0.18, 0.305, -0.3, { glow: true }), aerial(0.14, 0.23, 0.27, 0.1),
@@ -737,13 +751,13 @@ function rotorGrocery() {
 
 // Sorted by where they stand on the climb. `size` is the terrain's size of place: 1 medium, 2 large.
 const structures = [
-  { name: 'Tuktuk flower stall', theme: 'Just arrived', size: 0, kind: 'tuktuk', make: kitbash('tuktuk', 0.66),
+  { name: 'Tuktuk flower stall', theme: 'Just arrived', size: 0, kind: 'tuktuk', make: kitbash('tuktuk', 0.6),
     what: 'A tuktuk parked up with a crate on its back heaped with more flowers than it could ever have carried, and a tin awning off one side.',
     why: 'First on the path, on the lowest ground: the lightest thing, still on its wheels. One tyre is flat with grass through it, so it has been here a while.',
     shape: 'A fat little three-wheeler under a heap of flowers bigger than itself, with a pinwheel on a pole.',
     made: 'Verdigris tuktuk with a rust line and a cream roof, timber crate, rust and cream awning. The colour is in the flowers.',
     bits: 'Its windscreen and headlamp are lit. Buckets of flowers in a bunch and a sign board at the kerb.' },
-  { name: 'Noodle cart', theme: 'A quick stop', size: 0, kind: 'noodleCart', make: kitbash('noodleCart', 0.66),
+  { name: 'Noodle cart', theme: 'A quick stop', size: 0, kind: 'noodleCart', make: kitbash('noodleCart', 0.6),
     what: 'A pushcart kitchen: glass case of noodle nests, a pot that steams, a table and two stools.',
     why: 'Still on wheels, but someone has set out stools: the first sign of staying.',
     shape: 'A small cart, a wide striped umbrella, and high over both a dish turned into a noodle bowl with two chopsticks standing out of it.',
@@ -755,13 +769,13 @@ const structures = [
     shape: 'A boxy truck under a sign as tall as itself, with a leaning power pole beside it.',
     made: 'Cream body with verdigris and pink bands, mauve cab, rust bonnet. The sign is the brightest thing on it.',
     bits: 'Speakers and a horn on the roof. A fridge with a television on top. Stickers round the hatch, bunting to the pole.' },
-  { name: 'Bus stop', theme: 'Waiting', size: 1, kind: 'busStop', make: kitbash('busStop', 0.95),
+  { name: 'Bus stop', theme: 'Waiting', size: 1, kind: 'busStop', make: kitbash('busStop', 0.9),
     what: 'The last bus, driven nose first into the ground and left standing on end. Its windows are still lit, and the shelter is one sheet of tin leaning on its side.',
     why: 'The first thing that will never drive off, but it is still about going somewhere. The station clock has stopped.',
     shape: 'One tall ochre slab, leaning a little, with a round clock on top and a low canopy at its foot.',
     made: 'Ochre bus with a cream and rust band, verdigris tin canopy, timber props, concrete pad.',
     bits: 'The station clock has stopped. A case left on the bench, and a cat that lives there. The tail of the bus has gone to garden.' },
-  { name: 'Tram tea house', theme: 'Wheels that stayed', size: 1, kind: 'tramTeaHouse', make: kitbash('tramTeaHouse'),
+  { name: 'Tram tea house', theme: 'Wheels that stayed', size: 1, kind: 'tramTeaHouse', make: kitbash('tramTeaHouse', 0.93),
     what: 'A tram car set down in the grass for good, with an old tank made into a teapot on its roof and tables under an awning.',
     why: 'The turn of the line-up: it has wheels, and it will never move again. From here on, things are rooms.',
     shape: 'One long fat car under a curved roof too big for it, and a round teapot on top at one end.',
@@ -797,7 +811,7 @@ const structures = [
     shape: 'A fat tapering tower under a rust cap too big for it, a cross of four sails, a walkway half way up with a hut hung off it.',
     made: 'Verdigris tower on a stone foot, rust cap, timber walkway and sail frames, cream cloth with one sail in rust.',
     bits: 'One lit window and the door under a tin awning. Flour sacks and a millstone at the foot. A ladder to the walkway.' },
-  { name: 'Observatory', theme: 'Seen from everywhere', size: 2, kind: 'observatory', make: kitbash('observatory', 0.95), alt: 'Another landmark, in the windmill\'s place',
+  { name: 'Observatory', theme: 'Seen from everywhere', size: 2, kind: 'observatory', make: kitbash('observatory', 0.9), alt: 'Another landmark, in the windmill\'s place',
     what: 'A round house under a dome, with a telescope far too big for it thrust out of the roof.',
     why: 'The same job as the windmill: the landmark on the summit. An Island has one or the other, so Islands differ from far off.',
     shape: 'A cream drum, a slate dome and one huge ochre tube pointing up and out. A thin wind pylon behind sets off how fat the rest is.',
@@ -854,7 +868,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffe
 renderer.setPixelRatio(1.5)
 renderer.shadowMap.enabled = true
 renderer.shadowMap.type = THREE.PCFSoftShadowMap
-function shot(things, { w, h, half, look = [0, 0, 0], plan = false }) {
+function shot(things, { w, h, half, look = [0, 0, 0], plan = false, quiet = false }) {
   renderer.setSize(w, h)
   const scene = new THREE.Scene()
   scene.background = C.sky.clone().lerp(new THREE.Color('white'), 0.25)
@@ -871,6 +885,12 @@ function shot(things, { w, h, half, look = [0, 0, 0], plan = false }) {
   const cam = new THREE.OrthographicCamera((-half * w) / h, (half * w) / h, half, -half, 0.1, 200)
   if (plan) { cam.position.set(look[0], 40, look[2]); cam.up.set(0, 0, -1); cam.lookAt(look[0], 0, look[2]) }
   else { cam.position.set(look[0], look[1] + 30, look[2] + 30); cam.lookAt(...look) }
+  // Halos sit a little towards the eye, so the wall behind a window does not cut them
+  scene.updateMatrixWorld(true)
+  const eye = plan ? V(0, 1, 0) : V(0, 1, 1).normalize()
+  // Quiet: a Stage with no open Items is drawn the same, with its windows and lamps dark (docs/world-islet.md)
+  scene.traverse((o) => { if (o.userData.light) o.material.color.copy(quiet ? new THREE.Color(0x223636) : o.userData.light); if (o.isSprite) o.visible = !quiet })
+  scene.traverse((o) => { if (o.isSprite) o.position.copy(o.parent.worldToLocal(o.parent.localToWorld(o.userData.c.clone()).addScaledVector(eye, 0.06))) })
   renderer.render(scene, cam)
   return renderer.domElement.toDataURL('image/jpeg', 0.9)
 }
@@ -889,10 +909,10 @@ structures.forEach((s, i) => {
   const base = ground(s.size, 0, s.kind === 'dockHouse' ? 0.75 : 0)
   const half = Math.max(SIZES[s.size], tall * 0.6) + 0.08
   const wide = s.kind === 'dockHouse' ? 1.3 : 1
-  const pics = [false, true].flatMap((on) => { base.marks.visible = on; return [shot([g, base.g], { w: 560, h: 520, half: half * wide, look: [0, tall * 0.45, 0] }), shot([g, base.g], { w: 560, h: 520, half: half * 0.9 * wide, look: [0, 0, 0], plan: true })] })
+  const pics = [false, true].flatMap((on) => { base.marks.visible = on; return [shot([g, base.g], { w: 560, h: 520, half: half * wide, look: [0, tall * 0.45, 0] }), shot([g, base.g], { w: 560, h: 520, half: half * wide, look: [0, tall * 0.45, 0], quiet: true }), shot([g, base.g], { w: 560, h: 520, half: half * 0.9 * wide, look: [0, 0, 0], plan: true })] })
   n = i + 1
   const fig = document.createElement('figure')
-  fig.innerHTML = `<div class="views">${pics.map((src, k) => `<img class="${k < 2 ? 'bare' : 'marked'}" src="${src}" alt="${s.name}, ${k % 2 ? 'from above' : 'as the World shows it'}${k < 2 ? '' : ', place marked'}">`).join('')}</div>
+  fig.innerHTML = `<div class="views">${pics.map((src, k) => `<img class="${k < 3 ? 'bare' : 'marked'}" src="${src}" alt="${s.name}, ${['as the World shows it', 'quiet, with no open Items', 'from above'][k % 3]}${k < 3 ? '' : ', place marked'}">`).join('')}</div>
 <figcaption><b><span class="id">${n}</span>${s.name}</b><em>${TIER[s.kind]} · Theme: ${s.theme}</em>
 <dl><dt>What</dt><dd>${s.what}</dd><dt>Why here</dt><dd>${s.why}</dd><dt>Shape</dt><dd>${s.shape}</dd><dt>Made of</dt><dd>${s.made}</dd><dt>Details</dt><dd>${s.bits}</dd></dl>
 <span class="room">Stands on a ${NAMES[s.size]} place (radius ${SIZES[s.size]}). Reaches ${reach.toFixed(2)} from the middle, ${tall.toFixed(2)} tall${bad.length ? ' · CHECK FAILED: ' + bad.join('; ') : ''}</span></figcaption>`

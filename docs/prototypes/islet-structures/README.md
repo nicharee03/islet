@@ -24,6 +24,12 @@ What the reference images have in common, and what the structures are being rewo
 
 The surfaces are shaded and worn the way the World's own buildings are in `apps/web/src/features/world/theme.ts`: four flat tones of light, rust flakes and streaks in three warm colours on metal and paint, cracks and dirt on the rest, moss on the broadest tops and vines down the walls. Each structure stands on a patch of worn earth.
 
+Proportions are pushed on purpose: bodies wider at the top than at the foot, thin legs under fat tanks, and on each structure one thing far too big for it (the teapot, the clock, the telescope, the noodle bowl).
+
+Windows, lamps and lenses glow, with a halo round each. Each card also shows the structure quiet, with every light dark: `docs/world-islet.md` says a Stage with no open Items is drawn the same but unlit. There is no unlit token yet, so the quiet state uses the dark glass colour the World's lit material has under its glow.
+
+For the build: each structure here is many separate parts. ADR-0006 keeps draw calls low by merging still parts, so a built structure would be merged per material the way `theme.ts` bakes the old buildings. The three wear materials are shared by every structure so that this stays possible.
+
 They are blockouts: shape, size, colour and the telling details, not finished models.
 
 Each stands on its place from the terrain designs ([`../islet-terrain/`](../islet-terrain/)), at that place's size: radius 0.42 for a medium place, 0.66 for a large one. The checkbox shows the place. The page checks itself: no part of a structure may reach past its place. A failed check shows under the structure. The dock house's pond, boardwalk and boat are off its place, as in terrain, and are left out of the check.
