@@ -254,3 +254,5 @@ From past World issues. Each one is a rule a change must not break.
 - If a shot shows another layout, another dev server answered: shoot again before judging
 - The building leads on an islet: tall stands stay smaller than it, and their leaves are soft
   greens, not the dark one (#261)
+- When plants compete with the building, change the ratio both ways: buildings bigger and
+  plants smaller. Calming plant colour alone was not enough (#263)
