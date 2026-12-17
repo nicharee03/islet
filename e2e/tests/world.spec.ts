@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { signUp, uniqueEmail } from './helpers'
 
-test("open the World and go from a Zone to its Tracker's Board", async ({
+test("open the World, open a Zone close up, and go from it to its Tracker's Board", async ({
   page,
 }) => {
   await signUp(page, uniqueEmail())
@@ -30,9 +30,34 @@ test("open the World and go from a Zone to its Tracker's Board", async ({
 
   await island.getByRole('button', { name: 'Interview' }).click()
 
+  // The Zone view: only that Zone, until Back to World or Escape
+  const back = page.getByRole('button', { name: /Back to World/ })
+  await expect(back).toBeFocused()
+  await expect(
+    page.getByRole('button', { name: 'Focus on Job Search 2027' }),
+  ).toBeHidden()
+  await page.keyboard.press('Escape')
+  await expect(island.getByRole('button', { name: 'Interview' })).toBeFocused()
+
+  // A reload in a Zone view shows the World
+  await island.getByRole('button', { name: 'Interview' }).click()
+  await expect(back).toBeVisible()
+  await page.reload()
+  await expect(
+    page.getByRole('button', { name: 'Focus on Job Search 2027' }),
+  ).toBeVisible()
+  await expect(back).toBeHidden()
+
+  await page.getByRole('button', { name: 'Focus on Job Search 2027' }).click()
+  await island.getByRole('button', { name: 'Interview' }).click()
+  await back.click()
+  await expect(back).toBeHidden()
+  await island.getByRole('button', { name: 'Interview' }).click()
+  await page.getByRole('link', { name: 'Open the Board at Interview' }).click()
+
   await expect(
     page.getByRole('list', { name: 'Stages' }).getByRole('heading'),
-  ).toHaveCount(6)
+  ).toHaveText(['Interview'])
   await expect(
     page.getByRole('heading', { name: 'Job Search 2027' }),
   ).toBeVisible()
@@ -57,6 +82,7 @@ test('an Item shows on its Zone in the World, follows a move, and opens', async 
   await expect(page.getByRole('button', { name: 'Acme' })).toHaveCount(1)
 
   await zone('Wishlist').getByRole('button', { name: 'Wishlist' }).click()
+  await page.getByRole('link', { name: 'Open the Board at Wishlist' }).click()
   const moved = page.waitForResponse((r) => r.url().endsWith('/move/') && r.ok())
   await page.getByLabel('Move Acme').selectOption('Interview')
   await moved

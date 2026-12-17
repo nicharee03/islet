@@ -146,7 +146,19 @@ export const replies = {
     })),
   ),
   'GET /api/health/': ok({ status: 'ok', database: 'ok' }),
+  // Grove's Board, opened from its Zone view
+  'GET /api/trackers/2/': ok(grove),
+  'GET /api/items/?tracker=2&closed=false': ok(
+    items.filter((i) => i.tracker === 2 && !i.closed_at),
+  ),
 }
 
 /** The Islands to take close-ups of, by the name on their label. */
 export const closeUps = ['Sprout', 'Grove', 'Canopy']
+
+/** Zone views to shoot: the crowded Zone with its Cluster, and the harbour with an Outcome feature. */
+export const zoneViews = [
+  { island: 'Grove', zone: 'Applied', file: 'zone-cluster' },
+  { island: 'Grove', zone: 'Offer', file: 'zone-harbour' },
+  { island: 'Canopy', zone: 'Screening', file: 'zone-canopy' },
+]

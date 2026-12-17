@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,16 +6,32 @@ import { App } from '../../app/App'
 import { stubApi } from '../../test/stubApi'
 import { CLUSTER_THRESHOLD } from './describeWorld'
 
-// jsdom has no WebGL: the renderer is replaced, and everything else is real.
+// jsdom has no WebGL: the renderer is replaced, and everything else is real. What it was
+// told, and the clicks it reports, are kept here so a test can stand in for the pointer.
+const drawn = vi.hoisted(() => ({
+  onZone: null as
+    null | ((trackerId: number, stageId: number, first: boolean) => void),
+  zones: [] as (number | 'left')[],
+}))
 vi.mock('./renderer', () => ({
-  renderWorld: () => ({
-    focus() {},
-    zoom() {},
-    pan() {},
-    home() {},
-    moveIsland: (_id: number, dx: number, dz: number) => ({ x: dx, z: dz }),
-    dispose() {},
-  }),
+  renderWorld: (
+    _c: unknown,
+    _w: unknown,
+    _l: unknown,
+    options: { onZone: typeof drawn.onZone },
+  ) => {
+    drawn.onZone = options.onZone
+    return {
+      focus() {},
+      zoom() {},
+      pan() {},
+      home() {},
+      enterZone: (stageId: number) => drawn.zones.push(stageId),
+      leaveZone: () => drawn.zones.push('left'),
+      moveIsland: (_id: number, dx: number, dz: number) => ({ x: dx, z: dz }),
+      dispose() {},
+    }
+  },
 }))
 
 const me = { status: 200, body: { email: 'a@example.com', time_zone: 'UTC' } }
@@ -54,6 +70,8 @@ const crowded = Array.from({ length: CLUSTER_THRESHOLD + 4 }, (_, k) =>
 )
 
 beforeEach(() => {
+  drawn.onZone = null
+  drawn.zones = []
   vi.stubGlobal('matchMedia', () => ({
     matches: false,
     addEventListener() {},
@@ -163,6 +181,104 @@ describe('World', () => {
     ).getAllByRole('heading')
     expect(columns.map((c) => c.textContent)).toEqual(['Applied'])
     expect(screen.getByRole('link', { name: 'Show all Stages' })).toBeVisible()
+  })
+
+  it("opens a Zone view from the Zone's name by keyboard, shows only that Zone, and gets back with Escape", async () => {
+    renderWorld()
+    const user = userEvent.setup()
+    const island = await screen.findByRole('button', {
+      name: 'Focus on Job Search 2027',
+    })
+    await user.click(island)
+    const applied = screen.getByRole('button', { name: 'Applied' })
+    applied.focus()
+    await user.keyboard('{Enter}')
+
+    const bar = screen.getByRole('group', { name: 'Zone view of Applied' })
+    expect(drawn.zones).toEqual([2])
+    expect(
+      within(bar).getByRole('button', { name: /Back to World/ }),
+    ).toHaveFocus()
+    // Only Applied's Items and Cluster can be chosen; the rest of the World can't
+    expect(screen.getAllByRole('button', { name: /^Item/ })).toHaveLength(
+      CLUSTER_THRESHOLD,
+    )
+    expect(
+      screen.getByRole('button', { name: '4 more Items in Applied' }),
+    ).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Item 1' })).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'Focus on Job Search 2027' }),
+    ).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'Open Home, your own Island' }),
+    ).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Wishlist' })).toBeNull()
+
+    await user.keyboard('{Escape}')
+
+    expect(drawn.zones).toEqual([2, 'left'])
+    expect(screen.queryByRole('group', { name: /^Zone view/ })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Item 1' })).toBeInTheDocument()
+    await vi.waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Applied' })).toHaveFocus(),
+    )
+  })
+
+  it('opens a Zone view when its islet is clicked, and Back to World returns with focus on its name', async () => {
+    renderWorld()
+    const user = userEvent.setup()
+    await screen.findByRole('group', { name: 'Wishlist' })
+    await vi.waitFor(() => expect(drawn.onZone).not.toBeNull())
+
+    act(() => drawn.onZone!(7, 1, true))
+
+    const bar = screen.getByRole('group', { name: 'Zone view of Wishlist' })
+    expect(drawn.zones).toEqual([1])
+    expect(screen.getByRole('button', { name: 'Item 1' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Item 1\d/ })).toBeNull()
+
+    await user.click(within(bar).getByRole('button', { name: /Back to World/ }))
+
+    expect(drawn.zones).toEqual([1, 'left'])
+    await vi.waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Wishlist' })).toHaveFocus(),
+    )
+  })
+
+  it('links from a Zone view to the Board at that Stage, and an Item still opens its own page', async () => {
+    renderWorld()
+    const user = userEvent.setup()
+    await screen.findByRole('group', { name: 'Wishlist' })
+    await vi.waitFor(() => expect(drawn.onZone).not.toBeNull())
+
+    act(() => drawn.onZone!(7, 2, false))
+    const board = screen.getByRole('link', {
+      name: 'Open the Board at Applied',
+    })
+    expect(board).toHaveAttribute('href', '/trackers/7?stage=2')
+    await user.click(board)
+
+    const columns = within(
+      await screen.findByRole('list', { name: 'Stages' }),
+    ).getAllByRole('heading')
+    expect(columns.map((c) => c.textContent)).toEqual(['Applied'])
+  })
+
+  it('opens an Item from a Zone view', async () => {
+    renderWorld()
+    const user = userEvent.setup()
+    await screen.findByRole('group', { name: 'Wishlist' })
+    await vi.waitFor(() => expect(drawn.onZone).not.toBeNull())
+
+    act(() => drawn.onZone!(7, 1, true))
+    await user.click(screen.getByRole('button', { name: 'Item 1' }))
+
+    // Off to the Item's own page: the World and its Zone view are gone
+    await vi.waitFor(() =>
+      expect(screen.queryByRole('region', { name: /^World\./ })).toBeNull(),
+    )
+    expect(screen.queryByRole('group', { name: /^Zone view/ })).toBeNull()
   })
 
   it('sums up an Item on hover too', async () => {

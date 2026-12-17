@@ -46,6 +46,12 @@ Each run writes `landscape.png`, `portrait.png`, `home.png`, `home-open.png`,
 `home-detail.png`, `home-new.png`,
 `island-sprout.png`, `island-grove.png`, `island-canopy.png` and `report.json`.
 
+It also takes Zone views, each in landscape and portrait (`-portrait`): `zone-cluster.png`
+(a crowded Zone with its Cluster), `zone-harbour.png` (the last Stage, with an Outcome
+feature) and `zone-canopy.png` (a top-tier Island). Then `zone-back.png` (back in the World
+with focus on the Zone's name), `zone-reload.png` (a reload in a Zone view shows the World)
+and `zone-board.png` (the Board the Zone view links to). A ref with no Zone view takes none.
+
 ## 4. Look at every pair
 
 Open each before and after image with the Read tool and write one line for each of these:

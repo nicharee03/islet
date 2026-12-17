@@ -14,6 +14,7 @@ import { ITEM_TIERS } from './tiers'
 
 /** The MVP's one Island theme: a moss garden, built in code from shapes and the design tokens (ADR-0006). */
 const TOKENS = {
+  sky: '--world-sky',
   grass: '--world-grass',
   grassDark: '--world-grass-dark',
   rock: '--world-rock',
