@@ -6,6 +6,90 @@ This branch is never merged. `state.json` tracks what the design feedback loop h
 
 Newest first.
 
+## [#117](https://github.com/nicharee03/islet/pull/117) World: lily pad stems match their leaf (#116)
+_merged_ · [before](prs/117/before/landscape.png)
+
+- [`86e5f06`](prs/117/86e5f06/notes.md) 2026-12-13 21:19 UTC
+
+  ![#117 86e5f06](prs/117/86e5f06/landscape.png)
+
+## [#115](https://github.com/nicharee03/islet/pull/115) World: raised platform that matches the islet (#114)
+_merged_ · [before](prs/115/before/landscape.png)
+
+- [`8943081`](prs/115/8943081/notes.md) 2026-12-13 21:17 UTC
+
+  ![#115 8943081](prs/115/8943081/landscape.png)
+
+## [#113](https://github.com/nicharee03/islet/pull/113) feat(web): a little salvaged boat as the last Zone's prop (#112)
+_closed unmerged_ · [before](prs/113/before/landscape.png)
+
+- [`4b39f1d`](prs/113/4b39f1d/notes.md) 2026-12-13 21:15 UTC
+
+  ![#113 4b39f1d](prs/113/4b39f1d/landscape.png)
+
+## [#111](https://github.com/nicharee03/islet/pull/111) World: aged, more detailed buildings; drop off-theme scenery (#110)
+_merged_ · [before](prs/111/before/landscape.png)
+
+- [`53eb610`](prs/111/53eb610/notes.md) 2026-12-13 16:48 UTC
+
+  ![#111 53eb610](prs/111/53eb610/landscape.png)
+
+## [#109](https://github.com/nicharee03/islet/pull/109) World: post-apocalyptic buildings, ruins and pods (#108)
+_merged_ · [before](prs/109/before/landscape.png)
+
+- [`9d74611`](prs/109/9d74611/notes.md) 2026-12-13 16:38 UTC
+
+  ![#109 9d74611](prs/109/9d74611/landscape.png)
+
+## [#107](https://github.com/nicharee03/islet/pull/107) World: one cohesive family of houses (#106)
+_merged_ · [before](prs/107/before/landscape.png)
+
+- [`0bace05`](prs/107/0bace05/notes.md) 2026-12-13 16:31 UTC
+
+  ![#107 0bace05](prs/107/0bace05/landscape.png)
+
+## [#105](https://github.com/nicharee03/islet/pull/105) World: buildings on raised platforms, no rock pillars (#104)
+_merged_ · [before](prs/105/before/landscape.png)
+
+- [`5bde2c1`](prs/105/5bde2c1/notes.md) 2026-12-13 16:24 UTC
+
+  ![#105 5bde2c1](prs/105/5bde2c1/landscape.png)
+
+## [#103](https://github.com/nicharee03/islet/pull/103) World: declutter the islets and keep water clear (#102)
+_merged_ · [before](prs/103/before/landscape.png)
+
+- [`05008b6`](prs/103/05008b6/notes.md) 2026-12-13 16:18 UTC
+
+  ![#103 05008b6](prs/103/05008b6/landscape.png)
+
+## [#101](https://github.com/nicharee03/islet/pull/101) World: lotus colour fade, terraced islets and grass detail (#100)
+_merged_ · [before](prs/101/before/landscape.png)
+
+- [`6130833`](prs/101/6130833/notes.md) 2026-12-13 16:11 UTC
+
+  ![#101 6130833](prs/101/6130833/landscape.png)
+
+## [#99](https://github.com/nicharee03/islet/pull/99) World: Home building, detailed lotuses and pads, koi below the islets (#98)
+_merged_ · [before](prs/99/before/landscape.png)
+
+- [`4b3efe0`](prs/99/4b3efe0/notes.md) 2026-12-13 15:56 UTC
+
+  ![#99 4b3efe0](prs/99/4b3efe0/landscape.png)
+
+## [#97](https://github.com/nicharee03/islet/pull/97) World: lotus theme, overgrown islets and flying koi (#96)
+_merged_ · [before](prs/97/before/landscape.png)
+
+- [`4eba752`](prs/97/4eba752/notes.md) 2026-12-13 15:38 UTC
+
+  ![#97 4eba752](prs/97/4eba752/landscape.png)
+
+## [#95](https://github.com/nicharee03/islet/pull/95) feat(web): Home Island at the World's centre (#87)
+_merged_ · [before](prs/95/before/landscape.png)
+
+- [`30c6340`](prs/95/30c6340/notes.md) 2026-12-13 15:24 UTC
+
+  ![#95 30c6340](prs/95/30c6340/landscape.png)
+
 ## [#94](https://github.com/nicharee03/islet/pull/94) Whimsy World: building styles, creatures, packed islets (#93)
 _merged_ · [before](prs/94/before/landscape.png)
 

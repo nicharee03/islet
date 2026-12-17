@@ -1,0 +1,120 @@
+{
+  "ref": "30c63407fe2c7f528fbf918c890188ba7a22e546",
+  "console": [
+    "[landscape] warning: THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead.",
+    "[portrait] warning: THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead.",
+    "[closeups] warning: THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead.",
+    "[closeups] warning: THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead."
+  ],
+  "views": {
+    "landscape": {
+      "overlappingLabels": [
+        [
+          "Applied",
+          "Technical interview with the whole team"
+        ],
+        [
+          "Resting · Dormant. Restore?",
+          "Applied"
+        ]
+      ],
+      "frames": 52,
+      "frameMsP95": 116.7,
+      "drawCalls": 703,
+      "triangles": 140500
+    },
+    "portrait": {
+      "overlappingLabels": [
+        [
+          "Home",
+          "Technical interview with the whole team"
+        ],
+        [
+          "Home",
+          "Screening"
+        ],
+        [
+          "Home",
+          "Interview"
+        ],
+        [
+          "Wishlist",
+          "Grove"
+        ],
+        [
+          "Applied",
+          "Screening"
+        ],
+        [
+          "Screening",
+          "Wishlist"
+        ],
+        [
+          "Screening",
+          "Applied"
+        ],
+        [
+          "Interview",
+          "Technical interview with the whole team"
+        ],
+        [
+          "Interview",
+          "Offer"
+        ],
+        [
+          "Final round",
+          "Offer"
+        ],
+        [
+          "Technical interview with the whole team",
+          "Offer"
+        ],
+        [
+          "Technical interview with the whole team",
+          "Interview"
+        ],
+        [
+          "Technical interview with the whole team",
+          "Applied"
+        ],
+        [
+          "Wishlist",
+          "Resting · Dormant. Restore?"
+        ],
+        [
+          "Applied",
+          "Screening"
+        ],
+        [
+          "Applied",
+          "Resting · Dormant. Restore?"
+        ],
+        [
+          "Screening",
+          "Wishlist"
+        ],
+        [
+          "Screening",
+          "Applied"
+        ],
+        [
+          "Interview",
+          "Applied"
+        ],
+        [
+          "Final round",
+          "Offer"
+        ],
+        [
+          "Final round",
+          "Offer"
+        ]
+      ],
+      "frames": 90,
+      "frameMsP95": 66.7,
+      "drawCalls": 640,
+      "triangles": 133384
+    }
+  },
+  "problems": []
+}

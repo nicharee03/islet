@@ -1,5 +1,5 @@
 {
-  "last_run": "2026-12-17T06:39:54Z",
+  "last_run": "2026-12-17T07:37:10Z",
   "archived": [
     "6d9f65091d0e73417f035cfe0e5b113b884e502e",
     "40448a808b3c4c39b8a1854b994fac858130c0e1",
@@ -12,12 +12,23 @@
     "b3129c49b2b517a01937d8b1c5d4c16e26bf0e33",
     "1883e2c6312451d231689a2d95344252bb747f60",
     "642cbc8488bbf57612a2734bd719bc3f9c6b88f7",
-    "9a4de9659ae8e96a6b32a556d3aec994eb46b9c6"
+    "9a4de9659ae8e96a6b32a556d3aec994eb46b9c6",
+    "30c63407fe2c7f528fbf918c890188ba7a22e546",
+    "4eba752285b5fe651169795561d7e88a742cfe20",
+    "4b3efe0f0e00c1ff543671912ffc33c72505949c",
+    "6130833c394ca14a36673d064f58397c1090b7d5",
+    "05008b6683847f26be62b65df903ffcada40b102",
+    "5bde2c1c5bd5ca9e3cc2d7342e631430e3a732f6",
+    "0bace0578b9c4a2164cfc41134e553573b045083",
+    "9d7461198033d9c7e3c84e60a4c1571731aed1a3",
+    "53eb6104da37a306f1f8c33ed0b9b10790653eac",
+    "4b39f1da0ecdd811ec970d23f36eafac9afe44b4",
+    "8943081f874fa3de59d7a6e3f7bdca201f0fbabf",
+    "86e5f0697d5eba944083aeb792c3f9ea1620e30b"
   ],
   "skipped": {
     "316e5615fa893eb895d535680cf3d0be48055f10": "PR #31, touched tokens.css only, before the World existed",
-    "af1440660750878d77ca6cc1eb6d45bc4d328105": "PR #32, throwaway CI check",
-    "30c63407fe2c7f528fbf918c890188ba7a22e546": "also in PR #97; archived under PR #95"
+    "af1440660750878d77ca6cc1eb6d45bc4d328105": "PR #32, throwaway CI check"
   },
   "pending_issue_edits": [
     {
@@ -26,5 +37,5 @@
       "edit": "Add acceptance box after 'Street lamps stand along the path between buildings, never on the path itself or on a building': '- [ ] Lamps are old street lamps, rusted and leaning, never a clean pole with a ball (#161)'"
     }
   ],
-  "backlog_note": "94 attempts still to shoot, oldest first"
+  "backlog_note": "82 attempts still to shoot, oldest first (next: PR #119)"
 }
