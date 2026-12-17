@@ -286,3 +286,6 @@ From past World issues. Each one is a rule a change must not break.
   a step behind shows only over a roof less than that step taller than it (#273)
 - Stage buildings are as big as their ground allows; filling only the plot made them too small (#297)
 - The dock house is the goal: it stands over its pond, grows like the others, and nothing stands straight in front of the harbour (#299)
+- What stands at a Stage need not be a big building: it can be anything, even a tuktuk. Each
+  structure has a theme, and its concept is followed consistently. The line-up of kinds in
+  `docs/world-islet.md` is on hold until the structure design is agreed (#294)

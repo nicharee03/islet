@@ -14,6 +14,7 @@ This covers the Island's Islet in the World first. The Zone view keeps today's i
   - Nature: scrap house, depot, windmill, conservatory, library, apiary, tea house
   - Tech: pod, pod, noodle kiosk, hangar, bell tower, observatory, radio workshop
   - The last Stage is always the dock house with its boat, in both themes. A Tracker uses the first kinds in the list for its other Stages, so a 3-Stage Tracker gets scrap house, depot, dock house.
+- **On hold (#294):** the line-up of kinds above and the new kinds below are being redesigned. mai, 17 December: not every structure has to be a big building; it can be anything, even a tuktuk. Each structure has a theme, and its concept is followed consistently. Don't build from this line-up until #294 is agreed.
 - **New kinds**, salvaged and lived in like the rest, each one place with one purpose:
   - Apiary: hives stacked in and round an old water tower
   - Tea house: a tram car set down in the grass and lived in
