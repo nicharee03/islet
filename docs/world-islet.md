@@ -27,6 +27,7 @@ This covers the Island's Islet in the World first. The Zone view keeps today's i
 - **Path:** a gentle S-curve from the way in at the front left to the way out at the back right. Every Islet keeps "in at the left, out at the right" on screen, so Stages always read left to right. The trail from Home curves round to the way in.
 - **Ground:** the path climbs step by step through the Stages, highest at the Stage before last, then drops to the harbour at water level, where the dock house stands over its pond and the boat moors at the rim. Slopes read as grassy land, never cake layers.
 - **Markers:** the lit signboard stands where the path starts. Street lamps line the path between buildings. Their lights follow the building after them.
+- **Around Home:** Islands sit in a ring round Home, with height levels so one never hides the next, and a second ring starts when the first is full. Trails from Home and dragging still work (#276).
 - **Growth:** Island tier growth and the details earned past the top tier go round the rim and down the rock and vines. The path and its buildings stay clear.
 
 ## Zone view
