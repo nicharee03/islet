@@ -35,9 +35,10 @@ dialog{padding:0;border:0;background:none;max-width:96vw}dialog img{max-width:96
 <p><b>One outline each.</b> Each is two or three big salvaged things stacked off balance, with something tall or overhanging, so it can be told from the others by its outline alone.</p>
 <p>These are blockouts: shape, size, colour and the telling details, not finished models. Each stands on its place from the terrain designs, at that place's size. The page checks that each one stays inside its place.</p>
 <label class="toggle"><input type="checkbox" id="mark"> Show each structure's place</label>
-<h2>The line-up, in Stage order</h2>
-<p>All eight at one scale, on ground that climbs as the terrain does.</p>
+<h2>Two Islands, each with its own line-up</h2>
+<p>There are more structures than places. They sort into five kinds by where they stand on the climb: on wheels, came and stayed, rooted, landmark, harbour. An 8-Stage Island takes two on wheels, two that stayed, two rooted (the second on a large place), one landmark and the dock house, so no two Islands need look alike. Each row is at one scale, on ground that climbs as the terrain does.</p>
 <div class="lineup" id="lineup"></div>
+<div class="lineup" id="lineup2"></div>
 <h2>One by one</h2>
 <p>Left: as the World shows it. Right: from above.</p>
 <div class="grid" id="out"></div>
@@ -593,6 +594,7 @@ const added = {
     lattice(-0.42, 0.22, 0.07, 0.85), box(0.05, 0.05, 0.12, C.roof, -0.42, 0.84, 0.24), rotor(-0.42, 0.865, 0.31, 3, 0.2, [C.cream, C.cream, C.tech]), box(0.006, 0.09, 0.08, C.tech, -0.42, 0.83, 0.14),
   ],
   ferris: () => [],
+  foodTruck: () => [], paddleBoat: () => [], fishWorks: () => [], rotorGrocery: () => [],
   dockHouse: () => [
     (() => { const a = box(0.1, 0.006, 0.09, C.tech, 0.0, 0.385, 0.05); a.rotation.x = 0.75; const b = box(0.09, 0.006, 0.08, C.tank, -0.17, 0.375, 0.05); b.rotation.x = 0.8; return [a, b] })(), moss(0.08, 0.05, -0.1, 0.45, -0.06),
     // A davit holds a crate ready to load; the signal mast flies a windsock
@@ -617,9 +619,172 @@ const added = {
     barrel(-0.34, 0, -0.06, C.panel), barrel(-0.33, 0, 0.03, C.tech),
   ],
 }
-const kitbash = (name) => () => { const g = ({ tuktuk, noodleCart, busStop, tramTeaHouse, apiary, conservatory, windmill, observatory, ferris, dockHouse })[name](); const more = added[name]().flat(Infinity); if (more.length) g.add(...more); g.userData.kind = name; return g }
+const kitbash = (name) => () => { const g = ({ tuktuk, noodleCart, busStop, tramTeaHouse, apiary, conservatory, windmill, observatory, ferris, dockHouse, foodTruck, paddleBoat, fishWorks, rotorGrocery })[name](); const more = added[name]().flat(Infinity); if (more.length) g.add(...more); g.userData.kind = name; return g }
 
-// In Stage order. `size` is the terrain's size of place: 1 medium, 2 large.
+
+// Open late: a food truck that never left its pitch
+function foodTruck() {
+  const pole = group([
+    beam([0, 0, 0], [0.01, 0.95, 0], 0.016, C.wood, 6), beam([-0.1, 0.84, 0], [0.11, 0.86, 0], 0.01, C.wood), beam([-0.07, 0.74, 0], [0.09, 0.75, 0], 0.008, C.wood),
+    [-0.09, -0.03, 0.05, 0.1].map((x) => cyl(0.01, 0.012, 0.03, C.cream, x, 0.86, 0, 6, { foot: 0 })), cyl(0.035, 0.035, 0.1, C.rockDark, 0.05, 0.56, 0.03, 8), cyl(0.03, 0.03, 0.08, C.rockDark, -0.04, 0.6, 0.02, 8),
+  ])
+  pole.position.set(-0.22, 0, -0.17)
+  pole.rotation.z = 0.05
+  const horn = mesh(new THREE.ConeGeometry(0.04, 0.09, 8, 1, true).rotateZ(-Math.PI / 2), C.cream, { foot: 0.2 })
+  horn.material.side = THREE.DoubleSide
+  horn.position.set(0.1, 0.33, 0.07)
+  return group([
+    [[-0.16, 0.115], [-0.16, -0.115], [0.2, 0.115], [0.2, -0.115]].map(([x, z], k) => wheel(0.05, 0.03, x, z, k === 0 ? 0.02 : 0)),
+    box(0.36, 0.23, 0.22, C.cream, -0.05, 0.05), box(0.365, 0.07, 0.225, C.teal, -0.05, 0.05), box(0.365, 0.03, 0.225, C.flower, -0.05, 0.12),
+    box(0.15, 0.17, 0.21, C.tank, 0.2, 0.05), box(0.07, 0.09, 0.2, C.roof, 0.3, 0.05), box(0.012, 0.09, 0.18, C.panel, 0.277, 0.14, 0, 0, { glass: true }), box(0.08, 0.02, 0.22, C.rockDark, 0.31, 0.04),
+    [-0.07, 0.07].map((z) => at(mesh(new THREE.IcosahedronGeometry(0.02, 0), C.glow, { glow: true }), 0.338, 0.1, z)),
+    // The hatch, its shelf and awning
+    box(0.15, 0.09, 0.006, DARK, -0.07, 0.17, 0.111), box(0.17, 0.012, 0.05, C.wood, -0.07, 0.155, 0.135), sheet(0.19, 0.08, C.roof, -0.07, 0.285, 0.14, 0.5, 0, C.cream),
+    cyl(0.012, 0.01, 0.022, C.roof, -0.11, 0.167, 0.135, 6, { foot: 0 }), cyl(0.012, 0.01, 0.022, C.cream, -0.03, 0.167, 0.14, 6, { foot: 0 }),
+    [[0.05, 0.1, C.gold], [0.1, 0.19, C.flower], [-0.18, 0.2, C.teal], [0.04, 0.2, C.panel], [-0.2, 0.09, C.tech]].map(([x, y, k]) => box(0.035, 0.035, 0.005, k, x, y, 0.112, 0, { foot: 0 })),
+    patch(0.09, 0.08, C.tech, -0.232, 0.1, 0.0, Math.PI / 2), patch(0.1, 0.06, C.olive, -0.1, 0.07, -0.112),
+    // What shows from far off: a sign far too big for the roof, speakers, a horn
+    box(0.3, 0.012, 0.18, C.rockDark, -0.04, 0.285, 0), [[-0.16, -0.06], [0.08, -0.06]].map(([x, z]) => [beam([x, 0.29, z], [x + 0.02, 0.55, z], 0.007, DARK), beam([x, 0.29, z + 0.1], [x + 0.02, 0.45, z], 0.005, DARK)]),
+    box(0.34, 0.15, 0.02, C.teal, -0.04, 0.42, -0.06), [-0.12, -0.04, 0.04].map((x, k) => box(0.06, 0.07, 0.024, [C.cream, C.gold, C.cream][k], x, 0.47, -0.058, 0, { foot: 0 })),
+    at(mesh(new THREE.SphereGeometry(0.1, 8, 5).scale(1.6, 0.7, 0.6), C.tech), -0.04, 0.63, -0.06), at(mesh(new THREE.SphereGeometry(0.09, 8, 5).scale(1.75, 0.45, 0.5), C.roof), -0.04, 0.655, -0.04), beads([-0.16, 0.7, -0.03], [0.08, 0.7, -0.03], 9, -0.015, [C.gold]),
+    [0, 1, 2].map((k) => cone(0.03, 0.07, C.gold, 0.11 + k * 0.035, 0.57 + (k === 1 ? 0.02 : 0), -0.06, 4, { foot: 0 })),
+    box(0.09, 0.16, 0.08, DARK, -0.18, 0.297, 0.04), [0.34, 0.41].map((y) => at(mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.008, 8).rotateX(Math.PI / 2), C.rock, { foot: 0 }), -0.18, y, 0.082)), horn,
+    // A fridge with a television on it, and the pole the power comes down
+    box(0.09, 0.17, 0.08, C.roof, 0.14, 0, 0.27, -0.3), box(0.092, 0.012, 0.082, C.cream, 0.14, 0.1, 0.27, -0.3), box(0.08, 0.06, 0.07, DARK, 0.14, 0.17, 0.27, -0.3), box(0.055, 0.04, 0.006, C.glow, 0.13, 0.18, 0.305, -0.3, { glow: true }), aerial(0.14, 0.23, 0.27, 0.1),
+    pole, beam([-0.2, 0.86, -0.17], [-0.18, 0.46, -0.05], 0.003, DARK), bunting([-0.21, 0.74, -0.17], [0.1, 0.56, -0.06], 6, 0.07),
+    barrel(-0.1, 0, 0.28, C.panel), cyl(0.012, 0.01, 0.022, C.roof, -0.1, 0.09, 0.28, 6, { foot: 0 }), box(0.14, 0.02, 0.1, C.wood, -0.26, 0, 0.2, 0.3),
+    [[0.3, 0.2], [0.34, 0.14], [0.27, 0.26]].map(([x, z]) => ball(0.035, DARK, x, 0.025, z, { foot: 0 })), tyres(0.24, -0.22, 2), tuft(-0.3, 0.05), tuft(0.36, -0.08, 0.9), tuft(0.02, 0.36, 0.8),
+  ], -0.4)
+}
+
+// Washed up: a paddle boat aground, with a crooked house grown up out of it
+function paddleBoat() {
+  const hull = (color, r, sx, y) => at(mesh(new THREE.SphereGeometry(r, 10, 4, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(sx, 1.35, 1.3), color, { foot: 0.35 }), 0, y, 0)
+  const paddle = group([
+    (() => { const m = mesh(new THREE.TorusGeometry(0.12, 0.012, 5, 14), C.olive); return m })(), (() => { const m = mesh(new THREE.TorusGeometry(0.07, 0.008, 5, 12), C.olive); return m })(),
+    Array.from({ length: 8 }, (_, k) => { const a = k * Math.PI / 4; return [beam([0, 0, 0], [Math.cos(a) * 0.13, Math.sin(a) * 0.13, 0], 0.006, C.olive), box(0.035, 0.012, 0.05, C.wood, Math.cos(a) * 0.12, Math.sin(a) * 0.12 - 0.006, 0, 0, { foot: 0 })] }),
+    at(mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.07, 10, 1, true, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2), C.tech), 0, 0.01, 0),
+  ])
+  paddle.position.set(-0.02, 0.1, 0.15)
+  const palm = group([
+    beam([0, 0, 0], [0.03, 0.2, 0], 0.014, C.wood, 6), beam([0.03, 0.2, 0], [0.01, 0.4, 0.01], 0.012, C.wood, 6), beam([0.01, 0.4, 0.01], [-0.04, 0.56, 0.02], 0.01, C.wood, 6),
+    Array.from({ length: 7 }, (_, k) => { const a = k * 0.9; const f = box(0.045, 0.008, 0.2, k % 2 ? C.leaf : C.lime, 0, 0, 0.1, 0, { foot: 0 }); const g = new THREE.Group(); g.add(f); g.position.set(-0.04, 0.56, 0.02); g.rotation.set(0.5, a, 0, 'YXZ'); return g }),
+  ])
+  palm.position.set(0.27, 0.13, -0.03)
+  const brolly = mesh(new THREE.ConeGeometry(0.12, 0.05, 8, 1, true), C.olive, { foot: 0 })
+  brolly.material.side = THREE.DoubleSide
+  brolly.position.set(0.2, 0.42, 0.05)
+  brolly.rotation.z = -0.25
+  const ring = mesh(new THREE.TorusGeometry(0.03, 0.012, 5, 10), C.roof)
+  ring.position.set(-0.2, 0.1, 0.125)
+  const g = group([
+    hull(C.teal, 0.1, 3.4, 0.13), hull(C.roof.clone().lerp(C.rockDark, 0.4), 0.092, 3.4, 0.075), box(0.6, 0.014, 0.23, C.wood, 0, 0.125, 0),
+    // The bow stands up out of the ground
+    (() => { const b = mesh(new THREE.ConeGeometry(0.12, 0.2, 4).rotateY(Math.PI / 4).rotateZ(Math.PI / 2), C.teal); b.scale.set(1, 0.8, 0.95); b.position.set(-0.28, 0.19, 0); b.rotation.z = -0.4; return b })(), [-0.3, -0.24, -0.18].map((x) => box(0.012, 0.05, 0.012, C.wood, x, 0.135, 0.11)), beads([-0.32, 0.22, 0.09], [-0.16, 0.18, 0.118], 9, 0.03, [C.cream]), ring,
+    paddle,
+    // The house: two crooked storeys, each leaning its own way
+    shack(0.2, 0.2, 0.2, -0.05, 0.135, -0.01, { wall: C.teal, trim: C.wood, roofA: C.tech, roofB: C.olive, lean: 0.06, door: true, stack: false }),
+    shack(0.19, 0.19, 0.19, -0.06, 0.4, -0.01, { wall: C.wood, trim: C.teal, roofA: C.teal, roofB: C.tank, lean: -0.1, stack: false, side: C.cream }),
+    [0, 1, 2, 3, 4, 5].map((k) => box(0.04, 0.045, 0.008, k % 2 ? C.leaf : C.moss, -0.0 + (k % 3) * 0.03, 0.68 - k * 0.035, 0.09 + (k % 2) * 0.012, 0, { foot: 0 })),
+    // A chimney far too tall, bent twice
+    pipe([[0.04, 0.5, -0.08], [0.1, 0.78, -0.08], [0.07, 1.02, -0.07]], 0.03, C.rockDark), box(0.09, 0.02, 0.09, C.rockDark, 0.07, 1.02, -0.07), [0.6, 0.64, 0.68].map((y) => box(0.04, 0.012, 0.006, C.roof, 0.075, y, -0.048, 0, { glow: true })),
+    // Aft: a round cabin under shingles, a rail, a sunshade, a palm
+    cyl(0.085, 0.09, 0.1, C.cream, 0.2, 0.135, 0.02, 8), [0, 1, 2, 3].map((k) => at(mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.004, 6).rotateX(Math.PI / 2), C.glow, { glow: true }), 0.2 + Math.sin(k * 0.6 - 0.4) * 0.088, 0.19, 0.02 + Math.cos(k * 0.6 - 0.4) * 0.088)), cone(0.12, 0.08, C.tech, 0.2, 0.235, 0.02, 8), moss(0.05, 0.04, 0.22, 0.28, 0.06, 0.3).rotateX(0.5),
+    [0.1, 0.16, 0.22, 0.28, 0.33].map((x) => box(0.01, 0.045, 0.01, C.roof, x, 0.135, 0.105)), beam([0.1, 0.18, 0.105], [0.33, 0.18, 0.105], 0.005, C.roof), beam([0.2, 0.3, 0.05], [0.2, 0.43, 0.05], 0.005, C.wood), brolly, palm,
+    (() => { const a = beam([-0.12, 0.74, -0.05], [-0.15, 0.95, -0.05], 0.004, C.gold); return [a, beam([-0.2, 0.93, -0.05], [-0.1, 0.9, -0.05], 0.003, C.gold), beam([-0.19, 0.88, -0.05], [-0.11, 0.86, -0.05], 0.003, C.gold)] })(),
+    box(0.1, 0.02, 0.05, C.wood, -0.05, 0, 0.26), box(0.1, 0.05, 0.03, C.wood, -0.05, 0, 0.24), box(0.1, 0.09, 0.03, C.wood, -0.05, 0, 0.21),
+    barrel(0.3, 0, 0.22, C.tank), tyres(-0.28, 0.2, 2), tuft(-0.3, -0.18), tuft(0.34, 0.08, 0.9), tuft(0.1, 0.3, 0.8), tuft(-0.2, 0.33),
+  ], 0.15)
+  g.rotation.z = 0.04
+  return g
+}
+
+// Things remade: a scrap works under a great fish head whose jaw is the crane
+function fishWorks() {
+  const skin = C.teal.clone().lerp(C.water, 0.25)
+  const rust = C.tech.clone().lerp(C.roof, 0.5)
+  const side = (m) => { m.material.side = THREE.DoubleSide; return m }
+  const head = group([
+    side(at(mesh(new THREE.SphereGeometry(0.27, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.35, 1, 0.95), skin, { foot: 0.25 }), 0, 0, 0)),
+    side(at(mesh(new THREE.SphereGeometry(0.275, 10, 5, 2.4, 1.5, 0, Math.PI / 2).scale(1.35, 1, 0.95), rust, { foot: 0.25 }), 0, 0, 0)), side(at(mesh(new THREE.SphereGeometry(0.275, 10, 5, 5.3, 0.7, 0.3, 0.8).scale(1.35, 1, 0.95), C.tank, { foot: 0.25 }), 0, 0, 0)),
+    at(mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.01, 10).scale(1.35, 1, 0.95), DARK, { foot: 0 }), 0, 0.002, 0),
+    // The eye, and spikes along the back
+    ball(0.06, DARK, 0.12, 0.16, 0.2, { foot: 0 }), at(mesh(new THREE.IcosahedronGeometry(0.03, 0), C.glow, { glow: true }), 0.13, 0.17, 0.24), ball(0.06, DARK, 0.12, 0.16, -0.2, { foot: 0 }),
+    [-0.28, -0.14, 0.0, 0.14].map((x, k) => { const c = cone(0.03, 0.09, C.rockDark, x, 0.2 + 0.07 * Math.cos(x * 4), 0, 4); c.rotation.z = x * 1.2; return c }),
+    // Teeth
+    Array.from({ length: 7 }, (_, k) => { const a = (k - 3) * 0.3; const c = cone(0.025, 0.08, C.cream, Math.cos(a) * 0.35, -0.08, Math.sin(a) * 0.25, 4, { foot: 0.2 }); c.rotation.x = Math.PI; return c }),
+    // The tail fin and two side fins of plate
+    (() => { const f = box(0.2, 0.26, 0.012, rust, -0.42, -0.1, 0); f.rotation.z = 0.5; return f })(), (() => { const f = box(0.16, 0.012, 0.1, C.rockDark, -0.2, -0.02, 0.27); f.rotation.x = 0.5; return f })(),
+    // Stacks that burn off gas
+    pipe([[-0.1, 0.2, 0.08], [-0.16, 0.36, 0.1]], 0.018, C.rockDark), cone(0.03, 0.1, C.gold, -0.175, 0.4, 0.105, 5, { glow: true }), cone(0.018, 0.07, C.roof, -0.175, 0.41, 0.105, 5, { glow: true }),
+    pipe([[0.16, 0.2, -0.06], [0.24, 0.32, -0.08]], 0.016, C.rockDark), cone(0.026, 0.09, C.gold, 0.25, 0.33, -0.085, 5, { glow: true }),
+  ])
+  const jaw = group([
+    side(at(mesh(new THREE.SphereGeometry(0.22, 10, 4, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(1.3, 0.6, 0.9), rust, { foot: 0.3 }), 0, 0, 0)),
+    Array.from({ length: 7 }, (_, k) => { const a = (k - 3) * 0.3; return cone(0.025, 0.08, C.cream, Math.cos(a) * 0.26, 0, Math.sin(a) * 0.18, 4, { foot: 0.2 }) }),
+    // The crane boom runs out of its mouth
+    beam([-0.1, 0.02, 0], [0.46, 0.1, 0], 0.016, C.rockDark, 6), beam([0.1, 0.03, 0.04], [0.44, 0.1, 0.0], 0.008, C.rockDark), beam([0.44, 0.1, 0], [0.44, -0.12, 0], 0.004, DARK), (() => { const m = mesh(new THREE.TorusGeometry(0.03, 0.01, 4, 8, 4.5), C.rockDark); m.position.set(0.44, -0.15, 0); return m })(),
+  ])
+  jaw.position.set(0.03, -0.1, 0)
+  jaw.rotation.z = -0.28
+  const top = group([head, jaw], -0.55)
+  top.position.set(-0.04, 0.86, 0.02)
+  top.rotation.z = 0.22
+  return group([
+    // The works below: a drum, rings, a neck
+    cyl(0.2, 0.27, 0.3, skin, 0, 0, 0, 10), cyl(0.275, 0.275, 0.03, rust, 0, 0.04, 0, 10), cyl(0.215, 0.215, 0.025, C.rockDark, 0, 0.29, 0, 10), cyl(0.17, 0.2, 0.08, C.rockDark, 0, 0.3, 0, 10), cyl(0.2, 0.2, 0.03, rust, 0, 0.38, 0, 10),
+    cyl(0.12, 0.17, 0.3, skin, 0, 0.4, 0, 10), cyl(0.15, 0.15, 0.03, rust, 0, 0.55, 0, 10), cyl(0.17, 0.13, 0.06, C.rockDark, 0, 0.69, 0, 10),
+    curved(0.24, 0.9, 0.1, 0.1, 0.1, C.tank), curved(0.235, -0.7, 0.14, 0.09, 0.08, C.tech), curved(0.15, 0.3, 0.46, 0.07, 0.09, C.roof),
+    box(0.1, 0.16, 0.012, DARK, 0.1, 0, 0.245, 0.4), box(0.07, 0.11, 0.012, C.glow, 0.1, 0.01, 0.25, 0.4, { glow: true }), sign(0.17, 0.06, C.roof, 0.11, 0.19, 0.25, 0.4, 0), sheet(0.18, 0.08, C.teal, 0.11, 0.28, 0.27, 0.55, 0.4),
+    [0.34, 0.47].map((y, k) => at(mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.01, 8).rotateX(Math.PI / 2), C.glow, { glow: true }), -0.07 + k * 0.03, y, 0.17 - k * 0.02)),
+    pipe([[-0.2, 0.1, 0.12], [-0.34, 0.1, 0.18], [-0.34, 0.3, 0.18], [-0.19, 0.34, 0.1]], 0.03, C.rockDark), pipe([[0.18, 0.2, -0.14], [0.28, 0.2, -0.2], [0.28, 0.5, -0.2], [0.12, 0.52, -0.1]], 0.018, C.rockDark),
+    top,
+    // Beside it: the scrap truck backed up to a container, a sunshade, a wash tub, a pole of flags
+    box(0.3, 0.17, 0.16, C.roof, 0.38, 0, 0.14, 0.15), patch(0.1, 0.08, C.tank, 0.4, 0.04, 0.225, 0.15), [0.27, 0.35, 0.43].map((x) => box(0.005, 0.17, 0.005, DARK, x, 0, 0.215 + (0.38 - x) * 0.15, 0, { foot: 0 })),
+    box(0.13, 0.13, 0.14, C.teal, 0.35, 0, 0.32, 0.15), box(0.08, 0.07, 0.13, C.teal, 0.43, 0, 0.3, 0.15), box(0.01, 0.06, 0.11, C.panel, 0.415, 0.07, 0.305, 0.15, { glass: true }), wheel(0.04, 0.03, 0.33, 0.4), wheel(0.04, 0.03, 0.45, 0.37),
+    beam([0.34, 0.17, 0.12], [0.34, 0.36, 0.12], 0.005, C.wood), cone(0.1, 0.05, C.gold, 0.34, 0.35, 0.12, 8),
+    box(0.08, 0.1, 0.07, C.cream, -0.2, 0, 0.36, -0.3), at(mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.006, 8).rotateX(Math.PI / 2), DARK, { foot: 0 }), -0.19, 0.05, 0.395, -0.3),
+    beam([-0.5, 0, 0.1], [-0.52, 0.6, 0.1], 0.012, C.wood, 6), beam([-0.57, 0.54, 0.1], [-0.46, 0.56, 0.1], 0.008, C.wood), bunting([-0.52, 0.5, 0.1], [-0.2, 0.32, 0.18], 6, 0.06),
+    tyres(-0.05, 0.42, 3), tyres(0.12, 0.46, 1), barrel(-0.36, 0, 0.36, C.panel), tuft(-0.5, 0.3), tuft(0.56, 0.1, 0.9), tuft(0.2, 0.55, 0.8), tuft(-0.3, -0.4),
+  ])
+}
+
+// Fell from the sky: a rotor pod that came down whole, with a shop built under it
+function rotorGrocery() {
+  const rust = C.tech.clone().lerp(C.roof, 0.6)
+  const pod = (a, l, p0, p1, color, grow = 0) => at(mesh(new THREE.SphereGeometry(0.31 + grow, 12, 8, a, l, p0, p1).scale(1.2, 0.95, 1.05), color, { foot: 0.3 }), 0, 0.92, 0)
+  const blades = group([
+    [0, 1, 2, 3].map((k) => { const b = group([box(0.46, 0.014, 0.075, k === 2 ? C.wood : C.rockDark.clone().lerp(C.wood, 0.5), 0.27, 0, 0), box(0.1, 0.016, 0.1, rust, 0.44, 0, 0), k === 1 ? beads([0.3, 0, 0.03], [0.3, -0.1, 0.03], 4, 0, [C.cream]) : []], k * Math.PI / 2 + 0.5); b.rotation.z = -0.08 - (k % 2) * 0.06; return b }),
+    cyl(0.05, 0.06, 0.05, C.rockDark, 0, -0.025, 0, 8),
+  ])
+  blades.position.set(0, 1.36, 0)
+  blades.rotation.x = 0.06
+  return group([
+    // The shop: a drum under a tin canopy, with a porch and a counter of crates
+    cyl(0.2, 0.24, 0.2, C.cream, 0, 0, 0, 10), cyl(0.245, 0.245, 0.03, C.teal, 0, 0.03, 0, 10), cone(0.34, 0.07, C.teal, 0, 0.2, 0, 12), cyl(0.3, 0.3, 0.015, C.wood, 0, 0.3, 0, 10),
+    box(0.11, 0.14, 0.012, DARK, 0, 0, 0.235), box(0.08, 0.1, 0.012, C.glow, 0, 0.01, 0.24, 0, { glow: true }), sign(0.18, 0.05, C.roof, 0, 0.27, 0.3, 0, 0), sheet(0.2, 0.12, C.tank, 0.22, 0.17, 0.26, 0.5, 0.7, C.cream),
+    [[-0.16, 0.3], [-0.24, 0.25], [-0.2, 0.36]].map(([x, z], k) => box(0.07, 0.05, 0.06, [C.wood, C.teal, C.gold][k], x, k === 2 ? 0 : 0, z, k * 0.4)), [[-0.16, 0.3], [-0.24, 0.25]].map(([x, z], k) => ball(0.022, k ? C.flower : C.gold, x, 0.07, z, { foot: 0 })),
+    [[0.2, 0.05], [-0.2, 0.1], [0.05, -0.2], [-0.1, 0.2]].map(([x, z], k) => box(0.06, 0.05, 0.06, [C.tank, C.tech, C.teal, C.roof][k], x, 0.315, z, k * 0.5)),
+    // The neck it stands on: the old landing leg, braced
+    cyl(0.07, 0.11, 0.34, C.rockDark, 0, 0.31, 0, 8), [0, 1, 2, 3].map((k) => { const a = k * Math.PI / 2 + 0.4; return beam([Math.sin(a) * 0.26, 0.31, Math.cos(a) * 0.26], [Math.sin(a) * 0.14, 0.68, Math.cos(a) * 0.14], 0.01, C.rockDark) }),
+    cyl(0.2, 0.12, 0.05, C.rockDark, 0, 0.62, 0, 10), beads([0.2, 0.64, 0.1], [0.26, 0.32, 0.12], 8, 0.02, [DARK]),
+    // The pod: rust, with a blue plate, holes torn in it, and the letters still on its side
+    pod(0, Math.PI * 2, 0, Math.PI, rust), pod(0.9, 1.3, 1.5, 0.9, C.panel, 0.004), pod(3.4, 0.8, 0.5, 0.7, C.tech, 0.004), pod(5.2, 0.7, 1.2, 0.6, C.tank, 0.004),
+    [[-0.9, 0.86, 0.09, 0.07], [-0.6, 0.8, 0.07, 0.05], [-1.2, 0.8, 0.06, 0.06], [2.2, 0.9, 0.08, 0.07]].map(([a, y, w, h]) => { const m = curved(0.335, a, y, w, h, DARK); m.position.x *= 1.2; return m }),
+    [-0.42, -0.21, 0, 0.21, 0.42].map((a, k) => { const m = curved(0.322, a + 0.1, 0.98 - Math.abs(a) * 0.03, 0.05, 0.08, C.cream); m.position.x *= 1.2; return m }),
+    at(mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.012, 10).rotateX(Math.PI / 2), DARK, { foot: 0 }), 0.05, 0.72, 0.3), cone(0.03, 0.1, C.rockDark, -0.38, 0.8, 0.05, 4).rotateZ(1.3),
+    // The rotor never came off
+    cyl(0.06, 0.09, 0.14, C.rockDark, 0, 1.2, 0, 8), blades, beam([0, 1.36, 0], [0, 1.52, 0], 0.008, C.rockDark), box(0.09, 0.05, 0.005, C.roof, 0.05, 1.46, 0, 0, { foot: 0 }), beam([-0.06, 1.42, 0], [0.06, 1.42, 0], 0.005, C.rockDark),
+    pipe([[0.12, 1.2, 0.05], [0.2, 1.24, 0.08], [0.22, 1.1, 0.1]], 0.012, DARK), dish(-0.2, 0.42, 0.18, 0.05, -0.6),
+    // Round the foot: a tent, a notice board, the rest of a fence
+    gable(0.2, 0.12, 0.2, C.olive, 0.44, 0, 0.26), box(0.04, 0.08, 0.006, DARK, 0.44, 0, 0.361),
+    box(0.12, 0.09, 0.012, C.wood, -0.46, 0.12, 0.2, 0.5), box(0.01, 0.12, 0.01, C.wood, -0.5, 0, 0.22), box(0.01, 0.12, 0.01, C.wood, -0.42, 0, 0.18),
+    [0.3, 0.38, 0.46, 0.54].map((x, k) => box(0.008, 0.14 - (k % 2) * 0.03, 0.008, C.rockDark, x, 0, -0.1 - k * 0.04)), beam([0.3, 0.1, -0.1], [0.54, 0.1, -0.22], 0.003, DARK),
+    tyres(0.3, 0.42, 2), barrel(-0.3, 0, 0.42, C.teal), barrel(-0.38, 0, 0.36, C.tech), tuft(-0.5, -0.1), tuft(0.56, 0.05, 0.9), tuft(0.1, 0.55, 0.8), tuft(-0.2, -0.4),
+  ])
+}
+
+// Sorted by where they stand on the climb. `size` is the terrain's size of place: 1 medium, 2 large.
 const structures = [
   { name: 'Tuktuk flower stall', theme: 'Just arrived', size: 1, kind: 'tuktuk', make: kitbash('tuktuk'),
     what: 'A parked three-wheeler, its back seat a flower stall: garlands over the canopy, buckets of flowers set out beside it.',
@@ -633,6 +798,12 @@ const structures = [
     shape: 'A small cart, a wide striped umbrella, and high over both a dish turned into a noodle bowl with two chopsticks standing out of it.',
     made: 'Olive cart, cream counter, faded rust and cream umbrella, mismatched stools.',
     bits: 'A box lantern hangs from the pole. Steam rises from the pot. A menu board leans by the handle.' },
+  { name: 'Food truck', theme: 'Open late', size: 1, kind: 'foodTruck', make: kitbash('foodTruck'),
+    what: 'A truck that never left its pitch: a serving hatch in its side, and a sign on the roof far too big for it.',
+    why: 'Low at the front with the other things on wheels. It could drive off, but its tyres say it will not.',
+    shape: 'A boxy truck under a sign as tall as itself, with a leaning power pole beside it.',
+    made: 'Cream body with verdigris and pink bands, mauve cab, rust bonnet. The sign is the brightest thing on it.',
+    bits: 'Speakers and a horn on the roof. A fridge with a television on top. Stickers round the hatch, bunting to the pole.' },
   { name: 'Bus stop', theme: 'Waiting', size: 1, kind: 'busStop', make: kitbash('busStop'),
     what: 'The last bus, nose in the ground and tail propped up on timbers, with a shack built on the tail. Its underside is the shelter, with the bench below.',
     why: 'The first thing that will never drive off, but it is still about going somewhere. The station clock has stopped.',
@@ -645,6 +816,12 @@ const structures = [
     shape: 'A long bar, a round pod overhanging one end, a teapot on top: three things stacked and off balance.',
     made: 'Faded rust below, cream above, a gold line between, slate roof, timber terrace.',
     bits: 'A stove pipe that steams, a ladder to the roof, tea bushes in a planter by the door. Wheels sunk in the ground.' },
+  { name: 'Paddle-boat house', theme: 'Washed up', size: 1, kind: 'paddleBoat', make: kitbash('paddleBoat'),
+    what: 'A paddle boat left aground, with a crooked two-storey house grown up out of its deck.',
+    why: 'In the middle of the climb, with the things that came and stayed. It came by water, further up than water goes now.',
+    shape: 'A hull with a paddle wheel, a house stacked two storeys high, each leaning its own way, and a chimney far too tall, bent twice.',
+    made: 'Verdigris hull over a rust keel, timber and verdigris house, ochre and olive roofs, a dark iron chimney.',
+    bits: 'A palm and a sunshade on the aft deck, a round cabin under shingles, a life ring, rope along the bow, vines down the upper storey.' },
   { name: 'Water tower apiary', theme: 'Something kept', size: 1, kind: 'apiary', make: kitbash('apiary'),
     what: 'An old water tower kept as a bee house: the tank is the big hive, with hive boxes stacked round its foot.',
     why: 'The first tall thing, as the ground gets high. Keeping bees takes seasons: someone means to stay.',
@@ -657,7 +834,13 @@ const structures = [
     shape: 'Three arched shells stepping down like an armadillo, a tree standing far above them, and a pump mill on a lattice mast at the low end.',
     made: 'Stone foot, cream ribs, glass in the water colour, a verdigris door. The greens are the plants only.',
     bits: 'The ribs and the tree tell the theme from above. The pump mill fills the tank. Pots in a row, a wheelbarrow.' },
-  { name: 'Windmill', theme: 'Seen from everywhere', size: 2, kind: 'windmill', make: kitbash('windmill'), alt: 'One of three landmarks',
+  { name: 'Fish-jaw scrap works', theme: 'Things remade', size: 2, kind: 'fishWorks', make: kitbash('fishWorks'),
+    what: 'A scrap works under a great iron fish head. The jaw is the crane: its boom runs out of the mouth with a hook on the end.',
+    why: 'High up on a large place, with the things that are rooted. Everything lower down was mended with what this place cut up.',
+    shape: 'A stepped tower with a fish head on top, mouth open and toothed, a tail fin behind and flames off its stacks.',
+    made: 'Verdigris plate patched with rust and mauve, dark iron rings, cream teeth.',
+    bits: 'The eye glows. The scrap truck is backed up to a container. Fat pipes round the drum, a wash tub, a pole of flags.' },
+  { name: 'Windmill', theme: 'Seen from everywhere', size: 2, kind: 'windmill', make: kitbash('windmill'), alt: 'One of four landmarks',
     what: 'An old windmill on timber legs with six pointed sails, each patched in a different cloth. One is torn.',
     why: 'The landmark, on the summit, the Stage before last. It is the tallest thing on the islet and the most rooted: a stone tower.',
     shape: 'A tapering tower with a star of six pointed sails, a lookout mast on the cap and a hut hung off the walkway.',
@@ -669,12 +852,18 @@ const structures = [
     shape: 'A half dome with a telescope far too big for it thrust out of the slit, and a wind pylon beside it.',
     made: 'Cream drum with an ochre band, slate dome with plates in mauve, verdigris and grey, ochre telescope.',
     bits: 'The lens glows. Round lit windows. A solar panel, a dish that still listens, and a wind pylon for power.' },
-  { name: 'Ferris wheel house', theme: 'Seen from everywhere', size: 2, kind: 'ferris', make: kitbash('ferris'), alt: 'A third landmark',
+  { name: 'Ferris wheel house', theme: 'Seen from everywhere', size: 2, kind: 'ferris', make: kitbash('ferris'), alt: 'Another landmark',
     what: 'A fairground wheel that no longer turns, with a house built at its hub and its cars kept as rooms and planters.',
     why: 'The same job as the windmill: the landmark on the summit. A wheel is the biggest plain shape an islet can carry.',
     shape: 'A great ring on two timber legs, broken open at one side, with a house in the middle and cars hanging round it.',
     made: 'Rust rim and spokes, timber legs, cars each in a different faded colour, a verdigris house under a rust roof.',
     bits: 'Lit windows in the cars. One car missing, some gone to plants. A ladder to the house, a ticket booth and a string of lamps at the foot.' },
+  { name: 'Rotor-pod grocery', theme: 'Fell from the sky', size: 2, kind: 'rotorGrocery', make: kitbash('rotorGrocery'), alt: 'A fourth landmark',
+    what: 'A flying pod that came down whole and never left, with its rotor still on top and a grocery built under it.',
+    why: 'A landmark for the summit. Its blades are the widest thing on any islet.',
+    shape: 'A great rusty ball on a neck, four long drooping blades above it, a round shop with a tin canopy below.',
+    made: 'Rust pod with one blue plate and ragged holes, dark iron neck and blades, cream shop under a verdigris canopy.',
+    bits: 'Its old letters still show on the side. Crates of goods on the canopy and by the door, a tent, a notice board, the rest of a fence.' },
   { name: 'Dock house and boat', theme: 'Setting off', size: 1, kind: 'dockHouse', make: kitbash('dockHouse'),
     what: 'A small house on stilts under a ship\'s anchor far bigger than itself, roofed with an upturned boat. A boardwalk runs to the pond and the boat moored there.',
     why: 'Always last, at the harbour on the lowest ground. The line-up began with something arriving on wheels and ends with something leaving by water.',
@@ -741,6 +930,7 @@ function shot(things, { w, h, half, look = [0, 0, 0], plan = false }) {
   return renderer.domElement.toDataURL('image/jpeg', 0.9)
 }
 
+const TIER = { tuktuk: 'On wheels', noodleCart: 'On wheels', foodTruck: 'On wheels', busStop: 'Came and stayed', tramTeaHouse: 'Came and stayed', paddleBoat: 'Came and stayed', apiary: 'Rooted', conservatory: 'Rooted', fishWorks: 'Rooted', windmill: 'Landmark', observatory: 'Landmark', ferris: 'Landmark', rotorGrocery: 'Landmark', dockHouse: 'Harbour' }
 const out = document.getElementById('out')
 const report = {}
 const NAMES = ['small', 'medium', 'large']
@@ -755,18 +945,18 @@ structures.forEach((s, i) => {
   const half = SIZES[s.size] * 1.2 + 0.26
   const wide = s.kind === 'dockHouse' ? 1.3 : 1
   const pics = [false, true].flatMap((on) => { base.marks.visible = on; return [shot([g, base.g], { w: 560, h: 520, half: half * wide, look: [0, tall * 0.45, 0] }), shot([g, base.g], { w: 560, h: 520, half: half * 0.9 * wide, look: [0, 0, 0], plan: true })] })
-  if (!s.alt || i === 6) n++
+  n = i + 1
   const fig = document.createElement('figure')
   fig.innerHTML = `<div class="views">${pics.map((src, k) => `<img class="${k < 2 ? 'bare' : 'marked'}" src="${src}" alt="${s.name}, ${k % 2 ? 'from above' : 'as the World shows it'}${k < 2 ? '' : ', place marked'}">`).join('')}</div>
-<figcaption><b><span class="id">${n}</span>${s.name}</b><em>Theme: ${s.theme}${s.alt ? ' · ' + s.alt : ''}</em>
+<figcaption><b><span class="id">${n}</span>${s.name}</b><em>${TIER[s.kind]} · Theme: ${s.theme}</em>
 <dl><dt>What</dt><dd>${s.what}</dd><dt>Why here</dt><dd>${s.why}</dd><dt>Shape</dt><dd>${s.shape}</dd><dt>Made of</dt><dd>${s.made}</dd><dt>Details</dt><dd>${s.bits}</dd></dl>
 <span class="room">Stands on a ${NAMES[s.size]} place (radius ${SIZES[s.size]}). Reaches ${reach.toFixed(2)} from the middle, ${tall.toFixed(2)} tall${bad.length ? ' · CHECK FAILED: ' + bad.join('; ') : ''}</span></figcaption>`
   out.append(fig)
 })
 
-// The line-up: all eight at one scale, on ground that climbs and then drops to the harbour
-{
-  const row = structures.filter((s) => s.kind !== 'observatory' && s.kind !== 'ferris')
+// A line-up: eight at one scale, on ground that climbs and then drops to the harbour
+function lineup(kinds, id) {
+  const row = kinds.map((k) => structures.find((s) => s.kind === k))
   const steps = [0, 0.08, 0.16, 0.26, 0.36, 0.46, 0.6, 0]
   let x = 0
   const xs = row.map((s, i) => { x += SIZES[s.size] + 0.34 + (i ? SIZES[row[i - 1].size] : 0) + (s.kind === 'dockHouse' ? 0.75 : 0); return x })
@@ -780,10 +970,12 @@ structures.forEach((s, i) => {
       for (const o of [g, base.g]) o.position.set(xs[i] - mid, steps[i], 0)
       return [g, base.g]
     })
-    return shot(things, { w: 1500, h: 430, half: (span / 2) * (430 / 1500), look: [0, 0.3, 0] })
+    return shot(things, { w: 1500, h: 470, half: (span / 2) * (470 / 1500), look: [0, 0.45, 0] })
   })
-  document.getElementById('lineup').innerHTML = pics.map((src, k) => `<img class="${k ? 'marked' : 'bare'}" src="${src}" alt="The eight structures in Stage order${k ? ', places marked' : ''}">`).join('')
+  document.getElementById(id).innerHTML = pics.map((src, k) => `<img class="${k ? 'marked' : 'bare'}" src="${src}" alt="${row.map((s) => s.name).join(', ')}${k ? ', places marked' : ''}">`).join('')
 }
+lineup(['tuktuk', 'noodleCart', 'busStop', 'tramTeaHouse', 'apiary', 'conservatory', 'windmill', 'dockHouse'], 'lineup')
+lineup(['foodTruck', 'tuktuk', 'paddleBoat', 'busStop', 'apiary', 'fishWorks', 'rotorGrocery', 'dockHouse'], 'lineup2')
 
 const big = document.getElementById('big')
 document.body.addEventListener('click', (e) => { const t = e.target; if (t.tagName === 'IMG' && !big.contains(t)) { big.querySelector('img').src = t.src; big.showModal() } })
