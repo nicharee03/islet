@@ -2587,14 +2587,15 @@ export function createTheme(palette: Palette) {
         0.04 + 0.16 * rnd(slot + 1),
       ),
     ]
-    const tall = 1.55 + 0.35 * rnd(90)
+    // Lower than the building beside it, and in a soft green: the building leads
+    const tall = 1.3 + 0.3 * rnd(90)
     return [
       ...leaf(
         0,
         tall,
         0,
-        0.55 + 0.3 * rnd(91),
-        rnd(92) < 0.5 ? 'leaf' : 'moss',
+        0.45 + 0.25 * rnd(91),
+        rnd(92) < 0.5 ? 'leaf' : 'lime',
         300,
       ),
       ...leaf(

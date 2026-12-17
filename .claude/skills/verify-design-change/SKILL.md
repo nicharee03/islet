@@ -256,3 +256,4 @@ From past World issues. Each one is a rule a change must not break.
   greens, not the dark one (#261)
 - When plants compete with the building, change the ratio both ways: buildings bigger and
   plants smaller. Calming plant colour alone was not enough (#263)
+- The tall plant beside a building stays below its roof and is never the dark green (#265)
