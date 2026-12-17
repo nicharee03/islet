@@ -70,9 +70,17 @@ _Avoid_: Level, world (for a single island)
 The user's own Island at the fixed centre of the World, present from sign-up before any Tracker exists. It represents no Tracker and holds no Items. Stepping stones join it to every Island, Dormant ones included. It grows through the same five tiers as an Island, counted over every Milestone in every Tracker, archived ones included. Suggestions waiting and upcoming Tasks from all Trackers are reached from it. Called Home in the interface.
 _Avoid_: Hub, base, centre, dashboard, central islet
 
+**Islet**:
+An Island's floating land in the World. Each Island has exactly one, with a Stage building for each of its Stages along a single path.
+_Avoid_: Platform, Zone islet
+
 **Zone**:
-The part of an Island that represents one Stage, drawn as its own floating islet. An Island's Zones are joined by stepping stones in Stage order. Items in that Stage appear in its Zone.
+The part of an Island that represents one Stage. In the World it is that Stage's Stage building on the Island's Islet, and it opens close up in the Zone view, where the Items in that Stage appear.
 _Avoid_: District, region, area
+
+**Stage building**:
+The one building that stands for a Zone on its Island's Islet, in Stage order along the path. It is built up by how far through the Stages its Stage comes, using the same four steps as Item tier. Next to each other, Stage buildings are of different kinds. The last Stage's is always the dock house. It is not an Item's object.
+_Avoid_: Zone building, Item object
 
 **Cluster**:
 A group of Items shown as a single object when a Zone is too crowded to show each one.
@@ -87,8 +95,8 @@ The visual family a user chooses for their whole World, such as overgrown or neo
 _Avoid_: Global theme, skin
 
 **Island theme**:
-The visual style a user chooses for an Island, as one variant within their World theme, such as overgrown megacity within overgrown. A new Island starts on the variant the fewest other Islands use. It doesn't affect the Island's growth. It also decides the props on the first, middle and last Zones, by position rather than Stage name, so Stages a user adds or renames still fit.
-_Avoid_: Skin, biome, style
+The visual style a user chooses for an Island, as one variant within their World theme, such as overgrown megacity within overgrown. A new Island starts on the variant the fewest other Islands use. It doesn't affect the Island's growth. It decides the kinds of Stage building and Item object, by position rather than Stage name, so Stages a user adds or renames still fit. So far there is one World theme, overgrown, with two Island themes: nature and tech.
+_Avoid_: Skin, biome, style, building style
 
 **Item tier**:
 How built-up an Item's object looks, set by how far through its Tracker's Stages the Item has got. The first Stage is always the lowest tier and the last Stage the highest.
