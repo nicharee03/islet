@@ -6,6 +6,90 @@ This branch is never merged. `state.json` tracks what the design feedback loop h
 
 Newest first.
 
+## [#142](https://github.com/nicharee03/islet/pull/142) fix(web): clearing is a soft glade of sunlit grass, not a sandy trail (#141)
+_merged_ · [before](prs/142/before/landscape.png)
+
+- [`8d7458d`](prs/142/8d7458d/notes.md) 2026-12-14 00:31 UTC
+
+  ![#142 8d7458d](prs/142/8d7458d/landscape.png)
+
+## [#140](https://github.com/nicharee03/islet/pull/140) feat(web): lead the eye with water and open ground, not a paved path (#139)
+_merged_ · [before](prs/140/before/landscape.png)
+
+- [`c7f2a21`](prs/140/c7f2a21/notes.md) 2026-12-14 00:18 UTC
+
+  ![#140 c7f2a21](prs/140/c7f2a21/landscape.png)
+
+## [#137](https://github.com/nicharee03/islet/pull/137) feat(web): Home Island as a world tree (#134)
+_closed unmerged_ · [before](prs/137/before/landscape.png)
+
+- [`47f1011`](prs/137/47f1011/notes.md) 2026-12-13 23:40 UTC
+
+  ![#137 47f1011](prs/137/47f1011/landscape.png)
+
+## [#136](https://github.com/nicharee03/islet/pull/136) feat(web): one path through every Island, lily pad stepping stones (#135)
+_merged_ · [before](prs/136/before/landscape.png)
+
+- [`544f265`](prs/136/544f265/notes.md) 2026-12-13 23:38 UTC
+
+  ![#136 544f265](prs/136/544f265/landscape.png)
+
+## [#133](https://github.com/nicharee03/islet/pull/133) World: buildings from the reference picture, pink lotus, rowing boat (#132, #112)
+_merged_ · [before](prs/133/before/landscape.png)
+
+- [`5c88f52`](prs/133/5c88f52/notes.md) 2026-12-13 23:22 UTC
+
+  ![#133 5c88f52](prs/133/5c88f52/landscape.png)
+
+## [#131](https://github.com/nicharee03/islet/pull/131) World: islets placed on purpose, with room between, in a sunny palette (#130)
+_merged_ · [before](prs/131/before/landscape.png)
+
+- [`7d66b66`](prs/131/7d66b66/notes.md) 2026-12-13 22:37 UTC
+
+  ![#131 7d66b66](prs/131/7d66b66/landscape.png)
+
+## [#129](https://github.com/nicharee03/islet/pull/129) World: composed islets with open space (#128)
+_merged_ · [before](prs/129/before/landscape.png)
+
+- [`a403a35`](prs/129/a403a35/notes.md) 2026-12-13 22:06 UTC
+
+  ![#129 a403a35](prs/129/a403a35/landscape.png)
+
+## [#127](https://github.com/nicharee03/islet/pull/127) World: plant cluster stands clear of the upper level (#126)
+_merged_ · [before](prs/127/before/landscape.png)
+
+- [`0fe89c5`](prs/127/0fe89c5/notes.md) 2026-12-13 21:59 UTC
+
+  ![#127 0fe89c5](prs/127/0fe89c5/landscape.png)
+
+## [#125](https://github.com/nicharee03/islet/pull/125) World: lower, uneven levels with grassy slopes (#124)
+_merged_ · [before](prs/125/before/landscape.png)
+
+- [`b26b9c7`](prs/125/b26b9c7/notes.md) 2026-12-13 21:54 UTC
+
+  ![#125 b26b9c7](prs/125/b26b9c7/landscape.png)
+
+## [#123](https://github.com/nicharee03/islet/pull/123) World: one big building per islet (#122)
+_merged_ · [before](prs/123/before/landscape.png)
+
+- [`6716bf4`](prs/123/6716bf4/notes.md) 2026-12-13 21:45 UTC
+
+  ![#123 6716bf4](prs/123/6716bf4/landscape.png)
+
+## [#121](https://github.com/nicharee03/islet/pull/121) World: terraced islets with stairs, ponds and waterfalls (#120)
+_merged_ · [before](prs/121/before/landscape.png)
+
+- [`26fc5b1`](prs/121/26fc5b1/notes.md) 2026-12-13 21:39 UTC
+
+  ![#121 26fc5b1](prs/121/26fc5b1/landscape.png)
+
+## [#119](https://github.com/nicharee03/islet/pull/119) World: plants never share the grass colour (#118)
+_merged_ · [before](prs/119/before/landscape.png)
+
+- [`6de77d5`](prs/119/6de77d5/notes.md) 2026-12-13 21:28 UTC
+
+  ![#119 6de77d5](prs/119/6de77d5/landscape.png)
+
 ## [#117](https://github.com/nicharee03/islet/pull/117) World: lily pad stems match their leaf (#116)
 _merged_ · [before](prs/117/before/landscape.png)
 
