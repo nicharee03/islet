@@ -259,3 +259,6 @@ From past World issues. Each one is a rule a change must not break.
 - The tall plant beside a building stays below its roof and is never the dark green (#265)
 - Plant height is set by the buildings: the tallest stand tops the shortest building (about
   1.7 tall) by a little, and nothing rises far above it (#267)
+- A thing that moves in parts is baked piece by piece, each piece a child at its joint; one
+  bake for the whole leaves nothing to turn (#269)
+- Shots are stills: check motion with two live frames some time apart (#269)
