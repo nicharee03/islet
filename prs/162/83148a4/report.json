@@ -1,0 +1,160 @@
+{
+  "ref": "83148a4cf32f06b31b01ae8c479d2c231a3545c0",
+  "console": [
+    "[landscape] warning: THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead.",
+    "[portrait] warning: THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead.",
+    "[closeups] warning: THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead.",
+    "[closeups] warning: THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead."
+  ],
+  "views": {
+    "landscape": {
+      "overlappingLabels": [
+        [
+          "Applied",
+          "Technical interview with the whole team"
+        ],
+        [
+          "Technical interview with the whole team",
+          "Offer"
+        ],
+        [
+          "Resting · Dormant. Restore?",
+          "Applied"
+        ]
+      ],
+      "frames": 43,
+      "frameMsP95": 150,
+      "drawCalls": 2192,
+      "triangles": 407776
+    },
+    "portrait": {
+      "overlappingLabels": [
+        [
+          "Home",
+          "Technical interview with the whole team"
+        ],
+        [
+          "Home",
+          "Interview"
+        ],
+        [
+          "Applied",
+          "Screening"
+        ],
+        [
+          "Screening",
+          "Interview"
+        ],
+        [
+          "Screening",
+          "Wishlist"
+        ],
+        [
+          "Screening",
+          "Applied"
+        ],
+        [
+          "Screening",
+          "Technical interview with the whole team"
+        ],
+        [
+          "Interview",
+          "Final round"
+        ],
+        [
+          "Interview",
+          "Applied"
+        ],
+        [
+          "Interview",
+          "Technical interview with the whole team"
+        ],
+        [
+          "Final round",
+          "Offer"
+        ],
+        [
+          "Final round",
+          "Technical interview with the whole team"
+        ],
+        [
+          "Final round",
+          "Offer"
+        ],
+        [
+          "Wishlist",
+          "Applied"
+        ],
+        [
+          "Applied",
+          "+5"
+        ],
+        [
+          "Applied",
+          "Technical interview with the whole team"
+        ],
+        [
+          "+5",
+          "Technical interview with the whole team"
+        ],
+        [
+          "Technical interview with the whole team",
+          "Offer"
+        ],
+        [
+          "Technical interview with the whole team",
+          "Interview"
+        ],
+        [
+          "Technical interview with the whole team",
+          "Final round"
+        ],
+        [
+          "Wishlist",
+          "Resting · Dormant. Restore?"
+        ],
+        [
+          "Applied",
+          "Screening"
+        ],
+        [
+          "Applied",
+          "Resting · Dormant. Restore?"
+        ],
+        [
+          "Screening",
+          "Interview"
+        ],
+        [
+          "Screening",
+          "Wishlist"
+        ],
+        [
+          "Screening",
+          "Applied"
+        ],
+        [
+          "Interview",
+          "Applied"
+        ],
+        [
+          "Final round",
+          "Offer"
+        ],
+        [
+          "Final round",
+          "Offer"
+        ],
+        [
+          "Wishlist",
+          "Applied"
+        ]
+      ],
+      "frames": 64,
+      "frameMsP95": 83.4,
+      "drawCalls": 1868,
+      "triangles": 384148
+    }
+  },
+  "problems": []
+}

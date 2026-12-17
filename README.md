@@ -6,6 +6,84 @@ This branch is never merged. `state.json` tracks what the design feedback loop h
 
 Newest first.
 
+## [#163](https://github.com/nicharee03/islet/pull/163) fix(web): gradient gold lotus, Outcome features off the way in, falls outside the land, old street lamps (#161)
+_merged_ · [before](prs/163/before/landscape.png)
+
+- [`66c8d34`](prs/163/66c8d34/notes.md) 2026-12-14 03:22 UTC
+
+  ![#163 66c8d34](prs/163/66c8d34/landscape.png)
+
+## [#162](https://github.com/nicharee03/islet/pull/162) feat(web): Home is all water with a lotus alcove in the middle (#159)
+_merged_ · [before](prs/162/before/landscape.png)
+
+- [`83148a4`](prs/162/83148a4/notes.md) 2026-12-14 05:28 UTC
+
+  ![#162 83148a4](prs/162/83148a4/landscape.png)
+
+- [`3b7309f`](prs/162/3b7309f/notes.md) 2026-12-14 04:55 UTC
+
+  ![#162 3b7309f](prs/162/3b7309f/landscape.png)
+
+- [`d0e828c`](prs/162/d0e828c/notes.md) 2026-12-14 03:13 UTC
+
+  ![#162 d0e828c](prs/162/d0e828c/landscape.png)
+
+## [#160](https://github.com/nicharee03/islet/pull/160) feat(web): one salvaged-world look: ruins, salvage, old concrete and rubble on every islet (#158)
+_merged_ · [before](prs/160/before/landscape.png)
+
+- [`48490e8`](prs/160/48490e8/notes.md) 2026-12-14 03:10 UTC
+
+  ![#160 48490e8](prs/160/48490e8/landscape.png)
+
+## [#157](https://github.com/nicharee03/islet/pull/157) feat(web): golden lotus and shrine lantern replace the obelisk; wooden boat; buildings forward, fuller back rim (#156)
+_merged_ · [before](prs/157/before/landscape.png)
+
+- [`e0cbf86`](prs/157/e0cbf86/notes.md) 2026-12-14 03:01 UTC
+
+  ![#157 e0cbf86](prs/157/e0cbf86/landscape.png)
+
+## [#155](https://github.com/nicharee03/islet/pull/155) feat(web): themed buildings: library, conservatory, observatory, noodle kiosk; all buildings bigger (#153)
+_merged_ · [before](prs/155/before/landscape.png)
+
+- [`523f542`](prs/155/523f542/notes.md) 2026-12-14 02:47 UTC
+
+  ![#155 523f542](prs/155/523f542/landscape.png)
+
+## [#154](https://github.com/nicharee03/islet/pull/154) feat(web): Home Island as a big lotus pond (#134)
+_merged_ · [before](prs/154/before/landscape.png)
+
+- [`0a72c9c`](prs/154/0a72c9c/notes.md) 2026-12-14 02:40 UTC
+
+  ![#154 0a72c9c](prs/154/0a72c9c/landscape.png)
+
+## [#152](https://github.com/nicharee03/islet/pull/152) fix(web): one pond platform; plank dock, wooden boat, real koi colours (#150, #151)
+_merged_ · [before](prs/152/before/landscape.png)
+
+- [`3d9c97a`](prs/152/3d9c97a/notes.md) 2026-12-14 02:34 UTC
+
+  ![#152 3d9c97a](prs/152/3d9c97a/landscape.png)
+
+## [#149](https://github.com/nicharee03/islet/pull/149) feat(web): pond shelf varies per islet: not on every one, at its own place on the rim (#148)
+_merged_ · [before](prs/149/before/landscape.png)
+
+- [`b6725ba`](prs/149/b6725ba/notes.md) 2026-12-14 02:17 UTC
+
+  ![#149 b6725ba](prs/149/b6725ba/landscape.png)
+
+## [#147](https://github.com/nicharee03/islet/pull/147) feat(web): waterfalls end in a pond; small pond lotuses, big ground ones, shapes differ per islet (#146)
+_merged_ · [before](prs/147/before/landscape.png)
+
+- [`b7c23dc`](prs/147/b7c23dc/notes.md) 2026-12-14 02:09 UTC
+
+  ![#147 b7c23dc](prs/147/b7c23dc/landscape.png)
+
+## [#145](https://github.com/nicharee03/islet/pull/145) feat(web): islets composed like the references: building set back, open foreground, stream to a long fall (#144)
+_merged_ · [before](prs/145/before/landscape.png)
+
+- [`ecc6125`](prs/145/ecc6125/notes.md) 2026-12-14 01:50 UTC
+
+  ![#145 ecc6125](prs/145/ecc6125/landscape.png)
+
 ## [#142](https://github.com/nicharee03/islet/pull/142) fix(web): clearing is a soft glade of sunlit grass, not a sandy trail (#141)
 _merged_ · [before](prs/142/before/landscape.png)
 
