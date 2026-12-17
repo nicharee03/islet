@@ -715,31 +715,27 @@ export function createTheme(palette: Palette) {
       )
     return bud
   }
-  /** Young lotus coming up from one foot: small round leaves on short stalks, and one head. */
-  const sprout = (at: Spot, size: number, seed: number) => {
-    const out: THREE.Object3D[] = []
-    for (let k = 0; k < 3; k++) {
-      const h = size * (0.5 + 0.7 * rand(seed, 80 + k))
-      const [lean, way] = [0.15 + 0.35 * rand(seed, 84 + k), k * 2.1 + seed]
-      out.push(
-        stalk(at, h, lean, way),
-        leaflet(
-          top(at, h, lean, way),
-          size * (0.2 + 0.1 * rand(seed, 88 + k)),
-          GREENS[(k + Math.floor(rand(seed, 4) * 3)) % 3],
-          0.3 + lean,
-          way,
+  /** A young broad-leaf plant: a few pointed leaves arching out of one foot. No lotus leaf. */
+  const sprout = (at: Spot, size: number, seed: number) =>
+    [0, 1, 2, 3, 4].map((k) => {
+      const m = mesh(
+        blade(
+          size * (0.5 + 0.35 * rand(seed, 80 + k)),
+          size * 0.26,
+          0.3,
+          false,
         ),
+        mat(GREENS[(k + Math.floor(rand(seed, 4) * 3)) % 3]),
+        at,
       )
-    }
-    const h = size * 1.25
-    const s = rand(seed, 92) < 0.5 ? 0 : 5
-    out.push(
-      stalk(at, h, 0.06, seed),
-      ...head(top(at, h, 0.06, seed), s, 'flower', size * 0.9, seed),
-    )
-    return out
-  }
+      m.rotation.set(
+        0.45 + 0.35 * rand(seed, 84 + k),
+        k * 1.26 + seed,
+        0,
+        'YXZ',
+      )
+      return m
+    })
 
   /** An islet's land: grass on a band of earth over rock, with moss round its lip and vines
    * and leaves hanging from it. */
@@ -1357,7 +1353,7 @@ export function createTheme(palette: Palette) {
             continue
           }
           // One in the middle, the biggest, and the rest round it
-          // Young lotus are leafy, so they stand wider apart than a drift of flowers
+          // Young broad-leaf plants are leafy, so they stand wider apart than a drift of flowers
           const t = (i / n) * Math.PI * 2 + k
           const out = i
             ? [0.4, 0.4, 0.32][tier] *
@@ -1382,7 +1378,7 @@ export function createTheme(palette: Palette) {
               ...grass(foot, 0.32 * big, s + 0.5),
             )
           else if (tier === 1)
-            // Young lotus coming up together
+            // Young broad-leaf plants coming up together
             back.push(...sprout(foot, 0.6 * big, s))
           else if (kind === 0) {
             // A patch of short grass, a small flower in each tuft
@@ -1400,23 +1396,15 @@ export function createTheme(palette: Palette) {
               bloom,
             )
           } else
-            // Small round leaves, low to the ground
-            for (const side of [0, 1]) {
-              const [h, lean, way] = [
-                0.16 * big + 0.07 * side,
-                0.5,
-                s + side * 2.6,
-              ]
-              back.push(
-                stalk(foot, h, lean, way, 0.01),
-                leaflet(
-                  top(foot, h, lean, way),
-                  0.08 * big,
-                  GREENS[(i + side) % 3],
-                  0.3,
-                  way,
-                ),
+            // Small ferns, low to the ground
+            for (let f = 0; f < 4; f++) {
+              const frond = mesh(
+                blade((0.26 + 0.05 * (f % 2)) * big, 0.1 * big, 0.4, true),
+                mat(GREENS[(i + f) % 3]),
+                foot,
               )
+              frond.rotation.set(0.75, s + f * 1.6, 0, 'YXZ')
+              back.push(frond)
             }
         } finally {
           for (const o of back.slice(from)) o.userData.anchor = anchor
@@ -2208,11 +2196,14 @@ export function createTheme(palette: Palette) {
     z: number,
     r: number,
     key: 'leaf' | 'lime' | 'moss' = 'moss',
+    // How deep it cups and how much its rim ruffles: the tall plant's leaves each differ
+    cup = 0.24,
+    ruffle = 0.1,
   ): THREE.Object3D[] {
     const turn = x * 7 + z * 13 + r * 5
     // How high the leaf's surface sits at a point, above its middle
     const lift = (a: number, t: number) =>
-      r * (0.24 * t * t + 0.1 * Math.sin(3 * a + turn) * t * t)
+      r * (cup * t * t + ruffle * Math.sin(3 * a + turn) * t * t)
     // The slit is the wedge left out of the round, centred on `turn`
     const geo = new THREE.CylinderGeometry(
       r,
@@ -2427,9 +2418,19 @@ export function createTheme(palette: Palette) {
       dz: number,
       r: number,
       key: 'leaf' | 'lime' | 'moss',
+      slot: number,
     ) => [
       bent(x + dx, tall, z + dz, 0.026, key),
-      ...pad(x + dx, tall, z + dz, r, key),
+      // One leaf nearly flat, the next a cup, the next ruffled
+      ...pad(
+        x + dx,
+        tall,
+        z + dz,
+        r,
+        key,
+        0.08 + 0.4 * rnd(slot),
+        0.04 + 0.16 * rnd(slot + 1),
+      ),
     ]
     const tall = 1.55 + 0.35 * rnd(90)
     return [
@@ -2437,12 +2438,27 @@ export function createTheme(palette: Palette) {
         0,
         tall,
         0,
-        0.65 + 0.15 * rnd(91),
+        0.55 + 0.3 * rnd(91),
         rnd(92) < 0.5 ? 'leaf' : 'moss',
+        300,
       ),
-      ...leaf(0.75, 0.95 + 0.3 * rnd(93), 0.35, 0.45 + 0.1 * rnd(94), 'lime'),
+      ...leaf(
+        0.75,
+        0.95 + 0.3 * rnd(93),
+        0.35,
+        0.3 + 0.25 * rnd(94),
+        'lime',
+        302,
+      ),
       ...(rnd(96) < 0.5
-        ? leaf(-0.7, 0.6 + 0.3 * rnd(97), 0.4, 0.38, 'leaf')
+        ? leaf(
+            -0.7,
+            0.6 + 0.3 * rnd(97),
+            0.4,
+            0.26 + 0.2 * rnd(99),
+            'leaf',
+            304,
+          )
         : []),
       // A flower on its own thin stem, held above the leaves
       ...(rnd(95) < 0.5
