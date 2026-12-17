@@ -4,7 +4,7 @@ Throwaway design page for what stands on each Stage's place on the Islet (#294).
 
 Open `index.html` in a browser. It is one file with its source inline, so there is nothing to build. It loads three.js from jsDelivr, so it needs an internet connection.
 
-Fourteen structures, and not every one is a building. Each has one theme, and every detail on it serves that theme. They sort into five kinds by where they stand on the climb, from wheels to roots: on wheels (tuktuk flower stall, noodle cart, food truck), came and stayed (bus stop, tram tea house, paddle-boat house), rooted (water tower apiary, conservatory, fish-jaw scrap works), landmark (windmill, observatory, ferris wheel house, rotor-pod grocery) and harbour (dock house and boat). An Island takes some of each, so Islands differ. Every Island mixes what grows with what was salvaged, so no structure is only nature or only tech.
+Thirteen structures, and not every one is a building. Each has one theme, and every detail on it serves that theme. They sort into five kinds by where they stand on the climb, from wheels to roots: on wheels (tuktuk flower stall, noodle cart, food truck), came and stayed (bus stop, tram tea house, paddle-boat house), rooted (water tower apiary, conservatory, fish-jaw scrap works), landmark (windmill, observatory, rotor-pod grocery) and harbour (dock house and boat). An Island takes some of each, so Islands differ. Every Island mixes what grows with what was salvaged, so no structure is only nature or only tech.
 
 The look is after the end: each structure is a kitbash of what was left, mended with mismatched sheets, with pipes, aerials, tanks, signs and solar panels bolted on, and plants taking it back.
 

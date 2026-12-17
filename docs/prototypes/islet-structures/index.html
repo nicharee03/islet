@@ -358,31 +358,6 @@ function observatory() {
   ])
 }
 
-// 7. Seen from everywhere: a third landmark
-function ferris() {
-  const [R, H] = [0.4, 0.56]
-  const rim = (z) => { const m = mesh(new THREE.TorusGeometry(R, 0.02, 5, 22, 5.3), C.roof.clone().lerp(C.rockDark, 0.4), { foot: 0.1 }); m.rotation.z = 1.2; m.position.set(0, H, z); return m }
-  const cars = [C.roof, C.teal, C.tech, C.tank, C.gold, C.panel, C.flower]
-  return group([
-    rim(0.07), rim(-0.07),
-    Array.from({ length: 8 }, (_, k) => { const a = k * Math.PI / 4 + 0.2; const gone = k === 0; const [x, y] = [Math.cos(a) * R, H + Math.sin(a) * R]; return [
-      beam([0, H, 0.07], [Math.cos(a) * (gone ? R * 0.6 : R), H + Math.sin(a) * (gone ? R * 0.6 : R), 0.07], 0.01, C.rockDark), beam([0, H, -0.07], [x, y, -0.07], 0.01, C.rockDark),
-      gone ? [] : [beam([x, y, -0.07], [x, y, 0.07], 0.005, DARK), beam([x, y, 0], [x, y - 0.05, 0], 0.004, DARK), box(0.11, 0.075, 0.1, cars[k % 7], x, y - 0.135, 0), cone(0.085, 0.045, k % 2 ? C.cream : C.roof, x, y - 0.06, 0, 6), k % 3 === 1 ? [bush(0.04, x, y - 0.05, 0.02, k), ball(0.016, C.flower, x + 0.02, y - 0.02, 0.04, { foot: 0 })] : box(0.065, 0.035, 0.006, C.glow, x, y - 0.105, 0.052, 0, { glow: true })],
-    ] }),
-    // Its legs, and the house built at the hub
-    [0.13, -0.13].map((z) => [beam([-0.3, 0, z * 2.2], [0, H, z], 0.024, C.wood), beam([0.3, 0, z * 2.2], [0, H, z], 0.024, C.wood), beam([-0.16, H * 0.47, z * 1.6], [0.16, H * 0.47, z * 1.6], 0.008, C.wood)]),
-    beam([0, H, -0.14], [0, H, 0.14], 0.02, C.rockDark),
-    box(0.24, 0.015, 0.24, C.wood, 0, H - 0.115, 0), shack(0.22, 0.18, 0.22, 0, H - 0.1, 0, { wall: C.teal, trim: C.tank, roofA: C.roof, roofB: C.tech, lean: 0.06, door: true, awning: true, stack: false }),
-    pipe([[0.06, H + 0.1, -0.05], [0.06, H + 0.24, -0.05]], 0.009, C.rockDark), steam(0.065, H + 0.28, -0.05),
-    beam([0.09, 0, 0.3], [0.07, H - 0.11, 0.12], 0.005, C.wood), beam([0.15, 0, 0.3], [0.12, H - 0.11, 0.12], 0.005, C.wood), [0.08, 0.16, 0.24, 0.32, 0.4].map((y) => beam([0.09 - y * 0.045, y, 0.3 - y * 0.4], [0.15 - y * 0.065, y, 0.3 - y * 0.4], 0.004, C.wood)),
-    // Vines off the rim, a ticket booth at the foot
-    [2.6, 2.9, 3.3].map((a, k) => [0, 1, 2, 3].slice(0, 2 + k).map((j) => box(0.025, 0.04, 0.006, j % 2 ? C.leaf : C.moss, Math.cos(a) * R, H + Math.sin(a) * R - 0.03 - j * 0.04, 0.08, 0, { foot: 0 }))),
-    shack(0.13, 0.15, 0.11, -0.36, 0, 0.36, { wall: C.tech, trim: C.roof, roofA: C.roof, roofB: C.cream, ry: 0.3, lean: -0.08, awning: true, stack: false }), sign(0.14, 0.05, C.teal, -0.36, 0.2, 0.34, 0.3, 0.02),
-    beads([-0.3, 0.3, 0.29], [0.3, 0.3, 0.29], 9, 0.06, [C.glow, C.gold]),
-    barrel(0.4, 0, 0.36, C.panel), tyres(0.32, 0.42, 2), tuft(-0.5, 0.1), tuft(0.5, 0.05, 0.9), tuft(0.0, 0.5, 0.8), tuft(-0.2, -0.4),
-  ])
-}
-
 // 8. Setting off. The pond and what reaches to it are off the place.
 function dockHouse() {
   const pond = [0.72, -0.5, 0.45]
@@ -593,7 +568,6 @@ const added = {
     beam([0.42, 0.32, -0.05], [0.28, 0.3, -0.1], 0.003, DARK),
     lattice(-0.42, 0.22, 0.07, 0.85), box(0.05, 0.05, 0.12, C.roof, -0.42, 0.84, 0.24), rotor(-0.42, 0.865, 0.31, 3, 0.2, [C.cream, C.cream, C.tech]), box(0.006, 0.09, 0.08, C.tech, -0.42, 0.83, 0.14),
   ],
-  ferris: () => [],
   foodTruck: () => [], paddleBoat: () => [], fishWorks: () => [], rotorGrocery: () => [],
   dockHouse: () => [
     (() => { const a = box(0.1, 0.006, 0.09, C.tech, 0.0, 0.385, 0.05); a.rotation.x = 0.75; const b = box(0.09, 0.006, 0.08, C.tank, -0.17, 0.375, 0.05); b.rotation.x = 0.8; return [a, b] })(), moss(0.08, 0.05, -0.1, 0.45, -0.06),
@@ -619,7 +593,7 @@ const added = {
     barrel(-0.34, 0, -0.06, C.panel), barrel(-0.33, 0, 0.03, C.tech),
   ],
 }
-const kitbash = (name) => () => { const g = ({ tuktuk, noodleCart, busStop, tramTeaHouse, apiary, conservatory, windmill, observatory, ferris, dockHouse, foodTruck, paddleBoat, fishWorks, rotorGrocery })[name](); const more = added[name]().flat(Infinity); if (more.length) g.add(...more); g.userData.kind = name; return g }
+const kitbash = (name) => () => { const g = ({ tuktuk, noodleCart, busStop, tramTeaHouse, apiary, conservatory, windmill, observatory, dockHouse, foodTruck, paddleBoat, fishWorks, rotorGrocery })[name](); const more = added[name]().flat(Infinity); if (more.length) g.add(...more); g.userData.kind = name; return g }
 
 
 // Open late: a food truck that never left its pitch
@@ -852,13 +826,7 @@ const structures = [
     shape: 'A half dome with a telescope far too big for it thrust out of the slit, and a wind pylon beside it.',
     made: 'Cream drum with an ochre band, slate dome with plates in mauve, verdigris and grey, ochre telescope.',
     bits: 'The lens glows. Round lit windows. A solar panel, a dish that still listens, and a wind pylon for power.' },
-  { name: 'Ferris wheel house', theme: 'Seen from everywhere', size: 2, kind: 'ferris', make: kitbash('ferris'), alt: 'Another landmark',
-    what: 'A fairground wheel that no longer turns, with a house built at its hub and its cars kept as rooms and planters.',
-    why: 'The same job as the windmill: the landmark on the summit. A wheel is the biggest plain shape an islet can carry.',
-    shape: 'A great ring on two timber legs, broken open at one side, with a house in the middle and cars hanging round it.',
-    made: 'Rust rim and spokes, timber legs, cars each in a different faded colour, a verdigris house under a rust roof.',
-    bits: 'Lit windows in the cars. One car missing, some gone to plants. A ladder to the house, a ticket booth and a string of lamps at the foot.' },
-  { name: 'Rotor-pod grocery', theme: 'Fell from the sky', size: 2, kind: 'rotorGrocery', make: kitbash('rotorGrocery'), alt: 'A fourth landmark',
+  { name: 'Rotor-pod grocery', theme: 'Fell from the sky', size: 2, kind: 'rotorGrocery', make: kitbash('rotorGrocery'), alt: 'A third landmark',
     what: 'A flying pod that came down whole and never left, with its rotor still on top and a grocery built under it.',
     why: 'A landmark for the summit. Its blades are the widest thing on any islet.',
     shape: 'A great rusty ball on a neck, four long drooping blades above it, a round shop with a tin canopy below.',
@@ -930,7 +898,7 @@ function shot(things, { w, h, half, look = [0, 0, 0], plan = false }) {
   return renderer.domElement.toDataURL('image/jpeg', 0.9)
 }
 
-const TIER = { tuktuk: 'On wheels', noodleCart: 'On wheels', foodTruck: 'On wheels', busStop: 'Came and stayed', tramTeaHouse: 'Came and stayed', paddleBoat: 'Came and stayed', apiary: 'Rooted', conservatory: 'Rooted', fishWorks: 'Rooted', windmill: 'Landmark', observatory: 'Landmark', ferris: 'Landmark', rotorGrocery: 'Landmark', dockHouse: 'Harbour' }
+const TIER = { tuktuk: 'On wheels', noodleCart: 'On wheels', foodTruck: 'On wheels', busStop: 'Came and stayed', tramTeaHouse: 'Came and stayed', paddleBoat: 'Came and stayed', apiary: 'Rooted', conservatory: 'Rooted', fishWorks: 'Rooted', windmill: 'Landmark', observatory: 'Landmark', rotorGrocery: 'Landmark', dockHouse: 'Harbour' }
 const out = document.getElementById('out')
 const report = {}
 const NAMES = ['small', 'medium', 'large']
