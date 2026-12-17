@@ -6,6 +6,7 @@ import {
   PLATFORM,
   raisedSpot,
   shelf,
+  SPOTS,
   upperLevel,
   type ZoneRole,
 } from './describeWorld'
@@ -1321,6 +1322,8 @@ export function createTheme(palette: Palette) {
     seed: number,
     tier = 0,
     things = 0,
+    // How tall the building on it stands, so nothing is planted where it would hide it whole
+    cover = 0,
   ): THREE.Group {
     const g = new THREE.Group()
     const r = 2.8
@@ -1546,12 +1549,29 @@ export function createTheme(palette: Palette) {
     // and the plants frame it
     // Tall lotus leaves lead the back: two stands, one big and one smaller so they differ,
     // and which side the big one takes changes by islet. The side spot is reeds or plumes
-    const big = rnd(190) < 0.5 ? 0 : 1
     const sorts = [0, 0, rnd(191) < 0.5 ? 1 : 2]
-    ;[-0.1, 0.95].forEach((turn, k) =>
+    // The camera looks down from the front at 45 degrees, so a plant a step behind the
+    // building shows over a roof that same step taller than it, and no more. Where the
+    // building hides even the big stand's top leaf, no stand is planted behind it
+    const [bx, bz] = SPOTS[0]
+    const behindAt = [
+      Math.sin(Math.PI - 0.1) * 1.65,
+      Math.cos(Math.PI - 0.1) * 1.65,
+    ]
+    const hides = (size: number) =>
+      cover + levelAt(seed, things, bx, bz) >
+      1.2 * size * DECOR +
+        levelAt(seed, things, behindAt[0], behindAt[1]) +
+        (bz - behindAt[1])
+    const hidden = hides(1.1)
+    // If only the big stand would show there, the big one goes there; if none would, the
+    // big one is the one that stays
+    const big = hidden ? 1 : hides(0.78) || rnd(190) < 0.5 ? 0 : 1
+    ;[-0.1, 0.95].forEach((turn, k) => {
       // The first stands right behind the building, where only tall growth shows
-      cluster(0, turn, 1.65, k, k === big ? 1.1 : 0.78, sorts[k], !k),
-    )
+      if (k || !hidden)
+        cluster(0, turn, 1.65, k, k === big ? 1.1 : 0.78, sorts[k], !k)
+    })
     // On the right the grove beside the building is that step; on the left a tall piece of
     // salvage may already stand there
     if (!tallSalvage) cluster(0, 1.2, 1.95, 7, 0.65, sorts[2])

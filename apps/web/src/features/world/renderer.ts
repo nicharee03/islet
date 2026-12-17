@@ -71,6 +71,22 @@ export function renderWorld(
         zone.stageId,
         island.tier,
         zone.objects.length + (zone.cluster ? 1 : 0),
+        // The harbour's dock house stands at the water, not in front of the back stand
+        zone.role === 'last'
+          ? 0
+          : Math.max(
+              0,
+              ...zone.objects.map((o) => {
+                const designs =
+                  theme.buildings[buildingStyle(island.trackerId)][o.tier]
+                return Math.max(
+                  ...designs[o.itemId % designs.length].map((part) => {
+                    part.geometry.computeBoundingBox()
+                    return part.geometry.boundingBox!.max.y
+                  }),
+                )
+              }),
+            ),
       )
       islet.position.set(zone.x, zone.y, zone.z)
       islet.traverse((o) => {
