@@ -64,6 +64,10 @@
 }
 
 /* Placed over the canvas by the renderer each frame */
+.label[hidden] {
+  display: none;
+}
+
 .label {
   position: absolute;
   top: 0;

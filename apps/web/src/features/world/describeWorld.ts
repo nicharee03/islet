@@ -109,9 +109,8 @@ export const ZONE_SPACING = 6.8
 /** An islet shows this many open Items as buildings; a Zone with more gets a Cluster for the rest. */
 export const CLUSTER_THRESHOLD = 1
 const KEY_FIELDS = 2
-// Wide enough that one row of Islands never covers the next on screen
-export const ISLAND_SPACING = 12
-// Every other islet steps a little aside, so an Island reads as a winding line, not a ruler.
+// How far each ring of Islands starts from the last, and the first from Home
+export const ISLAND_SPACING = 14
 const ZIG = 0.9
 
 type TrackerInput = Pick<
@@ -186,14 +185,9 @@ export function describeWorld(
     const n = stages.length
     const outcomes = new Map(tracker.outcomes.map((o) => [o.id, o]))
     const zones = stages.map((stage, i) => {
-      const along = (i - (n - 1) / 2) * ZONE_SPACING
-      const aside = i % 2 ? -ZIG : ZIG
-      const y = isletHeight(stage.id)
+      const y = isletHeight(stage.id) + anchor.level
       const things = landThings(roleOf(i, n), (open.get(stage.id) ?? []).length)
-      const centre =
-        layout === 'across'
-          ? { x: anchor.x + along, y, z: anchor.z + aside }
-          : { x: anchor.x + aside, y, z: anchor.z + along }
+      const centre = { ...anchor.spots[i], y }
       return {
         stageId: stage.id,
         name: stage.name,
@@ -226,7 +220,8 @@ export function describeWorld(
       trackerId: tracker.id,
       name: tracker.name,
       dormant: !!tracker.archived_at,
-      ...anchor,
+      x: anchor.x,
+      z: anchor.z,
       tier: islandTier(tracker.milestones),
       // Dealt out islet by islet, so growth spreads over the whole Island
       details: Array.from(
@@ -338,15 +333,21 @@ export function trailStones(
 // stops showing. Give Home a new kind of detail when users get there.
 const MAX_HOME_LAMPS = 15
 
-/** An islet's reach from its centre, with a strip of sea, so Islands never touch. */
-const ISLET_REACH = 3
+// Six spokes to a ring, in turns, taken in opposite pairs so a few Islands balance around
+// Home. They lean toward the screen's long side, so the World is wider than it is deep.
+const SPOKES = [0, 4, 1, 5, 3, 7]
+/** Islands at the back float up to this much higher, those at the front as much lower, and each ring this much above the last, so one never hides the next. */
+export const ISLAND_RISE = 3
+/** The least sea between islets of different Islands, and between an Island and Home, centre to centre. */
+export const ISLAND_GAP = 10
 
 /**
- * Moved Islands stay where the user put them. Each other Island takes its row, or the next row
- * down whose space is free, so a new Island never overlaps one that was moved. Home holds the
- * middle row, so Islands sit on both sides of it.
- * shortcut: saved positions don't turn with the layout, so a phone turned sideways may overlap
- * moved Islands; fine while arranging is mostly done on one screen.
+ * Islands are spokes around Home: each points away from it, its first Zone nearest Home and
+ * its last at the far end. An Island's direction comes from its place among the Trackers, so
+ * it keeps it, and its height, when moved, and a new Tracker moves no Island already there. A moved Island stays where the user put it; each other one sits as
+ * close to Home as leaves it clear of Home and of every Island placed before it. Six Islands
+ * make a ring; the next ring starts further out and looks through the gaps of the last.
+ * The tall layout turns the whole World a quarter, so the first Islands run down the screen.
  */
 function anchors(
   trackers: TrackerInput[],
@@ -354,41 +355,66 @@ function anchors(
   layout: Layout,
 ) {
   const saved = new Map(positions.map((p) => [p.tracker, p]))
-  const reach = (t: TrackerInput) => {
-    const along = ((t.stages.length - 1) / 2) * ZONE_SPACING + ISLET_REACH
-    const aside = ZIG + ISLET_REACH
-    return layout === 'across'
-      ? { rx: along, rz: aside }
-      : { rx: aside, rz: along }
+  type Spot2 = { x: number; z: number }
+  const spoke = (i: number) => {
+    const ring = Math.floor(i / SPOKES.length)
+    const angle =
+      (SPOKES[i % SPOKES.length] / 8 +
+        ring / 16 +
+        (layout === 'across' ? 0 : 0.25)) *
+      2 *
+      Math.PI
+    return {
+      ring,
+      ux: Math.cos(angle),
+      uz: Math.sin(angle),
+      level: (ring - Math.sin(angle)) * ISLAND_RISE,
+    }
   }
-  type Box = { x: number; z: number; rx: number; rz: number }
-  const taken: Box[] = [
-    { x: HOME.x, z: HOME.z, rx: ISLET_REACH, rz: ISLET_REACH },
-    ...trackers.flatMap((t) => {
+  const spots = (
+    n: number,
+    at: Spot2,
+    { ux, uz }: { ux: number; uz: number },
+  ) =>
+    Array.from({ length: n }, (_, k) => {
+      const along = (k - (n - 1) / 2) * ZONE_SPACING
+      // Every other islet steps a little aside, so an Island reads as a winding line
+      const aside = k % 2 ? -ZIG : ZIG
+      return {
+        x: at.x + ux * along - uz * aside,
+        z: at.z + uz * along + ux * aside,
+      }
+    })
+  const taken: Spot2[] = [
+    HOME,
+    ...trackers.flatMap((t, i) => {
       const p = saved.get(t.id)
-      return p ? [{ x: p.x, z: p.z, ...reach(t) }] : []
+      return p ? spots(t.stages.length, p, spoke(i)) : []
     }),
   ]
-  const free = (b: Box) =>
-    taken.every(
-      (o) =>
-        Math.abs(o.x - b.x) >= o.rx + b.rx ||
-        Math.abs(o.z - b.z) >= o.rz + b.rz,
+  const free = (zones: Spot2[]) =>
+    zones.every((a) =>
+      taken.every((b) => Math.hypot(a.x - b.x, a.z - b.z) >= ISLAND_GAP),
     )
-  const result = new Map<number, { x: number; z: number }>()
-  const middle = Math.floor(trackers.length / 2)
-  trackers.forEach((t, row) => {
+  const result = new Map<number, Spot2 & { level: number; spots: Spot2[] }>()
+  trackers.forEach((t, i) => {
+    const n = t.stages.length
+    const dir = spoke(i)
     const p = saved.get(t.id)
-    if (p) return result.set(t.id, { x: p.x, z: p.z })
-    for (let r = row < middle ? row : row + 1; ; r++) {
-      const offset = (r - middle) * ISLAND_SPACING
-      const box = {
-        ...(layout === 'across' ? { x: 0, z: offset } : { x: offset, z: 0 }),
-        ...reach(t),
-      }
-      if (free(box)) {
-        taken.push(box)
-        return result.set(t.id, { x: box.x, z: box.z })
+    if (p)
+      return result.set(t.id, {
+        x: p.x,
+        z: p.z,
+        level: dir.level,
+        spots: spots(n, p, dir),
+      })
+    const half = ((n - 1) / 2) * ZONE_SPACING
+    for (let d = (dir.ring + 1) * ISLAND_SPACING + half; ; d++) {
+      const at = { x: dir.ux * d, z: dir.uz * d }
+      const zones = spots(n, at, dir)
+      if (free(zones)) {
+        taken.push(...zones)
+        return result.set(t.id, { ...at, level: dir.level, spots: zones })
       }
     }
   })

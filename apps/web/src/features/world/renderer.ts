@@ -23,8 +23,8 @@ export type Label = {
 }
 
 type Options = {
-  /** Called when an islet itself is clicked. */
-  onZone: (trackerId: number) => void
+  /** Called when an islet itself is clicked; `first` when it is its Island's first, nearest Home. */
+  onZone: (trackerId: number, first: boolean) => void
   /** Called when an Island is dropped somewhere new, with where it now sits. */
   onMoveIsland: (trackerId: number, at: { x: number; z: number }) => void
 }
@@ -73,16 +73,19 @@ export function renderWorld(
         zone.objects.length + (zone.cluster ? 1 : 0),
       )
       islet.position.set(zone.x, zone.y, zone.z)
-      islet.traverse((o) => (o.userData.trackerId = island.trackerId))
+      islet.traverse((o) => {
+        o.userData.trackerId = island.trackerId
+        o.userData.first = k === 0
+      })
       hits.push(islet)
       g.add(islet)
       const prev = island.zones[k - 1]
       if (prev) {
         // Lily pads from one islet's way out to the next one's way in, sagging to the front
         // and growing as they near the pond, so the line bends instead of ruling straight.
-        // shortcut: in the tall layout islets stack front to back, so pads run centre to
-        // centre and miss the paths; turn the paths with the layout if phones need the walk.
-        const across = world.layout === 'across'
+        // shortcut: islets aren't turned with their Island, so only a step to the right meets
+        // the ways in and out; other steps run centre to centre. Turn the paths if it shows.
+        const across = zone.x - prev.x > Math.abs(zone.z - prev.z)
         const [ax, az] = across ? WAY_OUT : [0, 0]
         const pond = shelf(
           zone.stageId,
@@ -374,7 +377,7 @@ export function renderWorld(
     return { x: a.x + g.position.x, z: a.z + g.position.z }
   }
 
-  // Dragging an islet moves its Island. A click without moving opens its Tracker's Board,
+  // Dragging an islet moves its Island. A click without moving shows the Island or opens its Board,
   // and dragging the sea pans.
   const ray = new THREE.Raycaster()
   const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
@@ -393,6 +396,7 @@ export function renderWorld(
     x: number
     y: number
     island: THREE.Group | null
+    first: boolean
     from: THREE.Vector3 | null
     start: THREE.Vector3
   } | null = null
@@ -408,6 +412,7 @@ export function renderWorld(
       x: e.clientX,
       y: e.clientY,
       island,
+      first: !!hit?.object.userData.first,
       from,
       start: island ? island.position.clone() : new THREE.Vector3(),
     }
@@ -427,7 +432,9 @@ export function renderWorld(
     if (!was?.island) return
     if (Math.hypot(e.clientX - was.x, e.clientY - was.y) > 5)
       onMoveIsland(was.island.userData.trackerId, anchor(was.island))
-    else if (!was.island.userData.dormant) onZone(was.island.userData.trackerId)
+    // The first islet shows its Island, Dormant or not; the others open the Board
+    else if (was.first || !was.island.userData.dormant)
+      onZone(was.island.userData.trackerId, was.first)
   }
   // Capture runs before OrbitControls' own listener, so grabbing an Island never starts a pan.
   renderer.domElement.addEventListener('pointerdown', onDown, true)

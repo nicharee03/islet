@@ -9,7 +9,8 @@ import {
   PLATFORM,
   describeWorld,
   HOME,
-  ISLAND_SPACING,
+  ISLAND_GAP,
+  isletHeight,
   landThings,
   raisedSpot,
   shelf,
@@ -143,25 +144,63 @@ describe('describeWorld', () => {
     },
   )
 
-  // Two Islands sit either side of Home, so they're two rows apart
-  it('stacks Islands the other way from their Zones, without overlap', () => {
-    const trackers = [tracker(1, stages(3)), tracker(2, stages(8))]
-
-    const across = world(trackers, [], 'across').islands
-    const down = world(trackers, [], 'down').islands
-
-    const rowOf = (zones: { z: number }[]) =>
-      zones.reduce((s, z) => s + z.z, 0) / zones.length
-    expect(rowOf(across[1].zones) - rowOf(across[0].zones)).toBeCloseTo(
-      2 * ISLAND_SPACING,
-      0,
+  const far = (p: { x: number; z: number }) => Math.hypot(p.x, p.z)
+  /** The least distance between islets of different Islands, Home counted as one. */
+  const sea = (w: ReturnType<typeof world>) => {
+    const groups = [[w.home], ...w.islands.map((i) => i.zones)]
+    return Math.min(
+      ...groups.flatMap((g, i) =>
+        groups
+          .slice(i + 1)
+          .flat()
+          .flatMap((b) => g.map((a) => Math.hypot(a.x - b.x, a.z - b.z))),
+      ),
     )
-    const colOf = (zones: { x: number }[]) =>
-      zones.reduce((s, z) => s + z.x, 0) / zones.length
-    expect(colOf(down[1].zones) - colOf(down[0].zones)).toBeCloseTo(
-      2 * ISLAND_SPACING,
-      0,
-    )
+  }
+
+  it.each(['across', 'down'] as const)(
+    'points every Island away from Home, first Zone nearest, in a ring of six (%s)',
+    (layout) => {
+      const sizes = [5, 3, 8, 5, 2, 6, 4, 7, 5]
+      const w = world(
+        sizes.map((n, i) => tracker(i + 1, stages(n))),
+        [],
+        layout,
+      )
+
+      for (const { zones } of w.islands)
+        zones
+          .slice(1)
+          .forEach((z, k) => expect(far(z)).toBeGreaterThan(far(zones[k])))
+      expect(sea(w)).toBeGreaterThanOrEqual(ISLAND_GAP)
+      // The first six each take their own direction
+      const ways = w.islands
+        .slice(0, 6)
+        .map((i) => Math.round((Math.atan2(i.z, i.x) / Math.PI) * 4))
+      expect(new Set(ways).size).toBe(6)
+      // The seventh starts the next ring, further out than the first
+      expect(far(w.islands[6].zones[0])).toBeGreaterThan(
+        far(w.islands[0].zones[0]) + ISLAND_GAP,
+      )
+    },
+  )
+
+  it('floats Islands higher toward the back and ring by ring, and keeps every Island put when a Tracker is added', () => {
+    const trackers = [1, 2, 3, 4, 5, 6, 7].map((id) => tracker(id, stages(4)))
+    const w = world(trackers)
+    const level = (i: (typeof w.islands)[number]) =>
+      i.zones[0].y - isletHeight(i.zones[0].stageId)
+
+    // The third Island points to the front and floats lower than the first; the sixth, to
+    // the back, higher
+    expect(level(w.islands[2])).toBeLessThan(level(w.islands[0]) - 1)
+    expect(level(w.islands[5])).toBeGreaterThan(level(w.islands[0]) + 1)
+    // The seventh starts the next ring, higher than its neighbour on the first
+    expect(level(w.islands[6])).toBeGreaterThan(level(w.islands[0]) + 1)
+
+    const spots = (ts: typeof trackers) =>
+      world(ts).islands.map((i) => i.zones.map((z) => [z.x, z.y, z.z]))
+    expect(spots(trackers).slice(0, 6)).toEqual(spots(trackers.slice(0, 6)))
   })
 
   it("grows Home from all the user's Milestones: a tier, then lotus lamps on its pond", () => {
@@ -247,23 +286,6 @@ describe('describeWorld', () => {
     expect(world([tracker(1, stages(3))], [], 'down').home).toMatchObject(HOME)
   })
 
-  it.each(['across', 'down'] as const)(
-    'lays Islands out on both sides of Home, leaving the centre free (%s)',
-    (layout) => {
-      const w = world(
-        [1, 2, 3, 4].map((id) => tracker(id, stages(5))),
-        [],
-        layout,
-      )
-      const rows = w.islands.map((i) => (layout === 'across' ? i.z : i.x))
-
-      expect(rows.filter((r) => r < 0)).toHaveLength(2)
-      expect(rows.filter((r) => r > 0)).toHaveLength(2)
-      for (const r of rows)
-        expect(Math.abs(r)).toBeGreaterThanOrEqual(ISLAND_SPACING)
-    },
-  )
-
   it('puts a moved Island where it was saved, with its Zones around it', () => {
     const w = describeWorld(
       {
@@ -284,21 +306,19 @@ describe('describeWorld', () => {
   })
 
   it('never puts a new Island over a moved one', () => {
-    // Tracker 1 was moved onto the row Tracker 2 would take
+    // Tracker 1 was moved onto the spoke Tracker 2 would take
     const w = describeWorld(
       {
         trackers: [tracker(1, stages(3)), tracker(2, stages(3))],
         items: [],
         tasks: [],
-        positions: [{ tracker: 1, x: 0, z: ISLAND_SPACING / 2 }],
+        positions: [{ tracker: 1, x: -20, z: 2 }],
       },
       'across',
     )
 
-    const [moved, fresh] = w.islands
-    expect(Math.abs(fresh.z - moved.z)).toBeGreaterThanOrEqual(
-      ISLAND_SPACING - 1,
-    )
+    expect(w.islands[0]).toMatchObject({ x: -20, z: 2 })
+    expect(sea(w)).toBeGreaterThanOrEqual(ISLAND_GAP)
   })
 
   it('gives the first, middle and last Zones their roles, whatever the Stages are called', () => {
