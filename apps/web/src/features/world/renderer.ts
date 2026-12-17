@@ -80,9 +80,9 @@ export function renderWorld(
       if (prev) {
         // Lily pads from one islet's way out to the next one's way in, sagging to the front
         // and growing as they near the pond, so the line bends instead of ruling straight.
-        // shortcut: in the tall layout islets stack front to back, so pads run centre to
-        // centre and miss the paths; turn the paths with the layout if phones need the walk.
-        const across = world.layout === 'across'
+        // shortcut: islets aren't turned with their Island, so only a step to the right meets
+        // the ways in and out; other steps run centre to centre. Turn the paths if it shows.
+        const across = zone.x - prev.x > Math.abs(zone.z - prev.z)
         const [ax, az] = across ? WAY_OUT : [0, 0]
         const pond = shelf(
           zone.stageId,
