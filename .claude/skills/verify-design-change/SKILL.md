@@ -262,3 +262,5 @@ From past World issues. Each one is a rule a change must not break.
 - A thing that moves in parts is baked piece by piece, each piece a child at its joint; one
   bake for the whole leaves nothing to turn (#269)
 - Shots are stills: check motion with two live frames some time apart (#269)
+- Koi do not all swim alike or at one speed: the tail beat follows the speed, and each koi
+  has its own way round, pace and reach (#271)

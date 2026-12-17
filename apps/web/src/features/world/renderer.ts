@@ -279,35 +279,43 @@ export function renderWorld(
   scene.add(clouds)
 
   // Koi swim round every other islet, just below its grass. They ride on the Island, so they move and bob with it.
-  const koi: {
-    fish: THREE.Group
-    x: number
-    y: number
-    z: number
-    phase: number
-  }[] = []
-  world.islands.forEach((island, i) => {
-    if (island.dormant) return
-    island.zones.forEach((zone, k) => {
-      if (k % 2) return
-      const fish = theme.koi(zone.stageId)
-      islands[i].add(fish)
-      koi.push({
-        fish,
-        x: zone.x,
-        y: zone.y - 1.1,
-        z: zone.z,
-        phase: zone.stageId * 2.4,
-      })
-    })
-  })
-  // Not a steady circle: a koi speeds up and eases off, and drifts nearer and farther
+  // No two swim alike: each has its own way round, its own pace and its own reach
+  const koi = world.islands.flatMap((island, i) =>
+    island.dormant
+      ? []
+      : island.zones.flatMap((zone, k) => {
+          if (k % 2) return []
+          const fish = theme.koi(zone.stageId)
+          islands[i].add(fish)
+          const phase = zone.stageId * 2.4
+          const own = (n: number) => (Math.sin(phase * n) + 1) / 2
+          return [
+            {
+              fish,
+              x: zone.x,
+              y: zone.y - 1.1,
+              z: zone.z,
+              phase,
+              way: zone.stageId % 2 ? -1 : 1,
+              pace: 0.8 + 0.5 * own(1.7),
+              reach: 0.35 + 0.35 * own(2.9),
+              // Where it points, how far through its tail beat it is, and when that was
+              heading: NaN,
+              beat: phase,
+              then: 0,
+            },
+          ]
+        }),
+  )
+  // Not a steady circle. A koi dashes, eases off and now and then turns back the way it
+  // came; it swings out wide and cuts in close, and rises and sinks
   const course = (ms: number, k: (typeof koi)[number]) => {
-    const a = ms / 5200 + k.phase + 0.3 * Math.sin(ms / 2600 + k.phase)
-    const r = 2.9 + 0.3 * Math.sin(a * 3 + k.phase)
+    const t = ms * k.pace
+    const a = k.phase + k.way * (t / 6000 + 0.9 * Math.sin(t / 3100 + k.phase))
+    const r = 2.9 + k.reach * Math.sin(t / 1700 + k.phase * 1.7)
     return [
       k.x + Math.sin(a) * r,
-      k.y + Math.sin(a * 2.3) * 0.35,
+      k.y + 0.3 * Math.sin(t / 2100 + k.phase) + 0.15 * Math.sin(a * 2.3),
       k.z + Math.cos(a) * r,
     ]
   }
@@ -315,18 +323,36 @@ export function renderWorld(
     koi.forEach((k) => {
       const [x, y, z] = course(ms, k)
       const [nx, ny, nz] = course(ms + 60, k)
+      const dt = ms - k.then
+      k.then = ms
       k.fish.position.set(x, y, z)
-      // Its nose follows its course, up and down too; the tail beats, and the fin trails
-      // the rear, so a wave runs down the body
-      const beat = ms / 170 + k.phase
+      // How fast it goes, against its usual pace: about 0.2 in a glide, 2 in a dash
+      const flat = Math.hypot(nx - x, nz - z)
+      const speed = Math.min(Math.max(flat / 60 / 0.0007, 0.2), 2)
+      // Its nose follows its course, but it cannot spin on the spot: it comes round
+      if (flat > 0.003) {
+        const to = Math.atan2(z - nz, nx - x)
+        const turn = Math.atan2(
+          Math.sin(to - k.heading),
+          Math.cos(to - k.heading),
+        )
+        k.heading = Number.isNaN(k.heading)
+          ? to
+          : k.heading + turn * Math.min(1, dt / 220)
+      }
+      // The tail drives it: a fast, wide beat in a dash, a slow, small one in a glide. The
+      // fin trails the rear, so a wave runs down the body
+      k.beat += (dt / 300) * (0.4 + speed)
+      const wide = 0.35 + 0.65 * (speed / 2)
       k.fish.rotation.set(
         0,
-        Math.atan2(z - nz, nx - x) - Math.sin(beat) * 0.07,
-        Math.atan2(ny - y, Math.hypot(nx - x, nz - z)),
+        (Number.isNaN(k.heading) ? 0 : k.heading) -
+          Math.sin(k.beat) * 0.09 * wide,
+        Math.atan2(ny - y, flat || 1),
       )
       const [rear, tail] = k.fish.userData.sway as THREE.Object3D[]
-      rear.rotation.y = Math.sin(beat) * 0.32
-      tail.rotation.y = Math.sin(beat - 0.9) * 0.45
+      rear.rotation.y = Math.sin(k.beat) * 0.42 * wide
+      tail.rotation.y = Math.sin(k.beat - 0.9) * 0.6 * wide
     })
   swim(0)
   const centre = box.getCenter(new THREE.Vector3())
