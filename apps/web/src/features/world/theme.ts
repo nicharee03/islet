@@ -2244,9 +2244,28 @@ export function createTheme(palette: Palette) {
   }
 
   /**
+   * A leaf as a closed sliver: pointed at both ends, arching over toward its tip. A toothed
+   * one is a fern frond.
+   */
+  const blade = (len: number, wide: number, arch: number, toothed: boolean) => {
+    const rings = toothed ? 12 : 6
+    const geo = new THREE.SphereGeometry(0.5, 4, rings)
+      .scale(wide, len, wide * 0.12)
+      .translate(0, len / 2, 0)
+    const at = geo.attributes.position
+    for (let i = 0; i < at.count; i++) {
+      const t = at.getY(i) / len
+      if (toothed && Math.round(t * rings) % 2) at.setX(i, at.getX(i) * 0.45)
+      at.setZ(i, at.getZ(i) + arch * len * t * t)
+    }
+    geo.computeVertexNormals()
+    return geo
+  }
+
+  /**
    * A cluster of plants growing from one spot, so greenery reads as a few bunches, not a scatter.
-   * Four kinds: a tall stack of lily pads under white lotuses, a low pink lotus bunch round a
-   * golden pad, reeds with cattails over small pads, or leaves alone with one bud.
+   * Each kind is a plant of its own, and none is a lotus: lotus leaves belong to the tall
+   * plants. Ferns (0), irises (1), flower spires (2).
    */
   function grove(
     x: number,
@@ -2257,93 +2276,123 @@ export function createTheme(palette: Palette) {
     slot: number,
   ): THREE.Object3D[] {
     const out: THREE.Object3D[] = []
-    // A stem takes its leaf's green, so each pad and its stalk read as one plant
-    const stem = (
+    const r = (k: number) => rnd(slot + k)
+    // A leaf standing at a foot, leaned outward the way it is turned
+    const put = (
       dx: number,
-      tall: number,
       dz: number,
-      lean = 0,
-      key: keyof Palette = 'moss',
+      len: number,
+      wide: number,
+      key: keyof Palette,
+      lean: number,
+      turn: number,
+      arch = 0.3,
+      toothed = false,
+      y = 0,
     ) => {
-      out.push(bent(dx, tall, dz, 0.022, key, lean * tall * 0.5))
+      const m = mesh(blade(len, wide, arch, toothed), mat(key), [dx, y, dz])
+      m.rotation.set(lean, turn, 0, 'YXZ')
+      out.push(m)
     }
-    // A pad on its stem; pads overlap at different heights like a stack of plates
-    const leaf = (
-      dx: number,
-      tall: number,
-      dz: number,
-      r: number,
-      key: Parameters<typeof pad>[4],
-    ) => {
-      stem(dx, tall, dz, 0, key)
-      out.push(...pad(dx, tall, dz, r, key))
-    }
-    const bloom = (
-      dx: number,
-      tall: number,
-      dz: number,
-      size: number,
-      colour: 'flower' | 'cream',
-      open = 1,
-    ) => {
-      stem(dx, tall, dz)
-      // Flowers on the ground are the big ones; those afloat on ponds stay small
-      out.push(...lotus(dx, tall, dz, size * 1.3, colour, open, rnd(slot + 7)))
-    }
-    // A head that is not in bloom: `stage` as in head(), a green bud unless told
-    const bud = (
-      dx: number,
-      tall: number,
-      dz: number,
-      colour: 'flower' | 'cream',
-      stage = rnd(slot + 8) < 0.5 ? 0 : 1,
-    ) => {
-      stem(dx, tall, dz)
-      out.push(...head([dx, tall, dz], stage, colour, 0.85, rnd(slot + 7)))
-    }
-    const j = (k: number) => (rnd(slot + k) - 0.5) * 0.2
+    const turns = (k: number, n: number) => (k / n) * Math.PI * 2 + r(6) * 6
     if (kind === 0) {
-      leaf(0.1 + j(1), 1.55, -0.1, 0.62, 'moss')
-      leaf(-0.45, 0.95 + j(2), 0.1, 0.5, 'lime')
-      leaf(0.5, 0.75, 0.2 + j(3), 0.55, 'leaf')
-      bloom(0.05, 2.3, 0.05, 0.85, 'cream')
-      leaf(-0.6, 1.85 + j(4), -0.15, 0.5, 'leaf')
-      bud(0.55, 1.3, -0.35, 'cream', 5)
+      // Ferns: toothed fronds arching out of one crown, young ones upright in the middle
+      for (let k = 0; k < 9; k++)
+        put(
+          0,
+          0,
+          1.5 + 0.6 * r(10 + k),
+          0.5,
+          k % 2 ? 'moss' : 'leaf',
+          0.3 + 0.3 * r(20 + k),
+          turns(k, 9),
+          0.4,
+          true,
+        )
+      for (let k = 0; k < 3; k++)
+        put(
+          0,
+          0,
+          0.9 + 0.3 * r(30 + k),
+          0.3,
+          'lime',
+          0.12,
+          turns(k, 3),
+          0.1,
+          true,
+        )
     } else if (kind === 1) {
-      leaf(0, 0.85, 0, 0.6, 'leaf')
-      leaf(-0.55, 0.65 + j(1), 0.25, 0.45, 'leaf')
-      leaf(0.5, 1.1, -0.15 + j(2), 0.5, 'moss')
-      bloom(-0.15, 1.55, 0.1, 0.8, 'flower')
-      leaf(0.1, 1.8, -0.25, 0.5, 'lime')
-      bud(0.6, 1.4 + j(3), 0.3, 'flower', 4)
-    } else if (kind === 3) {
-      // Leaves only, for the back rim: cheap to draw, and no flower to pull the eye there
-      leaf(0.05 + j(1), 1.5, 0, 0.58, 'moss')
-      leaf(-0.5, 0.9 + j(2), 0.15, 0.48, 'leaf')
-      leaf(0.5, 1.1, 0.1 + j(3), 0.5, 'lime')
-      bud(-0.2, 1.95 + j(4), -0.2, rnd(slot + 5) < 0.5 ? 'cream' : 'flower')
-      bud(0.3, 1.6, -0.3, 'flower', rnd(slot + 9) < 0.5 ? 4 : 5)
-    } else {
-      for (let k = 0; k < 5; k++) {
-        const [dx, dz] = [
-          (rnd(slot + 10 + k) - 0.5) * 0.8,
-          (rnd(slot + 20 + k) - 0.5) * 0.6,
+      // Irises: sword leaves in a fan, and three flowers held over them
+      for (let k = 0; k < 9; k++)
+        put(
+          (r(10 + k) - 0.5) * 0.7,
+          (r(20 + k) - 0.5) * 0.5,
+          1.2 + 0.7 * r(30 + k),
+          0.16,
+          k % 2 ? 'lime' : 'leaf',
+          0.08 + 0.2 * r(40 + k),
+          turns(k, 9),
+          0.08,
+        )
+      const colour = r(5) < 0.5 ? 'tank' : 'panel'
+      for (let k = 0; k < 3; k++) {
+        const [dx, dz, tall] = [
+          (k - 1) * 0.4,
+          (r(50 + k) - 0.5) * 0.4,
+          1.7 + 0.25 * k,
         ]
-        const tall = 1.0 + 1.1 * rnd(slot + 30 + k)
-        stem(dx, tall, dz, (rnd(slot + 40 + k) - 0.5) * 0.25)
-        // Every other reed carries a cattail
-        if (k % 2 === 0)
-          out.push(
-            mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.34, 6), mat('wood'), [
-              dx,
-              tall,
-              dz,
-            ]),
+        out.push(bent(dx, tall, dz, 0.022, 'leaf'))
+        // Three petals fall, three stand
+        for (let f = 0; f < 6; f++)
+          put(
+            dx,
+            dz,
+            f % 2 ? 0.34 : 0.44,
+            0.24,
+            f % 2 ? 'cream' : colour,
+            f % 2 ? 0.3 : 1.7,
+            turns(f, 6) + k,
+            f % 2 ? -0.2 : 0.3,
+            false,
+            tall,
           )
       }
-      leaf(-0.4, 0.7, 0.4, 0.42, 'lime')
-      leaf(0.4, 0.9, 0.3, 0.36, 'leaf')
-      bloom(0.05, 1.15, 0.5, 0.5, rnd(slot + 5) < 0.5 ? 'cream' : 'flower')
+    } else {
+      // Flower spires: bells climbing tall stalks over a rosette of broad leaves
+      for (let k = 0; k < 6; k++)
+        put(
+          0,
+          0,
+          0.9 + 0.2 * r(10 + k),
+          0.42,
+          k % 2 ? 'leaf' : 'moss',
+          1.0,
+          turns(k, 6),
+          0.3,
+        )
+      const colour = r(5) < 0.5 ? 'flower' : 'cream'
+      for (let k = 0; k < 3; k++) {
+        const [dx, dz, tall] = [
+          (k - 1) * 0.3,
+          (r(50 + k) - 0.5) * 0.3,
+          1.6 + 0.35 * k,
+        ]
+        out.push(bent(dx, tall, dz, 0.022, 'leaf'))
+        for (let f = 0; f < 7; f++) {
+          const [up, size] = [0.45 + 0.085 * f, 0.1 - 0.009 * f]
+          out.push(
+            mesh(
+              new THREE.ConeGeometry(size, 2 * size, 5, 1, true),
+              mat(colour),
+              [
+                dx + Math.sin(f * 2.4 + k) * size * 0.8,
+                tall * up,
+                dz + Math.cos(f * 2.4 + k) * size * 0.8,
+              ],
+            ),
+          )
+        }
+      }
     }
     const g = new THREE.Group()
     g.add(...out)
@@ -4690,7 +4739,7 @@ export function createTheme(palette: Palette) {
           ),
         )
     }
-    // Giant lily pads grown up out of the water on tall stalks, at the back and sides so the
+    // Stands of giant lotus leaves grown up out of the water, at the back and sides so the
     // alcove's open front stays clear. Home grows one more with each tier.
     for (const [x, z, scale, kind, slot] of (
       [
@@ -4699,7 +4748,15 @@ export function createTheme(palette: Palette) {
         [-1.55, -1.3, 1.25, 3, 200],
       ] as const
     ).slice(0, tier))
-      g.add(...grove(x, z, scale, kind, (n) => rand(seed, n), slot))
+      g.add(
+        ...stand(
+          [x, 0, z],
+          1.6 * scale,
+          seed + slot,
+          kind ? 'flower' : 'cream',
+          7,
+        ),
+      )
     // The lotus alcove: a bud opened at the front into a quiet sanctuary. The front petals
     // lie flat as the way in, rise round the sides, and stand closed behind the daybed.
     const house = new THREE.Group()
