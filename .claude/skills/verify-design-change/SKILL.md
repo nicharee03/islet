@@ -220,3 +220,5 @@ From past World issues. Each one is a rule a change must not break.
   plant of its own: ferns, irises or flower spires (#233)
 - Lotus leaves in one stand differ in size and shape: small low in front, big high behind;
   flat, cupped, ruffled or folded; slits narrow and wide. Never a set of copies (#235)
+- Small plants carry no lotus leaf either: mid patches are broad-leaf clumps, the low front
+  patch is small ferns. The tall plant's leaves each cup and ruffle differently (#237)
