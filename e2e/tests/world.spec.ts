@@ -14,6 +14,9 @@ test("open the World and go from a Zone to its Tracker's Board", async ({
   await page.getByRole('link', { name: 'World' }).click()
 
   const island = page.getByRole('group', { name: 'Job Search 2027' })
+  // Only the first Stage is named until the Island is chosen
+  await expect(island.getByRole('button')).toHaveText(['Job Search 2027', 'Wishlist'])
+  await island.getByRole('button', { name: 'Focus on Job Search 2027' }).click()
   await expect(island.getByRole('button')).toHaveText([
     'Job Search 2027',
     'Wishlist',
@@ -102,8 +105,8 @@ test('drag an Island, reload, and it stays where it was moved to', async ({
 
   const name = page.getByRole('button', { name: 'Focus on Job Search 2027' })
   await expect(page.locator('canvas')).toBeVisible()
-  // Grab the middle islet, just below its label, and drag it down
-  const zone = page.getByRole('button', { name: 'Interview', exact: true })
+  // Grab the first islet, just below its label, and drag it down
+  const zone = page.getByRole('button', { name: 'Wishlist', exact: true })
   const box = (await zone.boundingBox())!
   const saved = page.waitForResponse(
     (r) => r.url().includes('/api/world/islands/') && r.request().method() === 'PUT',

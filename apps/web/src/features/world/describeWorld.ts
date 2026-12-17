@@ -109,6 +109,8 @@ export const ZONE_SPACING = 6.8
 /** An islet shows this many open Items as buildings; a Zone with more gets a Cluster for the rest. */
 export const CLUSTER_THRESHOLD = 1
 const KEY_FIELDS = 2
+// How far each ring of Islands starts from the last, and the first from Home
+export const ISLAND_SPACING = 14
 const ZIG = 0.9
 
 type TrackerInput = Pick<
@@ -331,28 +333,21 @@ export function trailStones(
 // stops showing. Give Home a new kind of detail when users get there.
 const MAX_HOME_LAMPS = 15
 
-/** The least sea between islets of different Islands, centre to centre, along a ring. */
+// Six spokes to a ring, in turns, taken in opposite pairs so a few Islands balance around
+// Home. They lean toward the screen's long side, so the World is wider than it is deep.
+const SPOKES = [0, 4, 1, 5, 3, 7]
+/** Islands at the back float up to this much higher, those at the front as much lower, and each ring this much above the last, so one never hides the next. */
+export const ISLAND_RISE = 3
+/** The least sea between islets of different Islands, and between an Island and Home, centre to centre. */
 export const ISLAND_GAP = 10
-/** How far the first ring of islets lies from Home, and each ring from the last. */
-export const RING_START = 18
-export const RING_STEP = 14
-/** Each ring floats this much higher than the last, and every other Island on it half as much again. */
-export const RING_RISE = 3
-
-type Slot = {
-  x: number
-  z: number
-  level: number
-  spots: { x: number; z: number }[]
-}
 
 /**
- * Islands lie on rings round Home, bent along them, one after another in Tracker order with
- * sea between. A ring that is full starts the next one, further out and higher, and every
- * other Island on a ring is raised, so height keeps Islands apart on screen as well as
- * distance. An Island's place depends only on those before it, so a new Tracker moves nothing.
- * A moved Island keeps its bend and height where the user put it; the others pass it by.
- * The tall layout turns the whole World a quarter.
+ * Islands are spokes around Home: each points away from it, its first Zone nearest Home and
+ * its last at the far end. An Island's direction comes from its place among the Trackers, so
+ * it keeps it, and its height, when moved, and a new Tracker moves no Island already there. A moved Island stays where the user put it; each other one sits as
+ * close to Home as leaves it clear of Home and of every Island placed before it. Six Islands
+ * make a ring; the next ring starts further out and looks through the gaps of the last.
+ * The tall layout turns the whole World a quarter, so the first Islands run down the screen.
  */
 function anchors(
   trackers: TrackerInput[],
@@ -360,66 +355,70 @@ function anchors(
   layout: Layout,
 ) {
   const saved = new Map(positions.map((p) => [p.tracker, p]))
-  const lay = (avoid: { x: number; z: number }[]) => {
-    const result = new Map<number, Slot>()
-    let ring = 0
-    let turn = 0
-    let count = 0
-    for (const t of trackers) {
-      const n = t.stages.length
-      for (;;) {
-        const r = RING_START + ring * RING_STEP
-        const arc = ((n - 1) * ZONE_SPACING + ISLAND_GAP) / r
-        // An Island too long for any ring still gets one to itself
-        if (turn > 0 && turn + arc > 2 * Math.PI + 1e-9) {
-          ring++
-          turn = 0
-          count = 0
-          continue
-        }
-        // Each ring starts a quarter turn before the last, so a new ring's first Islands
-        // take the side the ring inside it fills last
-        const start = (1 - ring / 2 + (layout === 'across' ? 0 : 0.5)) * Math.PI
-        const spots = Array.from({ length: n }, (_, k) => {
-          const a = start + turn + (k * ZONE_SPACING) / r
-          // Every other islet steps a little aside, so an Island reads as a winding line
-          const d = r + (k % 2 ? -ZIG : ZIG)
-          return { x: Math.cos(a) * d, z: Math.sin(a) * d }
-        })
-        const p = saved.get(t.id)
-        if (
-          !p &&
-          turn + arc <= 2 * Math.PI &&
-          spots.some((a) =>
-            avoid.some((b) => Math.hypot(a.x - b.x, a.z - b.z) < ISLAND_GAP),
-          )
-        ) {
-          turn += ZONE_SPACING / r
-          continue
-        }
-        const mid = spots[Math.floor(n / 2)]
-        const at = p ?? mid
-        result.set(t.id, {
-          x: at.x,
-          z: at.z,
-          level: (ring + (count % 2) / 2) * RING_RISE,
-          spots: spots.map((s) => ({
-            x: s.x - mid.x + at.x,
-            z: s.z - mid.z + at.z,
-          })),
-        })
-        turn += arc
-        count++
-        break
+  type Spot2 = { x: number; z: number }
+  const spoke = (i: number) => {
+    const ring = Math.floor(i / SPOKES.length)
+    const angle =
+      (SPOKES[i % SPOKES.length] / 8 +
+        ring / 16 +
+        (layout === 'across' ? 0 : 0.25)) *
+      2 *
+      Math.PI
+    return {
+      ring,
+      ux: Math.cos(angle),
+      uz: Math.sin(angle),
+      level: (ring - Math.sin(angle)) * ISLAND_RISE,
+    }
+  }
+  const spots = (
+    n: number,
+    at: Spot2,
+    { ux, uz }: { ux: number; uz: number },
+  ) =>
+    Array.from({ length: n }, (_, k) => {
+      const along = (k - (n - 1) / 2) * ZONE_SPACING
+      // Every other islet steps a little aside, so an Island reads as a winding line
+      const aside = k % 2 ? -ZIG : ZIG
+      return {
+        x: at.x + ux * along - uz * aside,
+        z: at.z + uz * along + ux * aside,
+      }
+    })
+  const taken: Spot2[] = [
+    HOME,
+    ...trackers.flatMap((t, i) => {
+      const p = saved.get(t.id)
+      return p ? spots(t.stages.length, p, spoke(i)) : []
+    }),
+  ]
+  const free = (zones: Spot2[]) =>
+    zones.every((a) =>
+      taken.every((b) => Math.hypot(a.x - b.x, a.z - b.z) >= ISLAND_GAP),
+    )
+  const result = new Map<number, Spot2 & { level: number; spots: Spot2[] }>()
+  trackers.forEach((t, i) => {
+    const n = t.stages.length
+    const dir = spoke(i)
+    const p = saved.get(t.id)
+    if (p)
+      return result.set(t.id, {
+        x: p.x,
+        z: p.z,
+        level: dir.level,
+        spots: spots(n, p, dir),
+      })
+    const half = ((n - 1) / 2) * ZONE_SPACING
+    for (let d = (dir.ring + 1) * ISLAND_SPACING + half; ; d++) {
+      const at = { x: dir.ux * d, z: dir.uz * d }
+      const zones = spots(n, at, dir)
+      if (free(zones)) {
+        taken.push(...zones)
+        return result.set(t.id, { ...at, level: dir.level, spots: zones })
       }
     }
-    return result
-  }
-  // Once to learn where the moved Islands' islets are, then again around them
-  const first = lay([])
-  return lay(
-    trackers.flatMap((t) => (saved.has(t.id) ? first.get(t.id)!.spots : [])),
-  )
+  })
+  return result
 }
 
 function place(

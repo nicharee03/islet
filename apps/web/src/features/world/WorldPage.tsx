@@ -73,6 +73,8 @@ export function WorldPage() {
 
   // Home, opened: Suggestions and upcoming Tasks. Suggestions are counted again as they go.
   const [homeOpen, setHomeOpen] = useState(false)
+  // The Island being looked at: only its Stage names past the first show, so the World reads clear
+  const [shown, setShown] = useState<number | null>(null)
   const [resolved, setResolved] = useState(0)
   const homeButton = useRef<HTMLButtonElement>(null)
   const { sources, waiting } = useWaiting(
@@ -159,7 +161,11 @@ export function WorldPage() {
     import('./renderer').then(({ renderWorld }) => {
       if (cancelled) return
       view.current = renderWorld(container, world, placed, {
-        onZone: (id) => navigate(`/trackers/${id}`),
+        onZone: (id, first) => {
+          if (!first) return navigate(`/trackers/${id}`)
+          view.current?.focus(id)
+          setShown(id)
+        },
         onMoveIsland: save,
       })
     })
@@ -253,7 +259,10 @@ export function WorldPage() {
             type="button"
             aria-label="Show all"
             title="Show all"
-            onClick={() => view.current?.home()}
+            onClick={() => {
+              view.current?.home()
+              setShown(null)
+            }}
           >
             ⤢
           </button>
@@ -311,7 +320,11 @@ export function WorldPage() {
                   ref={(el) => {
                     if (el) labels.current.set(`island-${island.trackerId}`, el)
                   }}
-                  onClick={() => view.current?.focus(island.trackerId)}
+                  onClick={() => {
+                    view.current?.focus(island.trackerId)
+                    setShown(island.trackerId)
+                  }}
+                  aria-expanded={shown === island.trackerId}
                   onKeyDown={(e) => nudge(e, island.trackerId)}
                   aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
                   aria-label={`Focus on ${island.name}`}
@@ -319,11 +332,12 @@ export function WorldPage() {
                   {island.name}
                 </button>
               )}
-              {island.zones.map((zone) => (
+              {island.zones.map((zone, k) => (
                 <div key={zone.stageId} role="group" aria-label={zone.name}>
                   <button
                     type="button"
                     className={styles.label}
+                    hidden={k > 0 && shown !== island.trackerId}
                     ref={(el) => {
                       if (el) labels.current.set(`zone-${zone.stageId}`, el)
                     }}

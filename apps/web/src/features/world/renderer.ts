@@ -23,8 +23,8 @@ export type Label = {
 }
 
 type Options = {
-  /** Called when an islet itself is clicked. */
-  onZone: (trackerId: number) => void
+  /** Called when an islet itself is clicked; `first` when it is its Island's first, nearest Home. */
+  onZone: (trackerId: number, first: boolean) => void
   /** Called when an Island is dropped somewhere new, with where it now sits. */
   onMoveIsland: (trackerId: number, at: { x: number; z: number }) => void
 }
@@ -73,7 +73,10 @@ export function renderWorld(
         zone.objects.length + (zone.cluster ? 1 : 0),
       )
       islet.position.set(zone.x, zone.y, zone.z)
-      islet.traverse((o) => (o.userData.trackerId = island.trackerId))
+      islet.traverse((o) => {
+        o.userData.trackerId = island.trackerId
+        o.userData.first = k === 0
+      })
       hits.push(islet)
       g.add(islet)
       const prev = island.zones[k - 1]
@@ -357,7 +360,7 @@ export function renderWorld(
     return { x: a.x + g.position.x, z: a.z + g.position.z }
   }
 
-  // Dragging an islet moves its Island. A click without moving opens its Tracker's Board,
+  // Dragging an islet moves its Island. A click without moving shows the Island or opens its Board,
   // and dragging the sea pans.
   const ray = new THREE.Raycaster()
   const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
@@ -376,6 +379,7 @@ export function renderWorld(
     x: number
     y: number
     island: THREE.Group | null
+    first: boolean
     from: THREE.Vector3 | null
     start: THREE.Vector3
   } | null = null
@@ -391,6 +395,7 @@ export function renderWorld(
       x: e.clientX,
       y: e.clientY,
       island,
+      first: !!hit?.object.userData.first,
       from,
       start: island ? island.position.clone() : new THREE.Vector3(),
     }
@@ -410,7 +415,9 @@ export function renderWorld(
     if (!was?.island) return
     if (Math.hypot(e.clientX - was.x, e.clientY - was.y) > 5)
       onMoveIsland(was.island.userData.trackerId, anchor(was.island))
-    else if (!was.island.userData.dormant) onZone(was.island.userData.trackerId)
+    // The first islet shows its Island, Dormant or not; the others open the Board
+    else if (was.first || !was.island.userData.dormant)
+      onZone(was.island.userData.trackerId, was.first)
   }
   // Capture runs before OrbitControls' own listener, so grabbing an Island never starts a pan.
   renderer.domElement.addEventListener('pointerdown', onDown, true)

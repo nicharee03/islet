@@ -117,8 +117,31 @@ describe('World', () => {
     expect(summary).toHaveTextContent('Company: Company 1')
     expect(summary).toHaveTextContent(/Next: Send CV/)
 
-    await user.tab()
+    // Back to the Stage's name, which has no summary
+    await user.tab({ shift: true })
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+
+  it("names only each Island's first Stage until the Island is chosen, then all, until all is shown again", async () => {
+    renderWorld()
+    const user = userEvent.setup()
+    const island = await screen.findByRole('button', {
+      name: 'Focus on Job Search 2027',
+    })
+    const names = () =>
+      screen
+        .queryAllByRole('button', { name: /^(Wishlist|Applied)$/ })
+        .map((b) => b.textContent)
+
+    expect(names()).toEqual(['Wishlist'])
+    expect(island).toHaveAttribute('aria-expanded', 'false')
+
+    await user.click(island)
+    expect(names()).toEqual(['Wishlist', 'Applied'])
+    expect(island).toHaveAttribute('aria-expanded', 'true')
+
+    await user.click(screen.getByRole('button', { name: 'Show all' }))
+    expect(names()).toEqual(['Wishlist'])
   })
 
   it('shows a Cluster with the count of Items that do not fit, which opens the Board at that Stage', async () => {
