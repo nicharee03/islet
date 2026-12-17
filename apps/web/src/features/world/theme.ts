@@ -391,6 +391,8 @@ export function createTheme(palette: Palette) {
     seed: number,
     colour: 'flower' | 'cream',
     n = 8,
+    // Right behind a building only what is tall shows: no skirt and no low leaves there
+    behind = false,
   ) => {
     // One group at its own spot: an islet sizes each thing about where it stands
     const at: Spot = [0, 0, 0]
@@ -402,27 +404,29 @@ export function createTheme(palette: Palette) {
       [0.3, 1.15],
       [0.55, 0.85],
       [0.42, 1],
-    ][whole % 3]
+    ][behind ? 0 : whole % 3]
     // A skirt at the foot ties the clump together: grass, and dark fronds arching out
-    out.add(...grass(at, 0.35 * size, seed))
-    for (let k = 0; k < 6; k++) {
-      const frond = mesh(
-        blade(
-          (0.4 + 0.15 * rand(seed, 330 + k)) * size,
-          0.14 * size,
-          0.4,
-          true,
-        ),
-        mat(k % 2 ? 'moss' : 'leaf'),
-        at,
-      )
-      frond.rotation.set(
-        0.75 + 0.25 * rand(seed, 340 + k),
-        k * 1.05 + seed,
-        0,
-        'YXZ',
-      )
-      out.add(frond)
+    if (!behind) {
+      out.add(...grass(at, 0.35 * size, seed))
+      for (let k = 0; k < 6; k++) {
+        const frond = mesh(
+          blade(
+            (0.4 + 0.15 * rand(seed, 330 + k)) * size,
+            0.14 * size,
+            0.4,
+            true,
+          ),
+          mat(k % 2 ? 'moss' : 'leaf'),
+          at,
+        )
+        frond.rotation.set(
+          0.75 + 0.25 * rand(seed, 340 + k),
+          k * 1.05 + seed,
+          0,
+          'YXZ',
+        )
+        out.add(frond)
+      }
     }
     // Leaves first, a few more or fewer from stand to stand. Over them one or two heads, each
     // in a form of its own: full open, closed bud, seed pod, or a bud still green
@@ -456,7 +460,9 @@ export function createTheme(palette: Palette) {
       const h =
         size *
         lift *
-        (bud ? 1.2 + 0.2 * rn(1) : 0.4 + 0.75 * level + 0.05 * rn(1))
+        (bud
+          ? 1.2 + 0.2 * rn(1)
+          : (behind ? 0.85 + 0.4 * level : 0.4 + 0.75 * level) + 0.05 * rn(1))
       // Stalks fan out from the base, so leaves spread above it. A leaf stands far enough
       // out that it does not lie over the base, where the other stalks rise. Tall ones lean
       // back, short ones forward
@@ -505,22 +511,26 @@ export function createTheme(palette: Palette) {
       // The slit is narrow on one leaf and wide on the next
       const from = seed + i * 1.9
       // No two leaves alike: flat and round, a deep cup, lobed and ruffled, folded up along
-      // its middle, or a heart with a wide slit
-      const [dip, wave, lobes, fold, edge, slit] = [
-        [0.06, 0.03, 4, 0, 0.03, 0.25],
-        [0.55, 0.05, 4, 0, 0.04, 0.35],
-        [0.18, 0.2, 3, 0, 0.1, 0.3],
-        [0.1, 0.05, 3, 0.7, 0.06, 0.5],
-        [0.14, 0.08, 1, 0, 0.14, 1.1],
-      ][(i * 2 + Math.abs(Math.floor(seed))) % 5]
+      // its middle, a heart with a wide slit, a dome whose scalloped rim droops, or one
+      // swept up on one side like a horn
+      const [dip, wave, lobes, fold, edge, slit, sweep] = [
+        [0.06, 0.03, 4, 0, 0.03, 0.25, 0],
+        [0.55, 0.05, 4, 0, 0.04, 0.35, 0],
+        [0.18, 0.2, 3, 0, 0.1, 0.3, 0],
+        [0.1, 0.05, 3, 0.7, 0.06, 0.5, 0],
+        [0.14, 0.08, 1, 0, 0.14, 0.8, 0],
+        [-0.4, 0.1, 5, 0, 0.07, 0.2, 0],
+        [0.25, 0.06, 3, 0, 0.08, 0.3, 0.6],
+      ][(i * 2 + whole) % 7]
       const round = Math.PI * 2 - slit
       const rise = (a: number, d: number) =>
         r *
         (dip * d ** 1.5 +
           wave * Math.sin(lobes * a + from) * d * d +
-          fold * Math.cos(a - from) ** 2 * d * d)
+          fold * Math.cos(a - from) ** 2 * d * d +
+          sweep * Math.cos(a - from - 2) * d * d)
       // The slit is the wedge left out of the round
-      const geo = new THREE.RingGeometry(0, r, 18, 2, from, round)
+      const geo = new THREE.RingGeometry(0, r, 18, 3, from, round)
       const p = geo.attributes.position
       for (let v = 0; v < p.count; v++) {
         const [px, py] = [p.getX(v), p.getY(v)]
@@ -1356,6 +1366,8 @@ export function createTheme(palette: Palette) {
       tall = 1,
       // 0 a stand of lotus, 1 reeds with cattails, 2 grass in plume
       sort = 0,
+      // Right behind the building: tall growth only, and no small plants at its foot
+      behind = false,
     ) => {
       const a = Math.PI + turn + 0.14 * (rnd(60 + k) - 0.5)
       const [cx, cz] = pre([Math.sin(a) * d, Math.cos(a) * d])
@@ -1379,9 +1391,16 @@ export function createTheme(palette: Palette) {
               back.push(
                 ...(sort
                   ? rushes([cx, 0, cz], tall, seed + k, sort === 2)
-                  : stand([cx, 0, cz], tall, seed + k, pink, tall > 1 ? 7 : 5)),
+                  : stand(
+                      [cx, 0, cz],
+                      tall,
+                      seed + k,
+                      pink,
+                      tall > 1 ? 7 : 5,
+                      behind,
+                    )),
               )
-            else if (i < 3) {
+            else if (i < 3 && !behind) {
               // A cluster is a small composition: the tall plant behind, and a smaller plant
               // of another kind at its front foot, a different one from clump to clump
               const front: Spot = [
@@ -1480,7 +1499,8 @@ export function createTheme(palette: Palette) {
     const big = rnd(190) < 0.5 ? 0 : 1
     const sorts = [0, 0, rnd(191) < 0.5 ? 1 : 2]
     ;[-0.1, 0.95].forEach((turn, k) =>
-      cluster(0, turn, 1.65, k, k === big ? 1.12 : 0.9, sorts[k]),
+      // The first stands right behind the building, where only tall growth shows
+      cluster(0, turn, 1.65, k, k === big ? 1.12 : 0.9, sorts[k], !k),
     )
     // On the right the grove beside the building is that step; on the left a tall piece of
     // salvage may already stand there
