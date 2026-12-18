@@ -6,8 +6,53 @@ This branch is never merged. `state.json` tracks what the design feedback loop h
 
 Newest first.
 
+## [#302](https://github.com/nicharee03/islet/pull/302) feat(web): the Islet path is implied by worn yards, ramp steps and stepping stones (#301)
+_merged_ · [before](prs/302/before/landscape.png)
+
+- [`54ea1da`](prs/302/54ea1da/notes.md) 2026-12-18 11:38 UTC
+
+  ![#302 54ea1da](prs/302/54ea1da/landscape.png)
+
+## [#300](https://github.com/nicharee03/islet/pull/300) fix(web): the dock house stands over its pond and shows clear of the buildings in front (#299)
+_merged_ · [before](prs/300/before/landscape.png)
+
+- [`868e523`](prs/300/868e523/notes.md) 2026-12-17 21:39 UTC
+
+  ![#300 868e523](prs/300/868e523/landscape.png)
+
+## [#298](https://github.com/nicharee03/islet/pull/298) fix(web): Stage buildings grow as big as their ground allows (#297)
+_merged_ · [before](prs/298/before/landscape.png)
+
+- [`b68f74a`](prs/298/b68f74a/notes.md) 2026-12-17 21:21 UTC
+
+  ![#298 b68f74a](prs/298/b68f74a/landscape.png)
+
+## [#296](https://github.com/nicharee03/islet/pull/296) docs: Islet structure designs as a prototype (#294)
+_open_ · [before](prs/296/before/landscape.png)
+
+- [`f447526`](prs/296/f447526/notes.md) 2026-12-18 11:30 UTC
+
+  ![#296 f447526](prs/296/f447526/landscape.png)
+
+- [`f9dcfd9`](prs/296/f9dcfd9/notes.md) 2026-12-17 21:40 UTC
+
+  ![#296 f9dcfd9](prs/296/f9dcfd9/landscape.png)
+
+## [#295](https://github.com/nicharee03/islet/pull/295) feat(web): an Island is one Islet, built from the terrain design (#276)
+_merged_ · [before](prs/295/before/landscape.png)
+
+- [`3608539`](prs/295/3608539/notes.md) 2026-12-17 20:38 UTC
+
+  ![#295 3608539](prs/295/3608539/landscape.png)
+
+- [`a56ff1f`](prs/293/a56ff1f/notes.md) 2026-12-17 19:50 UTC, the same commit as in #293 and archived there
+
 ## [#293](https://github.com/nicharee03/islet/pull/293) feat(web): an Island is one Islet, with a Stage building per Stage (#276)
 _closed unmerged_ · [before](prs/293/before/landscape.png)
+
+- [`a56ff1f`](prs/293/a56ff1f/notes.md) 2026-12-17 19:50 UTC
+
+  ![#293 a56ff1f](prs/293/a56ff1f/landscape.png)
 
 - [`eb1c48b`](prs/293/eb1c48b/notes.md) 2026-12-17 19:35 UTC
 

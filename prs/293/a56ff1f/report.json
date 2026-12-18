@@ -1,0 +1,26 @@
+{
+  "ref": "a56ff1f674af2cd1b883c679d75698286c48f798",
+  "console": [
+    "[landscape] warning: THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead.",
+    "[portrait] warning: THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead.",
+    "[closeups] warning: THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead.",
+    "[closeups] warning: THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead."
+  ],
+  "views": {
+    "landscape": {
+      "overlappingLabels": [],
+      "frames": 32,
+      "frameMsP95": 233.3,
+      "drawCalls": 2799,
+      "triangles": 547822
+    },
+    "portrait": {
+      "overlappingLabels": [],
+      "frames": 46,
+      "frameMsP95": 133.4,
+      "drawCalls": 2311,
+      "triangles": 516136
+    }
+  },
+  "problems": []
+}

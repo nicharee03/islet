@@ -1,5 +1,5 @@
 {
-  "last_run": "2026-12-18T17:39:41Z",
+  "last_run": "2026-12-18T22:30:23Z",
   "archived": [
     "6d9f65091d0e73417f035cfe0e5b113b884e502e",
     "40448a808b3c4c39b8a1854b994fac858130c0e1",
@@ -120,11 +120,32 @@
     "2f809e4126bc8968a77f51a1a7317a194e93c25f",
     "35d7db6abb92bcf72841e94e7cfe8860b0010fc3",
     "5d7f79d7f1392471efcbb5eb3d3e93539dcaf77c",
-    "eb1c48beb09e52a3bae63fcb08d24889f80f2ace"
+    "eb1c48beb09e52a3bae63fcb08d24889f80f2ace",
+    "a56ff1f674af2cd1b883c679d75698286c48f798",
+    "3608539d89fa72433ad3fe30783dd269aeae77d6",
+    "b6c08c78ebc88d3136f39baa03c93ac2f658fb73",
+    "205309e5d258e48886b3788b71758cd2907a1e5f",
+    "7791711a4d9abc9e311dac39d23a9bd6771938d1",
+    "064d31ab53d4f8c5744fa61206a291847a57ca8a",
+    "4507abc1da1a1d9f4ef9977203163f745418672b",
+    "148c55ac97a7af2756b7c5bcab6d8b876a969040",
+    "b340803c552022eb85c0afacb5432133f1041be7",
+    "7c8c99b576f59c60924144423b756c26b22bd701",
+    "13a900bac087adeb42609b0e1fe9ab79eb7762cd",
+    "fbc33844ffd9d065e4029141af260cc2c0b65724",
+    "d4018c25ac37cb33d6da8b8efa51573e5cf294a9",
+    "f9dcfd9923c25c24c62e1f202c98c99f85ae5aee",
+    "988293126a3d75963af7602991f27eb5db182797",
+    "4509518293b9c43116fc018e9ed3c192cbeda313",
+    "f447526707ac53908fe6430abab4a64278c1ea6b",
+    "b68f74a368cb8103f8a24aaf2008e73719503cce",
+    "868e523dfd9c971d8f65eef53a24892353a34b6b",
+    "54ea1da7eead30b8510453dfda9880a9ffdcfc22"
   ],
   "skipped": {
     "316e5615fa893eb895d535680cf3d0be48055f10": "PR #31, touched tokens.css only, before the World existed",
-    "af1440660750878d77ca6cc1eb6d45bc4d328105": "PR #32, throwaway CI check"
+    "af1440660750878d77ca6cc1eb6d45bc4d328105": "PR #32, throwaway CI check",
+    "66ef09a1e3442707b3f1a055fc8224bda5382e12": "PR #295, the #292 terrain page commit; shot as the before of #293"
   },
   "pending_issue_edits": [
     {
@@ -153,5 +174,5 @@
       "edit": "Add acceptance box after 'The path is a gentle S-curve, in at the left rim and out at the right on screen, on every Islet size': '- [ ] The path is implied, never paved or lined: it reads from the worn yards, ramp steps and stepping stones of #301'"
     }
   ],
-  "backlog_note": "About 7 pushes on 6 World PRs still to shoot, oldest first (next: #293's last push a56ff1f, then #295 3608539, #296 f9dcfd9 and f447526, #298, #300, #302). #293's commits are also in #295."
+  "backlog_note": "No backlog: every push on World PRs up to #302 is shot."
 }
