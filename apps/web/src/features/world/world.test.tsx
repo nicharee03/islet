@@ -7,6 +7,8 @@ import { stubApi } from '../../test/stubApi'
 
 // What the page asked the renderer to call when the pointer chooses something in the World
 const pointer = vi.hoisted(() => ({
+  // Whether this test's page has handed its callbacks to the renderer yet
+  wired: false,
   onIsland: (trackerId: number) => void trackerId,
   onZone: (trackerId: number, stageId: number) => void [trackerId, stageId],
 }))
@@ -19,7 +21,7 @@ vi.mock('./renderer', () => ({
     _labels: unknown,
     options: typeof pointer,
   ) => (
-    Object.assign(pointer, options),
+    Object.assign(pointer, options, { wired: true }),
     {
       focus() {},
       zoom() {},
@@ -64,7 +66,12 @@ const item = (id: number, stage: number) => ({
 })
 const crowded = Array.from({ length: 5 }, (_, k) => item(k + 10, 2))
 
+// The page loads the renderer after it first shows, so its names can be on screen before the
+// renderer is. A test that acts through the renderer waits for it here.
+const rendererLoaded = () => vi.waitFor(() => expect(pointer.wired).toBe(true))
+
 beforeEach(() => {
+  pointer.wired = false
   vi.stubGlobal('matchMedia', () => ({
     matches: false,
     addEventListener() {},
@@ -160,6 +167,7 @@ describe('World', () => {
     const island = await screen.findByRole('button', {
       name: 'Focus on Job Search 2027',
     })
+    await rendererLoaded()
 
     act(() => pointer.onIsland(7))
 
@@ -203,6 +211,7 @@ describe('World', () => {
   it('opens a Stage building chosen by the pointer the same way', async () => {
     renderWorld()
     await screen.findByRole('button', { name: 'Focus on Job Search 2027' })
+    await rendererLoaded()
 
     act(() => pointer.onZone(7, 1))
 
@@ -376,6 +385,7 @@ describe('World', () => {
     const name = await screen.findByRole('button', {
       name: 'Focus on Job Search 2027',
     })
+    await rendererLoaded()
     name.focus()
     await user.keyboard('{ArrowRight}')
 
