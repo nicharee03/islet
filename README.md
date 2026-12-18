@@ -6,6 +6,90 @@ This branch is never merged. `state.json` tracks what the design feedback loop h
 
 Newest first.
 
+## [#232](https://github.com/nicharee03/islet/pull/232) fix(web): young lotus in a patch stand wider apart (#231)
+_merged_ · [before](prs/232/before/landscape.png)
+
+- [`2326f21`](prs/232/2326f21/notes.md) 2026-12-16 00:06 UTC
+
+  ![#232 2326f21](prs/232/2326f21/landscape.png)
+
+## [#230](https://github.com/nicharee03/islet/pull/230) fix(web): last blob and diamond plant shapes are grass, bells and flat flowers (#229)
+_merged_ · [before](prs/230/before/landscape.png)
+
+- [`71aaaa1`](prs/230/71aaaa1/notes.md) 2026-12-15 23:59 UTC
+
+  ![#230 71aaaa1](prs/230/71aaaa1/landscape.png)
+
+## [#228](https://github.com/nicharee03/islet/pull/228) fix(web): lotus leaves overlap less, one big tall leaf per stand, small blooms read as cups (#227)
+_merged_ · [before](prs/228/before/landscape.png)
+
+- [`6609b20`](prs/228/6609b20/notes.md) 2026-12-15 23:52 UTC
+
+  ![#228 6609b20](prs/228/6609b20/landscape.png)
+
+## [#226](https://github.com/nicharee03/islet/pull/226) fix(web): plants in a cluster stand apart; none left in the harbour pond (#225)
+_merged_ · [before](prs/226/before/landscape.png)
+
+- [`0f12b1a`](prs/226/0f12b1a/notes.md) 2026-12-15 05:35 UTC
+
+  ![#226 0f12b1a](prs/226/0f12b1a/landscape.png)
+
+## [#224](https://github.com/nicharee03/islet/pull/224) fix(web): plants shorter and in harmony; no land plants in water (#223)
+_merged_ · [before](prs/224/before/landscape.png)
+
+- [`befb6ed`](prs/224/befb6ed/notes.md) 2026-12-15 05:26 UTC
+
+  ![#224 befb6ed](prs/224/befb6ed/landscape.png)
+
+## [#222](https://github.com/nicharee03/islet/pull/222) fix(web): plants in a cluster stand further apart (#221)
+_merged_ · [before](prs/222/before/landscape.png)
+
+- [`72b7154`](prs/222/72b7154/notes.md) 2026-12-15 05:11 UTC
+
+  ![#222 72b7154](prs/222/72b7154/landscape.png)
+
+## [#220](https://github.com/nicharee03/islet/pull/220) feat(web): clusters mix plants, tall behind and small in front (#219)
+_merged_ · [before](prs/220/before/landscape.png)
+
+- [`58f5e44`](prs/220/58f5e44/notes.md) 2026-12-15 05:03 UTC
+
+  ![#220 58f5e44](prs/220/58f5e44/landscape.png)
+
+## [#218](https://github.com/nicharee03/islet/pull/218) feat(web): more of the tall lotus leaf (#217)
+_merged_ · [before](prs/218/before/landscape.png)
+
+- [`c7364c2`](prs/218/c7364c2/notes.md) 2026-12-15 04:55 UTC
+
+  ![#218 c7364c2](prs/218/c7364c2/landscape.png)
+
+## [#216](https://github.com/nicharee03/islet/pull/216) feat(web): tall clumps differ in kind; only lily pads and lotuses on the water (#215)
+_merged_ · [before](prs/216/before/landscape.png)
+
+- [`55eeefb`](prs/216/55eeefb/notes.md) 2026-12-15 04:43 UTC
+
+  ![#216 55eeefb](prs/216/55eeefb/landscape.png)
+
+## [#214](https://github.com/nicharee03/islet/pull/214) fix(web): fewer tall flowers, more tall leaves (#213)
+_merged_ · [before](prs/214/before/landscape.png)
+
+- [`da46504`](prs/214/da46504/notes.md) 2026-12-15 04:27 UTC
+
+  ![#214 da46504](prs/214/da46504/landscape.png)
+
+## [#212](https://github.com/nicharee03/islet/pull/212) fix(web): lotus flowers after the reference; nothing through the leaves; no ruins (#211)
+_merged_ · [before](prs/212/before/landscape.png)
+
+- [`0572a1a`](prs/212/0572a1a/notes.md) 2026-12-15 04:17 UTC
+
+  ![#212 0572a1a](prs/212/0572a1a/landscape.png)
+
+## [#210](https://github.com/nicharee03/islet/pull/210) fix(web): thin the lotus stands so buildings read again (#209)
+_merged_ · [before](prs/210/before/landscape.png)
+
+- [`c24f508`](prs/210/c24f508/notes.md) 2026-12-15 04:00 UTC
+
+  ![#210 c24f508](prs/210/c24f508/landscape.png)
+
 ## [#208](https://github.com/nicharee03/islet/pull/208) feat(web): tall growth lines a half circle behind and beside the building (#207)
 _merged_ · [before](prs/208/before/landscape.png)
 

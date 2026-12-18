@@ -1,5 +1,5 @@
 {
-  "last_run": "2026-12-18T02:43:34Z",
+  "last_run": "2026-12-18T07:43:48Z",
   "archived": [
     "6d9f65091d0e73417f035cfe0e5b113b884e502e",
     "40448a808b3c4c39b8a1854b994fac858130c0e1",
@@ -76,7 +76,20 @@
     "8434e03f63ade60c69e8cdec609fad59d6a12655",
     "ef44a4d4a4144b9515cebffbb91b44426e9986cd",
     "977e3597af8c9d78c1677502d54398e8666c961e",
-    "abe8707f7051f3c3e1eb858445f3b44f9a1e4ae9"
+    "abe8707f7051f3c3e1eb858445f3b44f9a1e4ae9",
+    "c24f508a48b51b341e066924d7df5f71d3d6b6f6",
+    "0572a1ae0f1eeaac8e55cc73b989187f82924cc7",
+    "da46504d6c65a10afa53c03f8f7b78584c2669ec",
+    "240cdfea40c66e76d33a45f57423f0be44dbd806",
+    "55eeefbd57dd1864fb56e2db8d678dff545e30d2",
+    "c7364c2e6bee996518eafda5e7aec04c6a0c7235",
+    "58f5e4401d6616a8f02f70453552d2582d579090",
+    "72b7154f1c84d39f629c4fb2c8da3b30e482df95",
+    "befb6eddd3b56145a0dc7aa48b454704af8708c7",
+    "0f12b1af2a6fb5c292f4e816c46cb532df23f957",
+    "6609b20479a80e46a3e7a1df5fc7ae04c08677e3",
+    "71aaaa151aeb232f68e9d87fe37a42b311d79832",
+    "2326f212e8883eafa9b837543303fd5ee0439511"
   ],
   "skipped": {
     "316e5615fa893eb895d535680cf3d0be48055f10": "PR #31, touched tokens.css only, before the World existed",
@@ -104,5 +117,5 @@
       "edit": "Add under 'Blocked by': '- #294 (the structure design is being redone; this issue is on hold until it is agreed, then rewritten or closed)'"
     }
   ],
-  "backlog_note": "About 36 pushes on 36 World PRs still to shoot, oldest first (next: PR #210; newest is #300). #293's commits are also in #295."
+  "backlog_note": "About 24 pushes on 24 World PRs still to shoot, oldest first (next: PR #234; newest is #300). #293's commits are also in #295."
 }
