@@ -6,6 +6,90 @@ This branch is never merged. `state.json` tracks what the design feedback loop h
 
 Newest first.
 
+## [#208](https://github.com/nicharee03/islet/pull/208) feat(web): tall growth lines a half circle behind and beside the building (#207)
+_merged_ · [before](prs/208/before/landscape.png)
+
+- [`abe8707`](prs/208/abe8707/notes.md) 2026-12-15 03:46 UTC
+
+  ![#208 abe8707](prs/208/abe8707/landscape.png)
+
+## [#206](https://github.com/nicharee03/islet/pull/206) feat(web): lotus leaves with wavy rim, slit and veins; flowers in their forms, closed to open (#205)
+_merged_ · [before](prs/206/before/landscape.png)
+
+- [`977e359`](prs/206/977e359/notes.md) 2026-12-15 03:36 UTC
+
+  ![#206 977e359](prs/206/977e359/landscape.png)
+
+## [#204](https://github.com/nicharee03/islet/pull/204) feat(web): tall plants are lotus stands like the references (#203)
+_merged_ · [before](prs/204/before/landscape.png)
+
+- [`8434e03`](prs/204/8434e03/notes.md) 2026-12-15 03:19 UTC
+
+  ![#204 8434e03](prs/204/8434e03/landscape.png)
+
+## [#202](https://github.com/nicharee03/islet/pull/202) fix(web): mid plants forward, tall plants each in their own place, lotus opens to the front with pale petals (#201)
+_merged_ · [before](prs/202/before/landscape.png)
+
+- [`5895086`](prs/202/5895086/notes.md) 2026-12-15 02:57 UTC
+
+  ![#202 5895086](prs/202/5895086/landscape.png)
+
+## [#200](https://github.com/nicharee03/islet/pull/200) fix(web): only tall, bold plants behind the building line; mid and short clusters level with it and forward (#199)
+_merged_ · [before](prs/200/before/landscape.png)
+
+- [`81d5711`](prs/200/81d5711/notes.md) 2026-12-15 02:44 UTC
+
+  ![#200 81d5711](prs/200/81d5711/landscape.png)
+
+## [#198](https://github.com/nicharee03/islet/pull/198) feat(web): plants grow in clusters by height, bigger toward the back; buds and pods have their parts (#197)
+_merged_ · [before](prs/198/before/landscape.png)
+
+- [`a5bd46a`](prs/198/a5bd46a/notes.md) 2026-12-14 20:59 UTC
+
+  ![#198 a5bd46a](prs/198/a5bd46a/landscape.png)
+
+## [#196](https://github.com/nicharee03/islet/pull/196) feat(web): plants with intent: grass tufts, lotus in six stages, flower sprays, lotus stems down the rock (#195)
+_merged_ · [before](prs/196/before/landscape.png)
+
+- [`c50c7c6`](prs/196/c50c7c6/notes.md) 2026-12-14 16:59 UTC
+
+  ![#196 c50c7c6](prs/196/c50c7c6/landscape.png)
+
+## [#194](https://github.com/nicharee03/islet/pull/194) fix(web): harbour boat floats just off the rim, near the pond's level (#193)
+_merged_ · [before](prs/194/before/landscape.png)
+
+- [`ac517e0`](prs/194/ac517e0/notes.md) 2026-12-14 07:00 UTC
+
+  ![#194 ac517e0](prs/194/ac517e0/landscape.png)
+
+## [#192](https://github.com/nicharee03/islet/pull/192) feat(web): rim growth, bushes and building clumps have leaf shapes and uneven spacing, not blobs (#191)
+_merged_ · [before](prs/192/before/landscape.png)
+
+- [`8078b2d`](prs/192/8078b2d/notes.md) 2026-12-14 06:53 UTC
+
+  ![#192 8078b2d](prs/192/8078b2d/landscape.png)
+
+## [#190](https://github.com/nicharee03/islet/pull/190) fix(web): harbour boat is moored where the pond meets the rim: short pier over water, three steps (#189)
+_merged_ · [before](prs/190/before/landscape.png)
+
+- [`5358ca1`](prs/190/5358ca1/notes.md) 2026-12-14 06:44 UTC
+
+  ![#190 5358ca1](prs/190/5358ca1/landscape.png)
+
+## [#188](https://github.com/nicharee03/islet/pull/188) feat(web): stepping-stone trails from Home to every Island (#90)
+_merged_ · [before](prs/188/before/landscape.png)
+
+- [`92ae5cc`](prs/188/92ae5cc/notes.md) 2026-12-14 06:36 UTC
+
+  ![#188 92ae5cc](prs/188/92ae5cc/landscape.png)
+
+## [#187](https://github.com/nicharee03/islet/pull/187) fix(web): harbour boat lies against the landing, not a gap away (#186)
+_merged_ · [before](prs/187/before/landscape.png)
+
+- [`b5528a4`](prs/187/b5528a4/notes.md) 2026-12-14 06:33 UTC
+
+  ![#187 b5528a4](prs/187/b5528a4/landscape.png)
+
 ## [#185](https://github.com/nicharee03/islet/pull/185) feat(web): building wear is lighter, warmer and in more colours (#183)
 _merged_ · [before](prs/185/before/landscape.png)
 
