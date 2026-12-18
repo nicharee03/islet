@@ -26,7 +26,7 @@ The surfaces are shaded and worn the way the World's own buildings are in `apps/
 
 Proportions are pushed on purpose: bodies wider at the top than at the foot, thin legs under fat tanks, and on each structure one thing far too big for it (the teapot, the clock, the telescope, the noodle bowl).
 
-Windows, lamps and lenses glow, with a halo round each. Each card also shows the structure quiet, with every light dark: `docs/world-islet.md` says a Stage with no open Items is drawn the same but unlit. There is no unlit token yet, so the quiet state uses the dark glass colour the World's lit material has under its glow.
+Windows, lamps and lenses glow, with a halo round each. Each structure has two light colours of its own, one for its big lights and one for its small ones, taken from the World palette with the colour turned up (aqua at the bus stop, honey gold at the apiary, lime in the conservatory, furnace orange in the scrap works). `docs/world-islet.md` says only the existing lit token is used, so that line changes if this is agreed. Each card also shows the structure quiet, with every light dark: `docs/world-islet.md` says a Stage with no open Items is drawn the same but unlit. There is no unlit token yet, so the quiet state uses the dark glass colour the World's lit material has under its glow.
 
 For the build: each structure here is many separate parts. ADR-0006 keeps draw calls low by merging still parts, so a built structure would be merged per material the way `theme.ts` bakes the old buildings. The three wear materials are shared by every structure so that this stays possible.
 
