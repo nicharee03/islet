@@ -83,15 +83,25 @@ get it right without being told.
 
 From past World issues. Each one is a rule a change must not break.
 
+- `docs/world-islet.md` is the agreed design for an Island's Islet (#279). Where an older
+  lesson below speaks of one islet per Zone with one building, it now holds for the Zone
+  view's ground, which keeps today's islet; on the Island's Islet the doc wins (#276, #279)
+
 - Plants never share the grass colours (#118)
 - Water stays clear: nothing floats in the open water beside an islet (#102, #128)
 - Islets are placed on purpose, with room between them (#130)
-- Each islet has one big building; other Items go to the Cluster (#122)
+- An Island is one Islet with one Stage building per Stage, in Stage order along its path.
+  In the Zone view the Stage building stands at the back, with the Zone's Items, Cluster and
+  Outcome features in front of it (#276, #279, replaces #122 on the Island's Islet)
 - The plant cluster stands clear of the upper level (#126)
 - Levels read as land with grassy slopes, not cake layers (#124)
 - Raised ground matches its islet's colours (#114)
 - No paved path on islets. Water and open ground lead the eye from the way in at the front
-  left up to the building, and lily pads arrive at the pond (#139, replaces #135)
+  left up to the building, and lily pads arrive at the pond (#139, replaces #135). On an
+  Island's Islet this is replaced by #285 and #301: the way runs in one gentle S-curve from
+  the way in at the front left to the way out at the back right, each Stage building beside
+  it in order, so every Islet reads "in at the left, out at the right" on screen (#279). The
+  S is a route, not a drawn trail: it is implied, as the #301 lesson below says
 - Open ground must not read as a path: no sand colour, no tapering trail, no lined edges.
   A glade is a broad soft patch of lighter grass (#141)
 - Islets are composed like the reference pictures: the building stands back and to one side,
@@ -141,7 +151,9 @@ From past World issues. Each one is a rule a change must not break.
   no ring of rocks all round, and no green blobs draped over it (#159)
 - The last Stage's islet is a harbour: a big pond, a dock house on stilts over the water, a
   boardwalk in and the boat afloat. Its land is flat, and its building is the dock house in both
-  building styles (#172)
+  building styles (#172). On an Island's Islet the last Stage is always the dock house with
+  its boat, in both themes: the path ends at the harbour, where the dock house stands over
+  its pond and the boat moors at the rim (#279, replaces #172 there)
 - At the harbour the boat is docked, not leaving: moored broadside at the islet's edge, with a
   pier from the deck and steps down over the rim to it. What hangs off the rim is marked
   `adrift` and left out of the camera's frame, so it never shrinks the view (#174, #176)
@@ -264,9 +276,19 @@ From past World issues. Each one is a rule a change must not break.
 - Shots are stills: check motion with two live frames some time apart (#269)
 - Koi do not all swim alike or at one speed: the tail beat follows the speed, and each koi
   has its own way round, pace and reach (#271)
+- A koi has a tapered body, a forked tail and side fins, and its nose follows its course
+  (#269)
+- Islands ring Home at height levels, so one never hides the next; a second ring starts when
+  the first is full, and a dragged Island stays where it was put. Rows, spokes, bent rings and
+  straight Islands on a ring were each tried with shots and dropped (#252, #259, #276)
+- Each lily pad's stem takes its own pad's green, never one dark stem for every pad (#116)
+- Home is a lotus pond, not a world tree (#134; PR #137 was closed unmerged)
 - Nothing is planted where the building hides it whole. From the front at 45 degrees a plant
   a step behind shows only over a roof less than that step taller than it (#273)
 - Stage buildings are as big as their ground allows; filling only the plot made them too small (#297)
 - The dock house is the goal: it stands over its pond, grows like the others, and nothing stands straight in front of the harbour (#299)
+- What stands at a Stage need not be a big building: it can be anything, even a tuktuk. Each
+  structure has a theme, and its concept is followed consistently. The line-up of kinds in
+  `docs/world-islet.md` is on hold until the structure design is agreed (#294)
 - The Islet path is implied, never paved: a worn yard at each door, steps only on ramps,
   stones only over water, and open ground between them. On the Islet this replaces #141 (#301)

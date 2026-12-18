@@ -14,6 +14,7 @@ This covers the Island's Islet in the World first. The Zone view keeps today's i
   - Nature: scrap house, depot, windmill, conservatory, library, apiary, tea house
   - Tech: pod, pod, noodle kiosk, hangar, bell tower, observatory, radio workshop
   - The last Stage is always the dock house with its boat, in both themes. A Tracker uses the first kinds in the list for its other Stages, so a 3-Stage Tracker gets scrap house, depot, dock house.
+- **On hold (#294):** the line-up of kinds above and the new kinds below are being redesigned. mai, 17 December: not every structure has to be a big building; it can be anything, even a tuktuk. Each structure has a theme, and its concept is followed consistently. Don't build from this line-up until #294 is agreed.
 - **New kinds**, salvaged and lived in like the rest, each one place with one purpose:
   - Apiary: hives stacked in and round an old water tower
   - Tea house: a tram car set down in the grass and lived in
@@ -24,9 +25,10 @@ This covers the Island's Islet in the World first. The Zone view keeps today's i
 ## The Islet
 
 - **Size:** three sizes, for 1 to 3, 4 to 6 and 7 to 8 Stages, so buildings shrink less on long Trackers and still lead.
-- **Path:** a gentle S-curve from the way in at the front left to the way out at the back right. Every Islet keeps "in at the left, out at the right" on screen, so Stages always read left to right. The trail from Home curves round to the way in.
+- **Path:** a gentle S-curve from the way in at the front left to the way out at the back right. Every Islet keeps "in at the left, out at the right" on screen, so Stages always read left to right. The trail from Home curves round to the way in. The path is implied, not drawn: it reads from empty space and terrain, with a worn, pale yard in front of each door leaning towards the next Stage, stone steps only where the ground steps, and stepping stones only where the way crosses water. No paved or lined trail joins them (#301).
 - **Ground:** the path climbs step by step through the Stages, highest at the Stage before last, then drops to the harbour at water level, where the dock house stands over its pond and the boat moors at the rim. Slopes read as grassy land, never cake layers.
 - **Markers:** the lit signboard stands where the path starts. Street lamps line the path between buildings. Their lights follow the building after them.
+- **Around Home:** Islands sit in a ring round Home, with height levels so one never hides the next, and a second ring starts when the first is full. Trails from Home and dragging still work (#276).
 - **Growth:** Island tier growth and the details earned past the top tier go round the rim and down the rock and vines. The path and its buildings stay clear.
 
 ## Zone view
