@@ -98,9 +98,10 @@ From past World issues. Each one is a rule a change must not break.
 - Raised ground matches its islet's colours (#114)
 - No paved path on islets. Water and open ground lead the eye from the way in at the front
   left up to the building, and lily pads arrive at the pond (#139, replaces #135). On an
-  Island's Islet this is replaced by #285: one gentle S-curve path from the way in at the
-  front left to the way out at the back right, each Stage building beside it in order, so
-  every Islet reads "in at the left, out at the right" on screen (#279)
+  Island's Islet this is replaced by #285 and #301: the way runs in one gentle S-curve from
+  the way in at the front left to the way out at the back right, each Stage building beside
+  it in order, so every Islet reads "in at the left, out at the right" on screen (#279). The
+  S is a route, not a drawn trail: it is implied, as the #301 lesson below says
 - Open ground must not read as a path: no sand colour, no tapering trail, no lined edges.
   A glade is a broad soft patch of lighter grass (#141)
 - Islets are composed like the reference pictures: the building stands back and to one side,
