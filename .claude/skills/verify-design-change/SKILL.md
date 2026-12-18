@@ -266,3 +266,5 @@ From past World issues. Each one is a rule a change must not break.
   has its own way round, pace and reach (#271)
 - Nothing is planted where the building hides it whole. From the front at 45 degrees a plant
   a step behind shows only over a roof less than that step taller than it (#273)
+- Stage buildings are as big as their ground allows; filling only the plot made them too small (#297)
+- The dock house is the goal: it stands over its pond, grows like the others, and nothing stands straight in front of the harbour (#299)
