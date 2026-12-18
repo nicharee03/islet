@@ -8,6 +8,7 @@ import {
   reach,
   rim,
   type Sdf,
+  SIZES,
   step,
   stretch,
   wet,
@@ -80,6 +81,39 @@ function contour(f: Sdf) {
   return out
 }
 
+/**
+ * The worn yard in front of each plot's door, leaning towards the next Stage. Yards, steps
+ * and stones are all that marks the way: nothing is paved between them, the eye joins them.
+ */
+export const yards = (d: Design) =>
+  d.plots.map(([x, z, size], i) => {
+    const [nx, nz] = d.plots[Math.min(i + 1, d.plots.length - 1)]
+    const l = Math.hypot(nx - x, nz - z) || 1
+    // Doors face the eye, so the yard is in front, pulled part of the way to the next plot
+    const [ux, uz] = [(0.7 * (nx - x)) / l, 1 + (0.7 * (nz - z)) / l]
+    const far = (1.1 * SIZES[size]) / Math.hypot(ux, uz)
+    return {
+      x: x + ux * far,
+      z: z + uz * far,
+      r: 0.85 * SIZES[size],
+      level: ground(d, x, z),
+    }
+  })
+
+/** Stepping stones: where the path crosses water, clear of the rim. */
+export function stones(d: Design): P[] {
+  const out: P[] = []
+  for (let i = 0; i + 1 < d.path.length; i++) {
+    const [[ax, az], [bx, bz]] = [d.path[i], d.path[i + 1]]
+    const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.22)
+    for (let k = 0; k < n; k++) {
+      const [x, z] = [ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n]
+      if (wet(d, x, z) > 0.3 && reach(d, x, z) < 0.9) out.push([x, z])
+    }
+  }
+  return out
+}
+
 type End = {
   x: number
   z: number
@@ -113,7 +147,10 @@ export function terrainMesh(d: Design, palette: Palette): THREE.Group {
     earth: C.earth.clone().lerp(C.sand, 0.15),
     earthDark: C.earth.clone().lerp(C.rockDark, 0.3),
     deep: C.teal.clone().lerp(C.water, 0.3),
+    worn: C.grass.clone().lerp(C.sand, 0.55),
+    stone: C.rock.clone().lerp(C.cream, 0.4),
   }
+  const doors = yards(d)
   const g = new THREE.Group()
   // shortcut: a coarser sheet than the design page's 110 by 320, to keep triangles down with
   // many Islands; raise it if level edges look stepped up close.
@@ -147,13 +184,25 @@ export function terrainMesh(d: Design, palette: Palette): THREE.Group {
       const t =
         noise(x * 1.25, z * 1.25, d.seed + 9) +
         0.5 * noise(x * 3.1, z * 3.1, d.seed + 4)
+      // How far into the nearest yard on its own level: under 1 is inside, with a ragged edge
+      const yard = Math.min(
+        ...doors.map((y) =>
+          Math.abs(here - y.level) < 0.05
+            ? (Math.hypot(x - y.x, z - y.z) +
+                0.12 * noise(x * 2.3, z * 2.3, d.seed + 2)) /
+              y.r
+            : 9,
+        ),
+      )
       const grass = below
         ? C.dark
-        : t > 0.42
-          ? TONE.lip
-          : t < -0.5
-            ? C.grass.clone().lerp(C.dark, 0.55)
-            : C.grass
+        : yard < 0.7
+          ? TONE.worn
+          : yard < 1 || t > 0.42
+            ? TONE.lip
+            : t < -0.5
+              ? C.grass.clone().lerp(C.dark, 0.55)
+              : C.grass
       const k = grass.clone().lerp(C.sand, step(m / 0.3))
       tp.push(x, landY(d, x, z), z)
       tc.push(k.r, k.g, k.b)
@@ -338,6 +387,50 @@ export function terrainMesh(d: Design, palette: Palette): THREE.Group {
       wall(end(p), end(q), (e) => e.bot - 0.05)
     }
   }
+  // A low stone slab, `len` across (ax, az) and `deep` along the way
+  const slab = (
+    x: number,
+    z: number,
+    y: number,
+    ax: number,
+    az: number,
+    len: number,
+    deep: number,
+  ) => {
+    const c = (s: number, t: number, h = y) => [
+      x + ax * len * s - az * deep * t,
+      h,
+      z + az * len * s + ax * deep * t,
+    ]
+    const top = [c(-1, -1), c(1, -1), c(1, 1), c(-1, 1)]
+    quad(vp, vc, top[0], top[1], top[2], top[3], TONE.stone)
+    top.forEach((p, k) => {
+      const q = top[(k + 1) % 4]
+      quad(
+        vp,
+        vc,
+        p,
+        q,
+        [q[0], y - 0.1, q[2]],
+        [p[0], y - 0.1, p[2]],
+        TONE.stone.clone().lerp(C.rockDark, 0.4),
+      )
+    })
+  }
+  // Steps only where the ground steps: a few slabs up each grassy ramp
+  for (const r of d.ramps ?? []) {
+    const [dx, dz] = [r.to[0] - r.from[0], r.to[1] - r.from[1]]
+    const l = Math.hypot(dx, dz)
+    for (const t of [0.2, 0.4, 0.6, 0.8]) {
+      const [x, z] = [r.from[0] + dx * t, r.from[1] + dz * t]
+      slab(x, z, landY(d, x, z) + 0.035, -dz / l, dx / l, 0.3 * r.w, 0.05)
+    }
+  }
+  // Stones only where the way crosses water
+  stones(d).forEach(([x, z], k) => {
+    const a = hash(k, d.seed) * 3
+    slab(x, z, ground(d, x, z) - 0.04, Math.cos(a), Math.sin(a), 0.1, 0.08)
+  })
   // The rim: the islet is a thick chunk of ground, cut sheer, then drawn down to a point
   const DEEP = -1.25
   const edge = (j: number): End => {

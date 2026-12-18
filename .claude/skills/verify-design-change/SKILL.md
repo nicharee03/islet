@@ -289,3 +289,5 @@ From past World issues. Each one is a rule a change must not break.
 - What stands at a Stage need not be a big building: it can be anything, even a tuktuk. Each
   structure has a theme, and its concept is followed consistently. The line-up of kinds in
   `docs/world-islet.md` is on hold until the structure design is agreed (#294)
+- The Islet path is implied, never paved: a worn yard at each door, steps only on ramps,
+  stones only over water, and open ground between them. On the Islet this replaces #141 (#301)
