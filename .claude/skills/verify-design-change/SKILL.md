@@ -268,3 +268,5 @@ From past World issues. Each one is a rule a change must not break.
   a step behind shows only over a roof less than that step taller than it (#273)
 - Stage buildings are as big as their ground allows; filling only the plot made them too small (#297)
 - The dock house is the goal: it stands over its pond, grows like the others, and nothing stands straight in front of the harbour (#299)
+- The Islet path is implied, never paved: a worn yard at each door, steps only on ramps,
+  stones only over water, and open ground between them. On the Islet this replaces #141 (#301)
