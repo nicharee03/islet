@@ -6,6 +6,73 @@ This branch is never merged. `state.json` tracks what the design feedback loop h
 
 Newest first.
 
+## [#293](https://github.com/nicharee03/islet/pull/293) feat(web): an Island is one Islet, with a Stage building per Stage (#276)
+_closed unmerged_ · [before](prs/293/before/landscape.png)
+
+- [`eb1c48b`](prs/293/eb1c48b/notes.md) 2026-12-17 19:35 UTC
+
+  ![#293 eb1c48b](prs/293/eb1c48b/landscape.png)
+
+- [`35d7db6`](prs/293/35d7db6/notes.md) 2026-12-17 19:00 UTC
+
+  ![#293 35d7db6](prs/293/35d7db6/landscape.png)
+
+## [#290](https://github.com/nicharee03/islet/pull/290) feat(web): Zone view: open one Zone close up, and get back (#275)
+_open_ · [before](prs/290/before/landscape.png)
+
+- [`2f809e4`](prs/290/2f809e4/notes.md) 2026-12-17 09:01 UTC
+
+  ![#290 2f809e4](prs/290/2f809e4/landscape.png)
+
+## [#274](https://github.com/nicharee03/islet/pull/274) fix(web): no lotus stand behind a building that hides it whole (#273)
+_merged_ · [before](prs/274/before/landscape.png)
+
+- [`737309d`](prs/274/737309d/notes.md) 2026-12-17 05:37 UTC
+
+  ![#274 737309d](prs/274/737309d/landscape.png)
+
+## [#272](https://github.com/nicharee03/islet/pull/272) feat(web): koi vary: tail beat follows speed, and each has its own way, pace and reach (#271)
+_merged_ · [before](prs/272/before/landscape.png)
+
+- [`1e9414f`](prs/272/1e9414f/notes.md) 2026-12-17 05:30 UTC
+
+  ![#272 1e9414f](prs/272/1e9414f/landscape.png)
+
+## [#270](https://github.com/nicharee03/islet/pull/270) feat(web): koi have a tapered body and forked tail, beat their tails and wander as they swim (#269)
+_merged_ · [before](prs/270/before/landscape.png)
+
+- [`866a7c2`](prs/270/866a7c2/notes.md) 2026-12-17 05:18 UTC
+
+  ![#270 866a7c2](prs/270/866a7c2/landscape.png)
+
+## [#268](https://github.com/nicharee03/islet/pull/268) fix(web): the tallest lotus stand tops the shortest building by a little (#267)
+_merged_ · [before](prs/268/before/landscape.png)
+
+- [`55584bc`](prs/268/55584bc/notes.md) 2026-12-17 05:10 UTC
+
+  ![#268 55584bc](prs/268/55584bc/landscape.png)
+
+## [#266](https://github.com/nicharee03/islet/pull/266) fix(web): the tall plant by a building is lower and soft green (#265)
+_merged_ · [before](prs/266/before/landscape.png)
+
+- [`9a8bc1b`](prs/266/9a8bc1b/notes.md) 2026-12-17 04:52 UTC
+
+  ![#266 9a8bc1b](prs/266/9a8bc1b/landscape.png)
+
+## [#264](https://github.com/nicharee03/islet/pull/264) fix(web): buildings are bigger and islet plants smaller, so the building leads (#263)
+_merged_ · [before](prs/264/before/landscape.png)
+
+- [`9b9d395`](prs/264/9b9d395/notes.md) 2026-12-17 04:47 UTC
+
+  ![#264 9b9d395](prs/264/9b9d395/landscape.png)
+
+## [#262](https://github.com/nicharee03/islet/pull/262) fix(web): buildings lead; lotus stands are smaller and softer in colour (#261)
+_merged_ · [before](prs/262/before/landscape.png)
+
+- [`ddf73c4`](prs/262/ddf73c4/notes.md) 2026-12-17 04:41 UTC
+
+  ![#262 ddf73c4](prs/262/ddf73c4/landscape.png)
+
 ## [#260](https://github.com/nicharee03/islet/pull/260) fix(web): lotus stands rise upright, and flower plants are smaller (#257, #258)
 _merged_ · [before](prs/260/before/landscape.png)
 
@@ -15,6 +82,14 @@ _merged_ · [before](prs/260/before/landscape.png)
 
 ## [#259](https://github.com/nicharee03/islet/pull/259) feat(web): first islets ring Home, Islands branch out; click a first islet to see its Island (#252)
 _merged_ · [before](prs/259/before/landscape.png)
+
+- [`bd4ff45`](prs/259/bd4ff45/notes.md) 2026-12-17 05:22 UTC
+
+  ![#259 bd4ff45](prs/259/bd4ff45/landscape.png)
+
+- [`0fa1721`](prs/259/0fa1721/notes.md) 2026-12-17 04:44 UTC
+
+  ![#259 0fa1721](prs/259/0fa1721/landscape.png)
 
 - [`cb15651`](prs/259/cb15651/notes.md) 2026-12-17 04:27 UTC
 

@@ -1,5 +1,5 @@
 {
-  "last_run": "2026-12-18T12:39:44Z",
+  "last_run": "2026-12-18T17:39:41Z",
   "archived": [
     "6d9f65091d0e73417f035cfe0e5b113b884e502e",
     "40448a808b3c4c39b8a1854b994fac858130c0e1",
@@ -101,7 +101,26 @@
     "32ae75d8f24b77231a4218b06abc4222965a990d",
     "306c9c475b54ed91fc241957e680854548b3fe20",
     "cb15651212713fa8ba009328cdbd8df80475b3e2",
-    "cfb538c2002942066503747670bb90d815b01fe6"
+    "cfb538c2002942066503747670bb90d815b01fe6",
+    "ddf73c4f90a62f5eb132c009a558569efeab1d1c",
+    "0fa1721ae9396c9abea8fe67409742077de74c32",
+    "9b9d39551041ab49bb6f5c066b3060da0469d628",
+    "9a8bc1bacc000b801fe0240a365f23c4ec06579e",
+    "55584bc5473d27d00b5d168b8214bb797a2dd187",
+    "866a7c2d38d31508526d88c01b8c00991f262717",
+    "48233f9b5f3728a92a3e313547517029c6869b04",
+    "a29ca8dbcb8ae7ecec33393680206af6d61b7e7e",
+    "bd4ff45a4650ea54fe8ea6d3f87bc8aa00dda027",
+    "1e9414f6bafb5663a7ca770a0c07d8c1753d91b6",
+    "737309d84615c408e55718126874bcc1c3a6fb8e",
+    "f26f90daf3b4a8e0fc90a01ca520e18634e0755c",
+    "4cf89b3d603e2685a2b92e8650b9ed0605df604a",
+    "11977701efceace566715a0c3d45cd6f82654335",
+    "0f090b2498a8f359e90b1ab02fc35e5af70f4d00",
+    "2f809e4126bc8968a77f51a1a7317a194e93c25f",
+    "35d7db6abb92bcf72841e94e7cfe8860b0010fc3",
+    "5d7f79d7f1392471efcbb5eb3d3e93539dcaf77c",
+    "eb1c48beb09e52a3bae63fcb08d24889f80f2ace"
   ],
   "skipped": {
     "316e5615fa893eb895d535680cf3d0be48055f10": "PR #31, touched tokens.css only, before the World existed",
@@ -134,5 +153,5 @@
       "edit": "Add acceptance box after 'The path is a gentle S-curve, in at the left rim and out at the right on screen, on every Islet size': '- [ ] The path is implied, never paved or lined: it reads from the worn yards, ramp steps and stepping stones of #301'"
     }
   ],
-  "backlog_note": "About 19 pushes on 15 World PRs still to shoot, oldest first (next: PR #259's second push 0fa1721, then #262; newest is #302). #293's commits are also in #295."
+  "backlog_note": "About 7 pushes on 6 World PRs still to shoot, oldest first (next: #293's last push a56ff1f, then #295 3608539, #296 f9dcfd9 and f447526, #298, #300, #302). #293's commits are also in #295."
 }

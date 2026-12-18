@@ -1,0 +1,308 @@
+{
+  "ref": "0fa1721",
+  "console": [
+    "[landscape] warning: THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead.",
+    "[portrait] warning: THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead.",
+    "[closeups] warning: THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead.",
+    "[closeups] warning: THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead."
+  ],
+  "views": {
+    "landscape": {
+      "overlappingLabels": [
+        [
+          "Sprout",
+          "Applied"
+        ],
+        [
+          "Screening",
+          "Interview"
+        ],
+        [
+          "+5",
+          "Technical interview with the whole team"
+        ],
+        [
+          "Interview",
+          "Final round"
+        ],
+        [
+          "Solo",
+          "Seed"
+        ],
+        [
+          "Harvest",
+          "Sprout"
+        ]
+      ],
+      "frames": 34,
+      "frameMsP95": 233.4,
+      "drawCalls": 3667,
+      "triangles": 798731
+    },
+    "portrait": {
+      "overlappingLabels": [
+        [
+          "Home",
+          "Grove"
+        ],
+        [
+          "Home",
+          "Resting · Dormant. Restore?"
+        ],
+        [
+          "Sprout",
+          "Offer"
+        ],
+        [
+          "Sprout",
+          "Seed"
+        ],
+        [
+          "Sprout",
+          "Sprout"
+        ],
+        [
+          "Wishlist",
+          "Applied"
+        ],
+        [
+          "Wishlist",
+          "Screening"
+        ],
+        [
+          "Applied",
+          "Screening"
+        ],
+        [
+          "Applied",
+          "Interview"
+        ],
+        [
+          "Applied",
+          "Resting · Dormant. Restore?"
+        ],
+        [
+          "Screening",
+          "Interview"
+        ],
+        [
+          "Screening",
+          "Bloom"
+        ],
+        [
+          "Screening",
+          "Resting · Dormant. Restore?"
+        ],
+        [
+          "Interview",
+          "Final round"
+        ],
+        [
+          "Interview",
+          "Grove"
+        ],
+        [
+          "Interview",
+          "Fruit"
+        ],
+        [
+          "Interview",
+          "Resting · Dormant. Restore?"
+        ],
+        [
+          "Final round",
+          "Offer"
+        ],
+        [
+          "Final round",
+          "Grove"
+        ],
+        [
+          "Final round",
+          "Ripe"
+        ],
+        [
+          "Final round",
+          "Picked"
+        ],
+        [
+          "Final round",
+          "Resting · Dormant. Restore?"
+        ],
+        [
+          "Final round",
+          "Wishlist"
+        ],
+        [
+          "Offer",
+          "Grove"
+        ],
+        [
+          "Offer",
+          "Wishlist"
+        ],
+        [
+          "Offer",
+          "Applied"
+        ],
+        [
+          "Grove",
+          "Resting · Dormant. Restore?"
+        ],
+        [
+          "Wishlist",
+          "Applied"
+        ],
+        [
+          "Wishlist",
+          "+5"
+        ],
+        [
+          "Wishlist",
+          "Technical interview with the whole team"
+        ],
+        [
+          "Wishlist",
+          "Applied"
+        ],
+        [
+          "Wishlist",
+          "Offer"
+        ],
+        [
+          "Applied",
+          "+5"
+        ],
+        [
+          "Applied",
+          "Technical interview with the whole team"
+        ],
+        [
+          "Applied",
+          "Offer"
+        ],
+        [
+          "+5",
+          "Technical interview with the whole team"
+        ],
+        [
+          "Technical interview with the whole team",
+          "Offer"
+        ],
+        [
+          "Technical interview with the whole team",
+          "Applied"
+        ],
+        [
+          "Technical interview with the whole team",
+          "Offer"
+        ],
+        [
+          "Canopy",
+          "Applied"
+        ],
+        [
+          "Canopy",
+          "Screening"
+        ],
+        [
+          "Canopy",
+          "Interview"
+        ],
+        [
+          "Wishlist",
+          "Applied"
+        ],
+        [
+          "Applied",
+          "Screening"
+        ],
+        [
+          "Screening",
+          "Interview"
+        ],
+        [
+          "Interview",
+          "Final round"
+        ],
+        [
+          "Interview",
+          "Offer"
+        ],
+        [
+          "Final round",
+          "Offer"
+        ],
+        [
+          "Offer",
+          "Offer"
+        ],
+        [
+          "Solo",
+          "Harvest"
+        ],
+        [
+          "Offer",
+          "Seed"
+        ],
+        [
+          "Seed",
+          "Sprout"
+        ],
+        [
+          "Sprout",
+          "Leaf"
+        ],
+        [
+          "Leaf",
+          "Bud"
+        ],
+        [
+          "Bud",
+          "Bloom"
+        ],
+        [
+          "Bloom",
+          "Fruit"
+        ],
+        [
+          "Fruit",
+          "Ripe"
+        ],
+        [
+          "Fruit",
+          "Resting · Dormant. Restore?"
+        ],
+        [
+          "Ripe",
+          "Picked"
+        ],
+        [
+          "Ripe",
+          "Resting · Dormant. Restore?"
+        ],
+        [
+          "Picked",
+          "Resting · Dormant. Restore?"
+        ],
+        [
+          "Picked",
+          "Wishlist"
+        ],
+        [
+          "Wishlist",
+          "Applied"
+        ],
+        [
+          "Applied",
+          "Offer"
+        ]
+      ],
+      "frames": 45,
+      "frameMsP95": 133.4,
+      "drawCalls": 3562,
+      "triangles": 789193
+    }
+  },
+  "problems": []
+}

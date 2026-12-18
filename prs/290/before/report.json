@@ -1,0 +1,99 @@
+{
+  "ref": "ceb39af",
+  "console": [
+    "[landscape] warning: THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead.",
+    "[portrait] warning: THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead.",
+    "[closeups] warning: THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead.",
+    "[closeups] warning: THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead."
+  ],
+  "views": {
+    "landscape": {
+      "overlappingLabels": [],
+      "frames": 35,
+      "frameMsP95": 249.9,
+      "drawCalls": 3502,
+      "triangles": 764125
+    },
+    "portrait": {
+      "overlappingLabels": [
+        [
+          "Home",
+          "Sprout"
+        ],
+        [
+          "Home",
+          "Canopy"
+        ],
+        [
+          "Home",
+          "Resting · Dormant. Restore?"
+        ],
+        [
+          "Sprout",
+          "Canopy"
+        ],
+        [
+          "Sprout",
+          "Wishlist"
+        ],
+        [
+          "Sprout",
+          "Resting · Dormant. Restore?"
+        ],
+        [
+          "Sprout",
+          "Wishlist"
+        ],
+        [
+          "Wishlist",
+          "Wishlist"
+        ],
+        [
+          "Wishlist",
+          "Wishlist"
+        ],
+        [
+          "Grove",
+          "Solo"
+        ],
+        [
+          "Grove",
+          "Harvest"
+        ],
+        [
+          "Wishlist",
+          "+5"
+        ],
+        [
+          "Wishlist",
+          "Solo"
+        ],
+        [
+          "Wishlist",
+          "Offer"
+        ],
+        [
+          "Wishlist",
+          "Harvest"
+        ],
+        [
+          "Wishlist",
+          "Seed"
+        ],
+        [
+          "+5",
+          "Harvest"
+        ],
+        [
+          "Canopy",
+          "Resting · Dormant. Restore?"
+        ]
+      ],
+      "frames": 45,
+      "frameMsP95": 150,
+      "drawCalls": 3483,
+      "triangles": 758251
+    }
+  },
+  "problems": []
+}
