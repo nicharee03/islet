@@ -1,5 +1,5 @@
 {
-  "last_run": "2026-12-18T07:43:48Z",
+  "last_run": "2026-12-18T12:39:44Z",
   "archived": [
     "6d9f65091d0e73417f035cfe0e5b113b884e502e",
     "40448a808b3c4c39b8a1854b994fac858130c0e1",
@@ -89,7 +89,19 @@
     "0f12b1af2a6fb5c292f4e816c46cb532df23f957",
     "6609b20479a80e46a3e7a1df5fc7ae04c08677e3",
     "71aaaa151aeb232f68e9d87fe37a42b311d79832",
-    "2326f212e8883eafa9b837543303fd5ee0439511"
+    "2326f212e8883eafa9b837543303fd5ee0439511",
+    "71aa1f5463140e74d93a503589d513dfb52f3b12",
+    "6d434a426cbe02b4283ba86c1e89919559423f76",
+    "88f6e096ed24f4f0cdbd2e6c106f3ec01edc0a35",
+    "59bde1f18ec2706602def9b68070a20cd67d1ee4",
+    "efa92556d5772a9e4e4f34754b6b886bcc95bd9f",
+    "a514db25e58e418a29e6146f6a698fb8afa37187",
+    "dff5574349a77139424accb3ed3e92beed9c7774",
+    "8c7b13f36880ca0b2af0f8df6439c21fb9361052",
+    "32ae75d8f24b77231a4218b06abc4222965a990d",
+    "306c9c475b54ed91fc241957e680854548b3fe20",
+    "cb15651212713fa8ba009328cdbd8df80475b3e2",
+    "cfb538c2002942066503747670bb90d815b01fe6"
   ],
   "skipped": {
     "316e5615fa893eb895d535680cf3d0be48055f10": "PR #31, touched tokens.css only, before the World existed",
@@ -115,7 +127,12 @@
       "pr": 289,
       "issue": 284,
       "edit": "Add under 'Blocked by': '- #294 (the structure design is being redone; this issue is on hold until it is agreed, then rewritten or closed)'"
+    },
+    {
+      "pr": 289,
+      "issue": 285,
+      "edit": "Add acceptance box after 'The path is a gentle S-curve, in at the left rim and out at the right on screen, on every Islet size': '- [ ] The path is implied, never paved or lined: it reads from the worn yards, ramp steps and stepping stones of #301'"
     }
   ],
-  "backlog_note": "About 24 pushes on 24 World PRs still to shoot, oldest first (next: PR #234; newest is #300). #293's commits are also in #295."
+  "backlog_note": "About 19 pushes on 15 World PRs still to shoot, oldest first (next: PR #259's second push 0fa1721, then #262; newest is #302). #293's commits are also in #295."
 }

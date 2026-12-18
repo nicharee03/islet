@@ -6,6 +6,90 @@ This branch is never merged. `state.json` tracks what the design feedback loop h
 
 Newest first.
 
+## [#260](https://github.com/nicharee03/islet/pull/260) fix(web): lotus stands rise upright, and flower plants are smaller (#257, #258)
+_merged_ · [before](prs/260/before/landscape.png)
+
+- [`cfb538c`](prs/260/cfb538c/notes.md) 2026-12-17 04:29 UTC
+
+  ![#260 cfb538c](prs/260/cfb538c/landscape.png)
+
+## [#259](https://github.com/nicharee03/islet/pull/259) feat(web): first islets ring Home, Islands branch out; click a first islet to see its Island (#252)
+_merged_ · [before](prs/259/before/landscape.png)
+
+- [`cb15651`](prs/259/cb15651/notes.md) 2026-12-17 04:27 UTC
+
+  ![#259 cb15651](prs/259/cb15651/landscape.png)
+
+## [#256](https://github.com/nicharee03/islet/pull/256) fix(web): tall lotus leaves are lower, and leaves in a stand are moved apart (#254, #255)
+_merged_ · [before](prs/256/before/landscape.png)
+
+- [`306c9c4`](prs/256/306c9c4/notes.md) 2026-12-17 04:16 UTC
+
+  ![#256 306c9c4](prs/256/306c9c4/landscape.png)
+
+## [#251](https://github.com/nicharee03/islet/pull/251) fix(web): clusters hold fewer plants, so none is crowded (#250)
+_merged_ · [before](prs/251/before/landscape.png)
+
+- [`32ae75d`](prs/251/32ae75d/notes.md) 2026-12-17 04:02 UTC
+
+  ![#251 32ae75d](prs/251/32ae75d/landscape.png)
+
+## [#249](https://github.com/nicharee03/islet/pull/249) fix(web): lotus blooms are deep cups, not flat (#248)
+_merged_ · [before](prs/249/before/landscape.png)
+
+- [`8c7b13f`](prs/249/8c7b13f/notes.md) 2026-12-17 03:56 UTC
+
+  ![#249 8c7b13f](prs/249/8c7b13f/landscape.png)
+
+## [#247](https://github.com/nicharee03/islet/pull/247) feat(web): tall-only lotus clump behind buildings; dome and horn leaf shapes (#246)
+_merged_ · [before](prs/247/before/landscape.png)
+
+- [`dff5574`](prs/247/dff5574/notes.md) 2026-12-17 03:42 UTC
+
+  ![#247 dff5574](prs/247/dff5574/landscape.png)
+
+## [#245](https://github.com/nicharee03/islet/pull/245) fix(web): lotus blooms are rings of broad petals round a yellow heart; fern fronds and the rolled leaf redrawn (#243, #244)
+_merged_ · [before](prs/245/before/landscape.png)
+
+- [`a514db2`](prs/245/a514db2/notes.md) 2026-12-17 03:36 UTC
+
+  ![#245 a514db2](prs/245/a514db2/landscape.png)
+
+## [#242](https://github.com/nicharee03/islet/pull/242) feat(web): lotus stands fan from one base in layers, and clusters differ in habit and mix (#241)
+_merged_ · [before](prs/242/before/landscape.png)
+
+- [`efa9255`](prs/242/efa9255/notes.md) 2026-12-17 03:11 UTC
+
+  ![#242 efa9255](prs/242/efa9255/landscape.png)
+
+## [#240](https://github.com/nicharee03/islet/pull/240) fix(web): stands hold a real mix of leaf sizes and shapes, and clusters sit closer (#239)
+_merged_ · [before](prs/240/before/landscape.png)
+
+- [`59bde1f`](prs/240/59bde1f/notes.md) 2026-12-17 03:01 UTC
+
+  ![#240 59bde1f](prs/240/59bde1f/landscape.png)
+
+## [#238](https://github.com/nicharee03/islet/pull/238) feat(web): small plants drop lotus leaves; tall plant leaves differ (#237)
+_merged_ · [before](prs/238/before/landscape.png)
+
+- [`88f6e09`](prs/238/88f6e09/notes.md) 2026-12-17 02:47 UTC
+
+  ![#238 88f6e09](prs/238/88f6e09/landscape.png)
+
+## [#236](https://github.com/nicharee03/islet/pull/236) feat(web): lotus leaves in a stand differ in size and shape (#235)
+_merged_ · [before](prs/236/before/landscape.png)
+
+- [`6d434a4`](prs/236/6d434a4/notes.md) 2026-12-17 02:39 UTC
+
+  ![#236 6d434a4](prs/236/6d434a4/landscape.png)
+
+## [#234](https://github.com/nicharee03/islet/pull/234) feat(web): groves are ferns, irises and flower spires; lotus leaves only on tall plants (#233)
+_merged_ · [before](prs/234/before/landscape.png)
+
+- [`71aa1f5`](prs/234/71aa1f5/notes.md) 2026-12-17 02:33 UTC
+
+  ![#234 71aa1f5](prs/234/71aa1f5/landscape.png)
+
 ## [#232](https://github.com/nicharee03/islet/pull/232) fix(web): young lotus in a patch stand wider apart (#231)
 _merged_ · [before](prs/232/before/landscape.png)
 
